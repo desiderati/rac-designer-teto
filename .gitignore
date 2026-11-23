@@ -34,13 +34,24 @@ coverage/
 # Claude AI agent — específico do desenvolvedor
 .agents/changelogs/
 .agents/code-reviews/
-.agents/councils/
 .agents/council-sessions/
+.agents/councils/
+.agents/grafana-integration/
+.agents/housekeeping-review/
+.agents/knowledge-base/
+.agents/knowledge-consolidation/
 .agents/pruning-reports/
 .agents/refactorings/
 .agents/releases/
+.agents/runtime-downloads/
+.agents/service-desk/
+.agents/skill-development-session/
 .agents/skill-evaluations/
+.agents/skill-icon-candidates/
+.agents/solution-reviews/
 .agents/work-items/
+.agents/worktree-archives/
+.agents/worktree-closeouts/
 .agents/worktrees/
 .agents/errors.md
 .codex/hooks/codex-resolution-time-state/
@@ -50,34 +61,25 @@ coverage/
 .codex/tmp/
 .codex/napkin.md
 .claude/
+.claude/settings.local.json
 .obsidian/
 .tmp/
+.playwright-cli/
 .playwright-mcp/
 .worktrees/
 
-# Diretórios do Graphify
+# Diretórios do Graphify/RTK
 .graphify_*
 graphify-out/
+rtk/history.db
 
+# Output/Docs Generation
 /output/
+/outputs/
 /tmp/
 /product-requirements/
 /nanobanana-output/
 /openai-image-output/
-.agents/knowledge-base/
-.project-config.json
-.agents/solution-reviews/
-.agents/housekeeping-review/
-.agents/worktree-archives/
-.agents/worktree-closeouts/
-.claude/settings.local.json
-rtk/history.db
-.agents/grafana-integration/
-.agents/service-desk/
-.agents/skill-development-session/
-/outputs/
-/.playwright-cli/
 /recovery-backups/
-.agents/skill-icon-candidates/
-.agents/knowledge-consolidation/
-.agents/runtime-downloads/
+
+.project-config.json
