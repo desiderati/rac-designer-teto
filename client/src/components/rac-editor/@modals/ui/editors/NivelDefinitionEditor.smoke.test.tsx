@@ -6,6 +6,7 @@ import {
   type EditorPorts,
 } from '@/bootstrap/editor-bootstrap.ts';
 import {NivelDefinitionEditor} from '@/components/rac-editor/@modals/ui/editors/NivelDefinitionEditor.tsx';
+import {RacEditorHouseTypeSelector} from '@/components/rac-editor/@modals/ui/RacEditorHouseTypeSelector.tsx';
 import {useIsMobile} from '@/components/rac-editor/lib/use-mobile.tsx';
 
 vi.mock('@/components/rac-editor/lib/use-mobile.tsx', () => ({
@@ -27,6 +28,51 @@ function Wrapper({children}: { children: ReactNode }) {
 }
 
 describe('NivelDefinitionEditor.tsx', () => {
+  it.each([false, true])('reabre os níveis ao alternar a definição dos modelos (mobile=%s)', (isMobile) => {
+    vi.mocked(useIsMobile).mockReturnValue(isMobile);
+    const onClose = vi.fn();
+    const onApply = vi.fn();
+    const selector = (nivelDefinitionOpen: boolean, isResilientSetup: boolean) => (
+      <RacEditorHouseTypeSelector
+        pilotisSetupOpen={false}
+        onPilotisSetupClose={vi.fn()}
+        onPilotisSetupConfirm={vi.fn()}
+        houseTypeSelectorOpen={false}
+        onHouseTypeSelectorClose={vi.fn()}
+        onHouseTypeSelected={vi.fn()}
+        nivelDefinitionOpen={nivelDefinitionOpen}
+        isResilientSetup={isResilientSetup}
+        onCloseNivelDefinition={onClose}
+        onApplyNiveis={onApply}
+      />
+    );
+    const {rerender} = render(selector(false, false), {wrapper: Wrapper});
+    expect(screen.queryByText('Piloti A1')).not.toBeInTheDocument();
+
+    // A definição chega antes da abertura do modal de níveis, na seleção da orientação.
+    rerender(selector(false, true));
+    expect(screen.queryByText('Piloti A1')).not.toBeInTheDocument();
+    rerender(selector(true, true));
+    expect(screen.getByText('Piloti A1')).toBeVisible();
+    for (let index = 0; index < 7; index++) {
+      fireEvent.click(screen.getByRole('button', {name: 'Próximo piloti'}));
+    }
+    expect(screen.getByText('Piloti Banheiro 4')).toBeVisible();
+    fireEvent.click(screen.getByRole('button', {name: 'Cancelar'}));
+    expect(onClose).toHaveBeenCalledOnce();
+
+    rerender(selector(false, true));
+    rerender(selector(false, false));
+    rerender(selector(true, false));
+    expect(screen.getByText('Piloti A1')).toBeVisible();
+    for (let index = 0; index < 3; index++) {
+      fireEvent.click(screen.getByRole('button', {name: 'Próximo piloti'}));
+    }
+    expect(screen.getByText('Piloti C4')).toBeVisible();
+    expect(screen.getByRole('button', {name: 'Próximo piloti'})).toBeDisabled();
+    expect(onApply).not.toHaveBeenCalled();
+  });
+
   it.each([false, true])('foca nível ao inserir e navegar pelos cantos (mobile=%s)', async (isMobile) => {
     vi.mocked(useIsMobile).mockReturnValue(isMobile);
     render(<NivelDefinitionEditor isOpen onClose={vi.fn()} onApply={vi.fn()}/>, {wrapper: Wrapper});

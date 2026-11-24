@@ -104,6 +104,7 @@ export function PilotiEditor({
     hasNext,
     pilotiName,
     isCornerPiloti,
+    canEditNivel,
     masterPilotiName,
     maxNivel,
     autoAdjustPilotiHeightsFromNivel,
@@ -146,7 +147,6 @@ export function PilotiEditor({
   };
 
   // ---- Shared content renderers (inline to avoid remount/focus-loss) ----
-  const canEditNivel = isCornerPiloti || !autoAdjustPilotiHeightsFromNivel;
   const isInline = presentation === 'inline';
   const isMobilePanel = presentation === 'mobile-panel';
   const choiceGridClasses = 'grid w-full grid-cols-4 gap-2';

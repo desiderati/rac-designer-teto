@@ -1,5 +1,5 @@
-import {Suspense, useEffect, useMemo} from 'react';
-import {Loader2} from 'lucide-react';
+import {Suspense, useEffect, useMemo, useState} from 'react';
+import {Layers2, Loader2} from 'lucide-react';
 import {Canvas} from '@react-three/fiber';
 import {Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle} from '@/components/ui/dialog.tsx';
 import {Button} from '@/components/ui/button.tsx';
@@ -31,6 +31,7 @@ import {
 import {getHouse3DViewerPreferencesStorageKey} from '@/components/rac-editor/@viewer-3d/lib/viewer-preferences.ts';
 import type {HouseIllustrationPort} from '@/components/rac-editor/ports/HouseIllustrationPort.ts';
 import {useEditorPorts} from '@/bootstrap/editor-bootstrap.ts';
+import {RESILIENT_SCHEMATIC_NOTE} from '@/shared/types/resilient-house.ts';
 import {useCanvasMobileViewport} from '@/components/rac-editor/lib/use-canvas-mobile-viewport.ts';
 
 interface House3DViewerProps {
@@ -49,10 +50,15 @@ function readPersistedCameraPose(storageKey: string | null, storageRevision: num
 }
 
 export function House3DViewer({readOnly = false, open, onOpenChange, canvasRef, activeHouseId, houseIllustrationPort, onDocumentChange}: House3DViewerProps) {
+  const [showInterior, setShowInterior] = useState(false);
   const {mobile, landscape} = useCanvasMobileViewport();
   const {houseDrawingDocumentPort} = useEditorPorts();
   const {
     houseType,
+    houseDefinition,
+    resilientMirrored,
+    resilientDoorFace,
+    resilientFraming,
     hasHouseViews,
     canRenderHouse,
     isProjectionLoading,
@@ -71,8 +77,8 @@ export function House3DViewer({readOnly = false, open, onOpenChange, canvasRef, 
     [activeHouseId],
   );
   const doorFace = useMemo(
-    () => resolveHouse3DDoorFace(houseType, tipo6FrontSide, tipo3OpenSide),
-    [houseType, tipo3OpenSide, tipo6FrontSide],
+    () => resolveHouse3DDoorFace(houseType, tipo6FrontSide, tipo3OpenSide, resilientDoorFace),
+    [houseType, resilientDoorFace, tipo3OpenSide, tipo6FrontSide],
   );
   const lightingPreset = useMemo(
     () => createHouse3DDoorFacingLightingPreset(doorFace),
@@ -102,6 +108,7 @@ export function House3DViewer({readOnly = false, open, onOpenChange, canvasRef, 
     houseType,
     hasHouseViews,
     doorFace,
+    resilientFraming,
     onOpenChange,
     canvasRef,
     cameraPoseStorageKey,
@@ -124,6 +131,10 @@ export function House3DViewer({readOnly = false, open, onOpenChange, canvasRef, 
     if (!open || canRenderHouse) return;
     clearSceneReadiness();
   }, [canRenderHouse, clearSceneReadiness, open]);
+
+  useEffect(() => {
+    if (!open) setShowInterior(false);
+  }, [open]);
 
   const dialogClass = isFullscreen
     ? 'max-w-none w-[calc(100vw-16px)] h-[calc(100dvh-16px)]'
@@ -170,6 +181,19 @@ export function House3DViewer({readOnly = false, open, onOpenChange, canvasRef, 
                   </div>
                 </PopoverContent>
               </Popover>
+              {houseDefinition && (
+                <Button
+                  variant={showInterior ? 'default' : 'outline'}
+                  size='icon'
+                  onClick={() => setShowInterior((previous) => !previous)}
+                  title={showInterior ? 'Mostrar cobertura' : 'Mostrar interior'}
+                  aria-label='Mostrar interior'
+                  aria-pressed={showInterior}
+                  disabled={!isSceneReady}
+                >
+                  <Layers2 className='h-4 w-4'/>
+                </Button>
+              )}
               <Button
                 variant={hideBelowTerrain ? 'default' : 'outline'}
                 size='icon'
@@ -234,6 +258,8 @@ export function House3DViewer({readOnly = false, open, onOpenChange, canvasRef, 
           </DialogDescription>
         </DialogHeader>}>
 
+        {houseDefinition && <p className='px-4 py-2 text-sm text-muted-foreground'>{RESILIENT_SCHEMATIC_NOTE}</p>}
+
         <div className='relative min-h-0 min-w-0 flex-1 overflow-hidden bg-gradient-to-b from-muted to-muted/50' data-testid='house-3d-viewport'>
           {isProjectionLoading ? (
             <div className='absolute inset-0 flex flex-col items-center justify-center gap-3 text-muted-foreground'>
@@ -263,6 +289,8 @@ export function House3DViewer({readOnly = false, open, onOpenChange, canvasRef, 
                 <House3DViewerCameraRig
                   doorFace={doorFace}
                   persistedPose={persistedCameraPose}
+                  resilientFraming={resilientFraming}
+                  inspectBathroom={showInterior}
                   onCameraPoseReaderChange={registerCameraPoseReader}
                 />
 
@@ -288,6 +316,9 @@ export function House3DViewer({readOnly = false, open, onOpenChange, canvasRef, 
 
                 <House3DScene
                   houseType={houseType}
+                  houseDefinition={houseDefinition}
+                  resilientMirrored={resilientMirrored}
+                  showInterior={showInterior}
                   pilotis={pilotis}
                   contraventamentos={contraventamentos}
                   stairs={stairs}

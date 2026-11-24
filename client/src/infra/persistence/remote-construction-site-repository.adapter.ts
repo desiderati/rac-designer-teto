@@ -30,7 +30,7 @@ export class RemoteConstructionSiteRepositoryAdapter implements ConstructionSite
     return withDocumentVersion(result.state as unknown as ConstructionSiteState, result.documentVersion);
   }
 
-  async save(constructionSite: ConstructionSiteState): Promise<void> {
+  async save(constructionSite: ConstructionSiteState, supportsResilientHouse = true): Promise<void> {
     const constructionSiteId = constructionSite.constructionSite.id;
     const expectedDocumentVersion = this.versions.get(constructionSiteId)
       ?? constructionSite.constructionSite.documentVersion
@@ -38,6 +38,7 @@ export class RemoteConstructionSiteRepositoryAdapter implements ConstructionSite
     const preparedState = await externalizeEmbeddedImages(constructionSite, this.client);
     const result = await this.client.constructionSites.save.mutate({
       state: preparedState,
+      supportsResilientHouse,
       expectedDocumentVersion,
     });
 

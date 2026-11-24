@@ -175,7 +175,11 @@ export async function readRenderedScene(page: Page) {
         stairs.push({face, steps: children.length - 2});
       }
     });
+    const resilientBody = state.scene.getObjectByName('body');
+    const resilientWindows = resilientBody?.children.filter(child => child.userData.kind === 'window').map(child => child.name).sort();
     return {panels, stairs, pilotis: pilotiPositions.size,
+      resilientDoor: state.scene.getObjectByName('resilient-entrance-door')?.parent?.name,
+      resilientWindows, bathroomFixtures: state.scene.getObjectByName('resilient-bathroom-fixtures')?.children.map(child => child.name).sort(),
       camera: state.camera.position.toArray(), drawCalls: state.gl.info.render.calls,
       contextLost: state.gl.getContext().isContextLost()};
   });

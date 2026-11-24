@@ -1,3 +1,4 @@
+import {BATHROOM_PILOTI_IDS} from '@/shared/types/resilient-house.ts';
 import type {HouseAggregate} from '@/domain/house/house.aggregate.ts';
 import {
   DEFAULT_HOUSE_PILOTI,
@@ -11,6 +12,7 @@ import type {InitialPilotiNivelDefinition} from '@/components/rac-editor/ports/H
 import {
   clampNivel,
   getMaxNivelForAvailableHeights,
+  getRecommendedHeight,
 } from '@/shared/types/piloti.ts';
 
 interface EditorHousePilotiCommandServiceArgs<TGroup extends HouseRuntimeGroupRef> {
@@ -49,13 +51,21 @@ export class EditorHousePilotiCommandService<TGroup extends HouseRuntimeGroupRef
     const house = this.args.getHouse();
     if (!aggregate || !house) return;
 
+    const selectedPilotiHeights = this.args.getSelectedPilotiHeights();
+    const recalculateHeightOnNivelChange = this.args.shouldAutoAdjustPilotiHeightsFromNivel();
+    const isBathroomPiloti = BATHROOM_PILOTI_IDS.some(id => id === pilotiId);
+    const patch = isBathroomPiloti ? {...pilotiData, isMaster: false} : pilotiData;
+    if (isBathroomPiloti && recalculateHeightOnNivelChange && patch.nivel !== undefined && patch.height === undefined) {
+      patch.nivel = clampNivel(patch.nivel, DEFAULT_HOUSE_PILOTI.nivel, getMaxNivelForAvailableHeights(selectedPilotiHeights));
+      patch.height = getRecommendedHeight(patch.nivel, selectedPilotiHeights);
+    }
     const result = this.args.updateRuntimePiloti({
       aggregate,
       house,
       pilotiId,
-      pilotiData,
-      selectedPilotiHeights: this.args.getSelectedPilotiHeights(),
-      recalculateHeightOnNivelChange: this.args.shouldAutoAdjustPilotiHeightsFromNivel(),
+      pilotiData: patch,
+      selectedPilotiHeights,
+      recalculateHeightOnNivelChange,
       runtimeViews: this.args.getRuntimeHouse()?.views ?? {
         top: [],
         front: [],
@@ -98,13 +108,16 @@ export class EditorHousePilotiCommandService<TGroup extends HouseRuntimeGroupRef
 
     Object.entries(niveis).forEach(([pilotiId, entry]) => {
       const rawNivel = Number(entry.nivel);
+      const nivel = clampNivel(
+        Number.isFinite(rawNivel) ? rawNivel : DEFAULT_HOUSE_PILOTI.nivel,
+        DEFAULT_HOUSE_PILOTI.nivel,
+        maxNivel,
+      );
+      const isBathroomPiloti = BATHROOM_PILOTI_IDS.some(id => id === pilotiId);
       aggregate.applyPilotiPatch(pilotiId, {
-        isMaster: Boolean(entry.isMaster),
-        nivel: clampNivel(
-          Number.isFinite(rawNivel) ? rawNivel : DEFAULT_HOUSE_PILOTI.nivel,
-          DEFAULT_HOUSE_PILOTI.nivel,
-          maxNivel,
-        ),
+        isMaster: !isBathroomPiloti && Boolean(entry.isMaster),
+        nivel,
+        ...(isBathroomPiloti ? {height: getRecommendedHeight(nivel, availableHeights)} : {}),
       });
     });
 

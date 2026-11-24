@@ -31,7 +31,8 @@ export function HouseFieldAnalysisPreview({draft, selectedPilotiId, onSelectPilo
     const canvas = new Canvas(element, {width: 960, height: 600, selection: false, skipTargetFind: true,
       renderOnAddRemove: false, backgroundColor: '#fff'});
     const group = createConfiguredHouseViewGroup({canvas, viewType: 'top', instanceId: 'field-analysis-preview',
-      pilotis: draft.house.pilotis, terrainType: draft.house.terrainType});
+      houseType: draft.house.houseType, houseDefinition: draft.house.houseDefinition,
+      frontSide: draft.house.sideMappings.right === 'front' ? 'right' : draft.house.preAssignedSides.front, pilotis: draft.house.pilotis, terrainType: draft.house.terrainType});
     refreshTopDoorMarkersInViews({houseType: draft.house.houseType, sideMappings: draft.house.sideMappings,
       preAssignedSides: draft.house.preAssignedSides, topViews: [{instanceId: 'field-analysis-preview', group}]});
     const circles = styleFieldAnalysisPilotis(group, selectedPilotiId);

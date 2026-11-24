@@ -31,6 +31,13 @@ export class ConstructionSiteVersionConflictError extends Error {
   }
 }
 
+export class UnsupportedHouseModelError extends Error {
+  constructor() {
+    super('Atualize o aplicativo para salvar uma construção com Moradia Resiliente.');
+    this.name = 'UnsupportedHouseModelError';
+  }
+}
+
 export class ConstructionSiteDeleteNotAllowedError extends Error {
   constructor() {
     super('Somente Construções TETO arquivadas podem ser removidas permanentemente.');
@@ -138,6 +145,7 @@ export async function getConstructionSiteDocument(constructionSiteId: string): P
 export async function saveConstructionSiteDocument(
   state: ConstructionSiteState,
   expectedDocumentVersion: number,
+  supportsResilientHouse = false,
 ): Promise<{ documentVersion: number }> {
   const db = await requireDb();
   const constructionSite = state.constructionSite;
@@ -145,7 +153,9 @@ export async function saveConstructionSiteDocument(
 
   return db.transaction(async (tx) => {
     const currentRows = await tx
-      .select({ documentVersion: constructionSiteDocuments.documentVersion })
+      .select({ documentVersion: constructionSiteDocuments.documentVersion,
+        ...(!supportsResilientHouse && {document: constructionSiteDocuments.document}),
+      })
       .from(constructionSiteDocuments)
       .where(and(
         eq(constructionSiteDocuments.scopeKey, RAC_GLOBAL_SCOPE_KEY),
@@ -154,6 +164,8 @@ export async function saveConstructionSiteDocument(
       .limit(1);
 
     const current = currentRows[0];
+    if (!supportsResilientHouse && (current?.document?.houses.some(house => house.houseType === 'resiliente18')
+      || state.houses.some(house => house.houseType === 'resiliente18'))) throw new UnsupportedHouseModelError();
     if (!current) {
       if (expectedDocumentVersion !== 0) throw new ConstructionSiteVersionConflictError();
 

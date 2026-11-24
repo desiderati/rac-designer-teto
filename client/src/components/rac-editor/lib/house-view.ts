@@ -45,6 +45,10 @@ export function extractViewGroupRemovalHints<TView extends string>(params: {
 }
 
 export function getViewLabelForHouseType(viewType: HouseViewType, houseType: HouseType): string {
+  if (houseType === 'resiliente18') {
+    return {top: 'Planta', front: 'Frontal', back: 'Posterior', side1: 'Lateral Esquerda', side2: 'Lateral Direita'}[viewType];
+  }
+
   switch (viewType) {
     case 'top':
       return 'Planta';

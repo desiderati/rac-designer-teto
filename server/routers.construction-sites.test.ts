@@ -13,6 +13,7 @@ const imageGeneration = vi.hoisted(() => ({ generateImage: vi.fn() }));
 
 vi.mock('./db.ts', () => ({
   ...db,
+  UnsupportedHouseModelError: class UnsupportedHouseModelError extends Error {},
   ConstructionSiteVersionConflictError: class ConstructionSiteVersionConflictError extends Error {},
   ConstructionSiteDeleteNotAllowedError: class ConstructionSiteDeleteNotAllowedError extends Error {},
 }));
@@ -20,6 +21,9 @@ vi.mock('./storage.ts', () => storage);
 vi.mock('./_core/imageGeneration.ts', () => imageGeneration);
 
 import { appRouter } from './routers.ts';
+import {UnsupportedHouseModelError} from './db.ts';
+import type {ConstructionSiteState} from '../client/src/shared/types/construction-site.ts';
+import {DEFAULT_RESILIENT_DEFINITION} from '../client/src/shared/types/resilient-house.ts';
 
 function createContext(): TrpcContext {
   return {
@@ -81,7 +85,7 @@ describe('constructionSites procedures', () => {
     const state = constructionSiteState();
 
     await expect(caller.constructionSites.save({ state, expectedDocumentVersion: 0 })).resolves.toEqual({ documentVersion: 1 });
-    expect(db.saveConstructionSiteDocument).toHaveBeenCalledWith(state, 0);
+    expect(db.saveConstructionSiteDocument).toHaveBeenCalledWith(state, 0, false);
   });
 
   it('preserves canonical records and additional editor data in the saved document', async () => {
@@ -111,7 +115,46 @@ describe('constructionSites procedures', () => {
 
     await expect(caller.constructionSites.save({state, expectedDocumentVersion: 0}))
       .resolves.toEqual({documentVersion: 1});
-    expect(db.saveConstructionSiteDocument).toHaveBeenCalledWith(state, 0);
+    expect(db.saveConstructionSiteDocument).toHaveBeenCalledWith(state, 0, false);
+  });
+
+  it('salva as janelas, o encaixe e os apoios do banheiro somente com definição coerente', async () => {
+    const state: ConstructionSiteState = {...constructionSiteState(), houses: [{
+      id: 'h', familyId: 'f', constructionSiteId: 'construction-1',
+      status: 'draft', houseType: 'resiliente18', terrainType: 1,
+      version: 1, createdAt: '2026-11-24', updatedAt: '2026-11-24',
+      designSettings: {selectedPilotiHeights: []}, siteAssessment: {},
+      pilotiLayout: {points: [{id: 'bathroom_1', code: 'wc1', height: 1, nivel: 0, isMaster: false}]},
+      drawingDocument: {schemaVersion: 1, canvas: {schemaVersion: 1, objects: []}, house: {
+        id: 'h', houseType: 'resiliente18', houseDefinition: structuredClone(DEFAULT_RESILIENT_DEFINITION),
+        terrainType: 1, pilotis: {}, views: {front: [], side1: [], side2: [], back: [], top: []},
+        sideMappings: {left: null, right: null, top: null, bottom: null}, preAssignedSides: {},
+      }},
+    }]};
+    const caller = appRouter.createCaller(createContext());
+    const save = () => caller.constructionSites.save({state, expectedDocumentVersion: 3, supportsResilientHouse: true});
+    db.saveConstructionSiteDocument.mockResolvedValueOnce({documentVersion: 4});
+    await expect(save()).resolves.toEqual({documentVersion: 4});
+    expect(db.saveConstructionSiteDocument).toHaveBeenCalledWith(state, 3, true);
+    const definition = state.houses[0].drawingDocument.house!.houseDefinition!;
+    definition.windows = ['front-1', 'front-1', 'left-1'];
+    await expect(save()).rejects.toMatchObject({code: 'BAD_REQUEST'});
+    definition.windows = [...DEFAULT_RESILIENT_DEFINITION.windows];
+    definition.doorPanel = 'front-2';
+    await expect(save()).rejects.toMatchObject({code: 'BAD_REQUEST'});
+    definition.doorPanel = 'rear-2';
+    await expect(save()).rejects.toMatchObject({code: 'BAD_REQUEST'});
+    definition.doorPanel = 'right-5';
+    state.houses[0].houseType = 'tipo3';
+    await expect(save()).rejects.toMatchObject({code: 'BAD_REQUEST'});
+    expect(db.saveConstructionSiteDocument).toHaveBeenCalledTimes(1);
+  });
+
+  it('retorna a orientação de atualizar quando uma escrita legada ameaça a Resiliente salva', async () => {
+    const caller = appRouter.createCaller(createContext());
+    db.saveConstructionSiteDocument.mockRejectedValueOnce(new UnsupportedHouseModelError());
+    await expect(caller.constructionSites.save({state: constructionSiteState(), expectedDocumentVersion: 3}))
+      .rejects.toMatchObject({code: 'PRECONDITION_FAILED'});
   });
 
   it('rejects incomplete documents and malformed canonical collections before writing', async () => {

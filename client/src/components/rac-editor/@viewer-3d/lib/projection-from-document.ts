@@ -53,6 +53,7 @@ export function createHouse3DProjectionFromDocument(document: HouseDrawingDocume
 
   return {
     houseType: document.house.houseType,
+    ...(document.house.houseDefinition ? {houseDefinition: document.house.houseDefinition} : {}),
     pilotis: {...document.house.pilotis},
     sideMappings: document.house.sideMappings,
     preAssignedSides: {...document.house.preAssignedSides},

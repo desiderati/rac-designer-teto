@@ -3,10 +3,13 @@ import type {Canvas as FabricCanvas} from 'fabric';
 import {createCanvasHouseController} from '@/components/rac-editor/@canvas/lib/canvas-house-controller.ts';
 import {createCanvasHouseRuntimePort} from '@/components/rac-editor/@canvas/ui/adapters/fabric-canvas-house-runtime-port.ts';
 import {InMemoryHousePersistenceAdapter} from '@/infra/persistence/in-memory-house-persistence.adapter.ts';
-import {createConstructionSiteSession} from '@/components/rac-editor/lib/construction-site-session.ts';
+import {createConstructionSiteSession, type ConstructionSiteSessionStoragePort} from '@/components/rac-editor/lib/construction-site-session.ts';
+import {createEditorHouseDrawingDocumentPort, createEditorHouseWritePort} from '@/bootstrap/editor-house-port-adapters.ts';
+import {restartActiveHouseDrawing} from '@/components/rac-editor/hooks/restart-active-house-drawing.ts';
+import type {CanvasHandle} from '@/components/rac-editor/@canvas/ports/CanvasHandle.ts';
 import {HOUSE_DIMENSIONS} from '@/shared/types/house-dimensions.ts';
 import type {HouseSide, HouseViewInstanceId, HouseViewType} from '@/shared/types/house.ts';
-import {APP_SETTINGS_DEFAULTS} from '@/shared/config.ts';
+import {APP_SETTINGS_DEFAULTS, HOUSE_3D_WALL_COLOR_BY_NAME} from '@/shared/config.ts';
 import type {AppSettings} from '@/shared/types/settings.ts';
 import {
   HOUSE_DRAWING_CANVAS_SCHEMA_VERSION,
@@ -14,6 +17,9 @@ import {
   HOUSE_DRAWING_DOCUMENT_TYPE,
 } from '@/shared/types/house-drawing-document.ts';
 import {getAllPilotiIds} from '@/shared/types/piloti.ts';
+import {DEFAULT_RESILIENT_DEFINITION} from '@/shared/types/resilient-house.ts';
+import {getHouse3DViewerCameraPoseStorageKey, writeHouse3DViewerCameraPose} from '@/components/rac-editor/@viewer-3d/lib/camera-pose.ts';
+import {getHouse3DViewerPreferencesStorageKey, writeHouse3DViewerPreferences} from '@/components/rac-editor/@viewer-3d/lib/viewer-preferences.ts';
 
 type MockObject = {
   [key: string]: unknown;
@@ -76,10 +82,10 @@ function createSettingsPort(overrides: Partial<AppSettings> = {}) {
   };
 }
 
-function createConstructionSiteSessionForTest() {
+function createConstructionSiteSessionForTest(write: ConstructionSiteSessionStoragePort['write'] = vi.fn()) {
   const constructionSiteSession = createConstructionSiteSession({
     read: () => ({version: 1, constructionSites: []}),
-    write: vi.fn(),
+    write,
   });
   constructionSiteSession.createConstructionSite({
     externalCode: 'CC2603',
@@ -152,6 +158,76 @@ describe('editor house controller', () => {
 
     expect(writes).not.toHaveBeenCalled();
   });
+
+  it.each(['resiliente18', 'tipo3', 'tipo6'] as const)(
+    'reinicia o desenho %s com o estado final persistido',
+    (model) => {
+      const writes = vi.fn((sites: Parameters<ConstructionSiteSessionStoragePort['write']>[0]) => structuredClone(sites));
+      const constructionSiteSession = createConstructionSiteSessionForTest(writes);
+      const controller = createCanvasHouseController({
+        persistence: new InMemoryHousePersistenceAdapter(), settingsPort: createSettingsPort(), constructionSiteSession,
+      });
+      const activeHouseId = constructionSiteSession.getActiveHouse().id;
+      const documentPort = createEditorHouseDrawingDocumentPort(controller);
+      const houseWritePort = createEditorHouseWritePort(controller);
+      controller.loadHouseDrawingDocument(constructionSiteSession.getActiveHouseDrawingDocument()!);
+      controller.setHouseType(model, model === 'resiliente18' ? DEFAULT_RESILIENT_DEFINITION : undefined);
+      const cameraPose = {position: [180, 140, 250], target: [0, 40, 0], zoom: 1, fov: 45} as const;
+      const preferences = {wallColor: HOUSE_3D_WALL_COLOR_BY_NAME.Rosa, hideBelowTerrain: false};
+      const cameraKey = getHouse3DViewerCameraPoseStorageKey(activeHouseId)!;
+      const preferencesKey = getHouse3DViewerPreferencesStorageKey(activeHouseId)!;
+      writeHouse3DViewerCameraPose(cameraKey, cameraPose);
+      writeHouse3DViewerPreferences(preferencesKey, preferences);
+      controller.setViewer3D({...preferences, cameraPose: {...cameraPose, position: [...cameraPose.position], target: [...cameraPose.target]}});
+      const document = documentPort.exportHouseDrawingDocument({
+        schemaVersion: HOUSE_DRAWING_CANVAS_SCHEMA_VERSION,
+        objects: [{id: 'area', shape: 'rect', kind: 'rect', geometry: {width: 30, height: 30}}],
+      })!;
+      expect(document.viewer3D?.cameraPose).toEqual(cameraPose);
+      controller.saveActiveHouseDrawingDocument(document);
+      if (model === 'tipo6') {
+        // Simula uma sessão que só conhece as preferências antigas do navegador.
+        controller.loadHouseDrawingDocument({...document, viewer3D: undefined});
+      }
+      writes.mockClear();
+
+      restartActiveHouseDrawing({
+        canvasRef: {current: {resetSurface: vi.fn()} as unknown as CanvasHandle},
+        activeHouseId,
+        houseDrawingDocumentPort: documentPort,
+        houseWritePort,
+      });
+      if (model === 'resiliente18') expect(writes).not.toHaveBeenCalled();
+      else expect(writes).toHaveBeenCalledOnce();
+
+      const cleared = documentPort.exportHouseDrawingDocument({
+        schemaVersion: HOUSE_DRAWING_CANVAS_SCHEMA_VERSION, objects: [],
+      })!;
+      controller.saveActiveHouseDrawingDocument(cleared);
+      const snapshot = writes.mock.results.at(-1)!.value;
+      const reloaded = createConstructionSiteSession({
+        read: () => ({version: 1, constructionSites: snapshot}), write: vi.fn(),
+      }).getActiveHouse();
+      expect(reloaded.houseType).toBeNull();
+      expect(reloaded.drawingDocument.house?.houseType).toBeNull();
+      expect(reloaded.drawingDocument.house?.houseDefinition).toBeUndefined();
+      expect(reloaded.drawingDocument.canvas.objects).toEqual([]);
+      expect(reloaded.drawingDocument.viewer3D).toEqual({...preferences, cameraPose: null});
+      expect(reloaded.pilotiLayout.points).toHaveLength(12);
+      expect(writes).toHaveBeenCalledTimes(model === 'resiliente18' ? 1 : 2);
+
+      controller.loadHouseDrawingDocument(constructionSiteSession.getActiveHouseDrawingDocument()!);
+      controller.setHouseType('resiliente18', {...DEFAULT_RESILIENT_DEFINITION, doorPanel: 'right-1'});
+      const newDrawing = documentPort.exportHouseDrawingDocument({
+        schemaVersion: HOUSE_DRAWING_CANVAS_SCHEMA_VERSION, objects: [],
+      })!;
+      expect(newDrawing.house.id).toBe(activeHouseId);
+      expect(newDrawing.house.houseDefinition?.doorPanel).toBe('right-1');
+      expect(newDrawing.viewer3D).toEqual({...preferences, cameraPose: null});
+      localStorage.removeItem(cameraKey);
+      localStorage.removeItem(preferencesKey);
+    },
+  );
 
   it('creates house state for tipo6 and tipo3 with expected view limits', () => {
     houseController.setHouseType('tipo6');

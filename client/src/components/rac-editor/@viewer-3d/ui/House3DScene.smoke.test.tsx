@@ -2,6 +2,7 @@ import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 import {render} from '@testing-library/react';
 import {House3DScene} from '@/components/rac-editor/@viewer-3d/ui/House3DScene.tsx';
 import {DEFAULT_HOUSE_PILOTI, HousePiloti} from '@/shared/types/house.ts';
+import {DEFAULT_RESILIENT_DEFINITION} from '@/shared/types/resilient-house.ts';
 import {ALL_PILOTI_IDS} from '@/shared/config.ts';
 import {
   CONTRAVENTAMENTO_SQUARE_WIDTH,
@@ -17,6 +18,45 @@ describe('House3DScene.tsx', () => {
 
   afterEach(() => {
     consoleErrorSpy.mockRestore();
+  });
+
+  it('usa os painéis e os pilotis próprios da Resiliente e permite ver o interior', () => {
+    const properties = {
+      houseType: 'resiliente18' as const,
+      houseDefinition: DEFAULT_RESILIENT_DEFINITION,
+      pilotis: {},
+    };
+    const scene = render(<House3DScene {...properties}/>);
+    expect(scene.container.querySelectorAll('group[name^="bathroom_"]')).toHaveLength(4);
+    expect(scene.container.querySelectorAll('group[name^="piloti_"]')).toHaveLength(12);
+    expect(scene.container.querySelector('mesh[name="body-eco-roof"]')).not.toBeNull();
+    expect(scene.container.querySelector('mesh[name="bathroom-eco-roof"]')).not.toBeNull();
+    expect(scene.container.querySelector('group[name="resilient-bathroom-accordion-door"]')).not.toBeNull();
+
+    scene.rerender(<House3DScene {...properties} showInterior/>);
+    expect(scene.container.querySelector('mesh[name="body-eco-roof"]')).toBeNull();
+    expect(scene.container.querySelector('mesh[name="bathroom-eco-roof"]')).toBeNull();
+    expect(scene.container.querySelector('group[name="shower"]')).not.toBeNull();
+    expect(scene.container.querySelector('group[name="sink"]')).not.toBeNull();
+    expect(scene.container.querySelector('group[name="toilet"]')).not.toBeNull();
+  });
+
+  it('separa os dois acabamentos e as bandeiras na junção com o banheiro lateral', () => {
+    const scene = render(<House3DScene
+      houseType='resiliente18'
+      houseDefinition={{
+        ...DEFAULT_RESILIENT_DEFINITION,
+        bathroomDock: 'left',
+        windows: ['front-2', 'right-4', 'rear-1'],
+      }}
+      pilotis={{}}
+    />);
+    const meshZ = (name: string) =>
+      Number(scene.container.querySelector(`group[name="${name}"]`)?.getAttribute('position')?.split(',')[2]);
+
+    expect(meshZ('left-3') - meshZ('bathroom-right')).toBeGreaterThan(4);
+    expect(meshZ('body-left-band') - meshZ('bathroom-right-band')).toBeGreaterThan(4);
+    expect(scene.container.querySelector('group[name="resilient-bathroom-accordion-door"]')).not.toBeNull();
   });
 
   it('renderiza contraventamento mesmo quando origem < metade do destino', () => {

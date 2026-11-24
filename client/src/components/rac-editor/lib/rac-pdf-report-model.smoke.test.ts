@@ -16,6 +16,7 @@ import {
 } from '@/shared/types/house-drawing-document.ts';
 import type {HousePiloti, HouseState} from '@/shared/types/house.ts';
 import {getAllPilotiIds} from '@/shared/types/piloti.ts';
+import {BATHROOM_PILOTI_IDS, DEFAULT_RESILIENT_DEFINITION, RESILIENT_SCHEMATIC_NOTE} from '@/shared/types/resilient-house.ts';
 import {jsPDF} from 'jspdf';
 
 const TINY_PNG_DATA_URL =
@@ -24,6 +25,22 @@ const DEFAULT_EXTRA_MATERIALS_NOTE = 'Os materiais extras relacionados podem sof
 const DEFAULT_RAC_GENERAL_NOTE = 'A RAC é uma referência inicial para a construção da casa e pode sofrer alterações ao longo da CC. Adequações na posição da casa e remanejamento dos pilotis podem ocorrer em alguns casos.';
 
 describe('rac pdf report model', () => {
+  it('identifica a Resiliente e inclui os quatro apoios do banheiro no relatório', () => {
+    const constructionSite = createConstructionSiteState();
+    const record = constructionSite.houses[0];
+    const house = record.drawingDocument.house!;
+    record.houseType = house.houseType = 'resiliente18';
+    house.houseDefinition = DEFAULT_RESILIENT_DEFINITION;
+    BATHROOM_PILOTI_IDS.forEach((id, index) => {
+      house.pilotis[id] = {height: 2.5, nivel: index / 10, isMaster: false};
+    });
+    const report = buildRacPdfReportModel({constructionSite, canvasImageDataUrl: TINY_PNG_DATA_URL})!;
+    expect(report.house.selectedType).toBe('Resiliente 18 m²');
+    expect(report.pilotis.grid.flat()).toHaveLength(16);
+    expect(report.pilotis.grid[3][3]).toMatchObject({code: 'Banheiro 4', nivelLabel: '0,30 m'});
+    expect(report.notes).toContain(RESILIENT_SCHEMATIC_NOTE);
+  });
+
   it('calcula desnivel pela diferenca entre maior e menor nivel dos pilotis', () => {
     const house = createHouseState({
       piloti_0_0: {height: 1.5, nivel: 0.2, isMaster: true},

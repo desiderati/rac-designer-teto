@@ -1,4 +1,5 @@
-import {ALL_PILOTI_HEIGHTS, DEFAULT_HOUSE_PILOTI_HEIGHTS, type HouseSide} from '@/shared/types/house.ts';
+import {BATHROOM_PILOTI_IDS} from '@/shared/types/resilient-house.ts';
+import {ALL_PILOTI_HEIGHTS, DEFAULT_HOUSE_PILOTI_HEIGHTS, type HouseSide, type HouseType} from '@/shared/types/house.ts';
 import {NUMERIC_EPSILON, PILOTI_DEFAULT_NIVEL} from '../constants';
 
 export const getPilotiIdsForSide =
@@ -106,6 +107,8 @@ export function getRecommendedHeight(nivel: number, availableHeights?: readonly 
 
 // Get piloti name from ID (e.g., "piloti_0_0" -> "A1")
 export function getPilotiName(pilotiId: string): string {
+  const bathroomIndex = BATHROOM_PILOTI_IDS.findIndex((id) => id === pilotiId);
+  if (bathroomIndex >= 0) return `Banheiro ${bathroomIndex + 1}`;
   const match = pilotiId.match(/piloti_(\d+)_(\d+)/);
   if (!match) return pilotiId;
 
@@ -119,7 +122,7 @@ export function getPilotiName(pilotiId: string): string {
 }
 
 // Get ordered list of all piloti IDs
-export function getAllPilotiIds(): string[] {
+export function getAllPilotiIds(houseType?: HouseType): string[] {
   const ids: string[] = [];
   // Order: A1, A2, A3, A4, B1, B2, B3, B4, C1, C2, C3, C4
   for (let row = 0; row < 3; row++) {
@@ -127,6 +130,7 @@ export function getAllPilotiIds(): string[] {
       ids.push(`piloti_${col}_${row}`);
     }
   }
+  if (houseType === 'resiliente18') ids.push(...BATHROOM_PILOTI_IDS);
   return ids;
 }
 

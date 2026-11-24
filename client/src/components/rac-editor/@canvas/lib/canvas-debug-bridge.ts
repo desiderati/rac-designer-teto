@@ -74,7 +74,7 @@ export function installRacEditorDebugBridge(args: RacEditorDebugBridgeArgs): () 
           houseView: 'top',
           screenPosition,
         },
-        pilotiIds: getAllPilotiIds(),
+        pilotiIds: getAllPilotiIds(args.houseSnapshot?.houseType),
         screenPosition,
         houseView: 'top',
       });

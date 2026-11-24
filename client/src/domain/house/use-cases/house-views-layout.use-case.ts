@@ -4,6 +4,7 @@ import {
   HOUSE_OPPOSITE_SIDE,
   HOUSE_OPPOSITE_VIEW,
   HOUSE_SIDE_MAPPINGS,
+  HOUSE_RESILIENT_SIDE_MAPPINGS,
   HOUSE_VIEW_LIMITS,
   type HousePreAssignedSideDisplay,
   type HousePreAssignedSides,
@@ -49,9 +50,11 @@ export function canDeleteTopView(views: HouseViewSide): boolean {
 export function getAvailableSides(params: {
   viewType: HouseViewType;
   sideMappings: HouseSideMapping;
+  houseType?: HouseType;
 }): HouseSide[] {
-  const possibleSides = (Object.keys(HOUSE_SIDE_MAPPINGS) as HouseSide[]).filter((side) =>
-    HOUSE_SIDE_MAPPINGS[side].includes(params.viewType),
+  const mappings = params.houseType === 'resiliente18' ? HOUSE_RESILIENT_SIDE_MAPPINGS : HOUSE_SIDE_MAPPINGS;
+  const possibleSides = (Object.keys(mappings) as HouseSide[]).filter((side) =>
+    mappings[side].includes(params.viewType),
   );
 
   return possibleSides.filter((side) => params.sideMappings[side] === null);
@@ -99,6 +102,12 @@ export function buildAutoAssignedSides(params: {
 }): HousePreAssignedSides {
   const {houseType, initialSide} = params;
   const slots: HousePreAssignedSides = {};
+
+  if (houseType === 'resiliente18') {
+    return initialSide === 'right'
+      ? {front: 'right', back: 'left', side1: 'bottom', side2: 'top'}
+      : {front: 'left', back: 'right', side1: 'top', side2: 'bottom'};
+  }
 
   if (houseType === 'tipo6') {
     slots['front'] = initialSide;

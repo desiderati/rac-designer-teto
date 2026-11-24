@@ -91,6 +91,7 @@ export function buildPilotiSelectionHandler({
     applyPilotiSelectionVisuals(canvas.getObjects(), pilotiId);
     canvas.renderAll();
 
+    const houseView = normalizeHouseView(groupRuntime?.houseView ?? groupRuntime?.houseViewType);
     emitPilotiSelection({
       pilotiId,
       currentHeight: pilotiHeight,
@@ -99,12 +100,12 @@ export function buildPilotiSelectionHandler({
       editorSelection: {
         type: 'piloti',
         pilotiId,
-        houseView: normalizeHouseView(groupRuntime?.houseView),
+        houseView,
         screenPosition: screenPoint,
       },
       pilotiIds: getPilotiIdsFromGroup(groupRuntime),
       screenPosition: screenPoint,
-      houseView: normalizeHouseView(groupRuntime?.houseView),
+      houseView,
     });
 
     emitSelectionChange(`Piloti selecionado - Altura atual: ${formatPilotiHeight(pilotiHeight)} m.`);
@@ -112,6 +113,7 @@ export function buildPilotiSelectionHandler({
 }
 
 function normalizeHouseView(value: string | undefined): PilotiCanvasSelection['houseView'] {
+  if (value === 'side1' || value === 'side2') return 'side';
   if (value === 'front' || value === 'back' || value === 'side' || value === 'top') {
     return value;
   }

@@ -374,6 +374,7 @@ export function compareHouses(
 }
 
 export function formatHouseType(type: HouseType): string {
+  if (type === 'resiliente18') return 'Resiliente 18 m²';
   if (type === 'tipo6') return 'Tipo 6';
   if (type === 'tipo3') return 'Tipo 3';
   return 'Sem tipo';

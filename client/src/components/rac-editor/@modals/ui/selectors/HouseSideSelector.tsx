@@ -7,6 +7,7 @@ export type HouseSideSelectorMode = 'position' | 'choose-instance';
 
 interface HouseSideSelectorProps {
   houseViewType: HouseViewType;
+  isResilientSetup?: boolean;
   mode?: HouseSideSelectorMode;
   isOpen: boolean;
   onClose: () => void;
@@ -16,6 +17,7 @@ interface HouseSideSelectorProps {
 
 export function HouseSideSelector({
   houseViewType,
+  isResilientSetup,
   mode = 'position',
   isOpen,
   onClose,
@@ -58,7 +60,7 @@ export function HouseSideSelector({
         <TwoCardSelector
           isOpen={isOpen}
           onClose={onClose}
-          title='Lado Porta Casa Tipo 3'
+          title={isResilientSetup ? 'Orientação da frente da Resiliente' : 'Lado Porta Casa Tipo 3'}
           left={{
             label: 'Esquerdo',
             icon: <PilotiGridIcon highlight='left'/>,

@@ -52,9 +52,9 @@ export class EditorHouseSessionService {
     return this.metadata.getSelectedPilotiHeights();
   }
 
-  setSelectedPilotiHeights(heights: readonly number[]): void {
+  setSelectedPilotiHeights(heights: readonly number[], deferSave = false): void {
     this.metadata.setSelectedPilotiHeights(heights);
-    this.syncConstructionSiteSession();
+    if (!deferSave) this.syncConstructionSiteSession();
   }
 
   hydrateFromPersistedDocument(params: {

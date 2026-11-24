@@ -1,3 +1,4 @@
+import type {ResilientDefinition} from './resilient-house.ts';
 import {HOUSE_DEFAULTS} from '@/shared/config.ts';
 
 export type HouseId = string;
@@ -7,6 +8,7 @@ export type HouseViewInstanceId = string;
 export interface HouseState {
   id: HouseId;
   houseType: HouseType;
+  houseDefinition?: ResilientDefinition;
   pilotis: Record<string, HousePiloti>;
   terrainType: number;
   views: HouseViews;
@@ -14,7 +16,7 @@ export interface HouseState {
   preAssignedSides: HousePreAssignedSides;
 }
 
-export type HouseType = 'tipo6' | 'tipo3' | null;
+export type HouseType = 'tipo6' | 'tipo3' | 'resiliente18' | null;
 
 export type HouseTypeExcludeNull = Exclude<HouseType, null>;
 
@@ -39,6 +41,10 @@ export const HOUSE_SIDE_MAPPINGS: Record<HouseSide, HouseViewType[]> = {
   bottom: ['front', 'back'],
   left: ['side1', 'side2'],
   right: ['side1', 'side2'],
+};
+
+export const HOUSE_RESILIENT_SIDE_MAPPINGS: Record<HouseSide, HouseViewType[]> = {
+  top: ['side1', 'side2'], bottom: ['side1', 'side2'], left: ['front', 'back'], right: ['front', 'back'],
 };
 
 export type HousePreAssignedSides = Record<string, HouseSide>;
@@ -75,6 +81,7 @@ export function getHouseSideLabel(side: HouseSide): string {
 export type HouseViewType = 'top' | 'front' | 'back' | 'side1' | 'side2';
 
 export const HOUSE_VIEW_LIMITS: Record<HouseTypeExcludeNull, Record<HouseViewType, number>> = {
+  resiliente18: {top: 1, front: 1, back: 1, side1: 1, side2: 1},
   tipo6: {
     top: 1,
     front: 1,

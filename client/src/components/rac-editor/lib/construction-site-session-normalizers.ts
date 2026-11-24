@@ -234,7 +234,7 @@ export function isPersistedHouseStatus(value: PersistedHouseStatus): value is Pe
 }
 
 export function isHouseType(value: HouseType): value is HouseType {
-  return value === null || value === 'tipo6' || value === 'tipo3';
+  return value === null || value === 'tipo6' || value === 'tipo3' || value === 'resiliente18';
 }
 
 export function isSoilProfile(value: SoilProfile | undefined): value is SoilProfile {

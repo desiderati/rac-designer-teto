@@ -1,6 +1,7 @@
 import {
   ALL_HOUSE_VIEW_TYPES,
   HOUSE_SIDE_MAPPINGS,
+  HOUSE_RESILIENT_SIDE_MAPPINGS,
   type HousePiloti,
   type HouseSide,
   type HouseState,
@@ -8,6 +9,8 @@ import {
   type HouseViewInstance,
   type HouseViewType,
 } from '@/shared/types/house.ts';
+
+import {isResilientDefinition} from './resilient-house.ts';
 
 export type JsonPrimitive = string | number | boolean | null;
 export type JsonValue = JsonPrimitive | JsonObject | JsonValue[];
@@ -22,13 +25,14 @@ export const HOUSE_DRAWING_DOCUMENT_SCHEMA_VERSION = 1;
 /** Versão do subdocumento visual independente do runtime Fabric. */
 export const HOUSE_DRAWING_CANVAS_SCHEMA_VERSION = 1;
 
-const HOUSE_TYPES = ['tipo6', 'tipo3'] as const satisfies readonly Exclude<HouseType, null>[];
+const HOUSE_TYPES = ['tipo6', 'tipo3', 'resiliente18'] as const satisfies readonly Exclude<HouseType, null>[];
 
 const HOUSE_SIDES = ['top', 'bottom', 'left', 'right'] as const satisfies readonly HouseSide[];
 
 const HOUSE_STATE_KEYS = [
   'id',
   'houseType',
+  'houseDefinition',
   'pilotis',
   'terrainType',
   'views',
@@ -282,14 +286,14 @@ function isHouseViews(value: unknown) {
   });
 }
 
-function isHouseSideMappings(value: unknown) {
+function isHouseSideMappings(value: unknown, type: HouseType) {
   if (!isRecord(value)) return false;
   if (!hasOnlyKeys(value, HOUSE_SIDES)) return false;
 
   return HOUSE_SIDES.every((side) => {
     const viewType = value[side];
     return viewType === null
-      || (isHouseViewType(viewType) && HOUSE_SIDE_MAPPINGS[side].includes(viewType));
+      || (isHouseViewType(viewType) && (type === 'resiliente18' ? HOUSE_RESILIENT_SIDE_MAPPINGS : HOUSE_SIDE_MAPPINGS)[side].includes(viewType));
   });
 }
 
@@ -309,10 +313,11 @@ function isHouseState(value: unknown): value is HouseState {
 
   return isNonEmptyString(value.id)
     && isHouseType(value.houseType)
+    && (value.houseType === 'resiliente18' ? isResilientDefinition(value.houseDefinition) : value.houseDefinition === undefined)
     && isHousePilotis(value.pilotis)
     && isFiniteNumber(value.terrainType)
     && isHouseViews(value.views)
-    && isHouseSideMappings(value.sideMappings)
+    && isHouseSideMappings(value.sideMappings, value.houseType)
     && isHousePreAssignedSides(value.preAssignedSides);
 }
 

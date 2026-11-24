@@ -1,3 +1,4 @@
+import type {ResilientDefinition} from '@/shared/types/resilient-house.ts';
 import type {HouseType} from '@/shared/types/house.ts';
 import type {HousePilotiReadPort} from '@/components/rac-editor/ports/HousePilotiPort.ts';
 import type {HouseViewReadPort} from '@/components/rac-editor/ports/HouseViewPort.ts';
@@ -16,6 +17,7 @@ export interface HouseSetupReadPort {
 export interface HouseLifecycleReadPort {
   /** Tipo de casa ativo, ou `null` quando nenhuma casa foi selecionada. */
   getCurrentHouseType(): HouseType;
+  getResilientDefinition?(): ResilientDefinition | undefined;
 }
 
 /**

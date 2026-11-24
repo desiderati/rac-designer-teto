@@ -41,6 +41,19 @@ remoção.
 4. Quadrado fechado: 1
 5. Quadrado aberto: 1
 
+### Resiliente de 18 m²
+
+A Resiliente admite uma planta e quatro elevações, uma por fachada. Na inserção pelo Canvas ou
+pela Análise de Campo, escolhem-se a posição do banheiro, um painel para a porta de entrada e três painéis para as janelas
+do corpo principal. A porta e as janelas podem ocupar qualquer fachada em painéis distintos. As
+faixas de ajuste e os painéis cobertos pelo banheiro ficam indisponíveis. A orientação da fachada
+frontal é escolhida à parte. A escada acompanha a porta.
+
+O banheiro pode ser acoplado ao centro da traseira ou de uma das laterais. Sua passagem abre para
+o interior da casa. Os doze pilotis do corpo principal e os quatro do banheiro têm identificação
+própria. A planta, o 3D e a RAC em PDF usam a configuração salva. Para trocar a posição do banheiro, da porta
+ou das janelas depois da inserção, use `Redefinir Casa`.
+
 ## Regras de inserção
 
 1. Se ainda houver vaga

@@ -1,4 +1,4 @@
-import {HOUSE_3D_WALL_COLOR_OPTIONS, HOUSE_3D_WALL_COLORS, STORAGE_KEYS} from '@/shared/config.ts';
+import {DEFAULT_HOUSE_3D_VIEWER_PREFERENCES, HOUSE_3D_WALL_COLOR_OPTIONS, STORAGE_KEYS} from '@/shared/config.ts';
 
 export interface House3DViewerPreferences {
   wallColor: string;
@@ -11,11 +11,6 @@ interface StoredHouse3DViewerPreferences extends House3DViewerPreferences {
 
 const HOUSE_3D_VIEWER_PREFERENCES_VERSION = 1;
 const ALLOWED_WALL_COLORS = new Set<string>(HOUSE_3D_WALL_COLOR_OPTIONS.map((option) => option.value));
-
-export const DEFAULT_HOUSE_3D_VIEWER_PREFERENCES: House3DViewerPreferences = {
-  wallColor: HOUSE_3D_WALL_COLORS.viewerInitialColor,
-  hideBelowTerrain: true,
-};
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);

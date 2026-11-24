@@ -40,6 +40,7 @@ export type RemoteConstructionSiteStorageLoadState =
   | { status: 'ready'; storage: ConstructionSiteSessionStoragePort; sync: RemoteSyncController };
 
 type SessionRepository = ConstructionSiteRepositoryPort & {
+  save: (state: ConstructionSiteState, supportsResilientHouse?: boolean) => Promise<void>;
   setDocumentVersion?: (constructionSiteId: string, version: number) => void;
   getSavedAt?: (constructionSiteId: string) => string | undefined;
 };
@@ -135,6 +136,12 @@ export function useRemoteConstructionSiteSessionStorage(ownerId?: string): Remot
         if (!cachedOffline) await journalState.journal?.write({document: constructionSites, synchronized: constructionSites});
       }
 
+      const legacyIds = hasPending ? recovered?.legacyHouseModelWrites ?? [] : [];
+      const legacyHouseModelWrites = new Set<string>(legacyIds.filter(id => {
+        const pending = constructionSites.find(site => site.constructionSite.id === id);
+        const base = recovered?.synchronized.find(site => site.constructionSite.id === id);
+        return pending && !areConstructionSitesEqual(pending, base);
+      }));
       const nextStorage = createReactiveConstructionSiteSessionStorage(
         constructionSites,
         async (next, previous) => {
@@ -160,6 +167,7 @@ export function useRemoteConstructionSiteSessionStorage(ownerId?: string): Remot
             (id) => nextStorage.read().constructionSites.find((entry) => entry.constructionSite.id === id),
             isCurrentSyncSession,
             (id, saved) => nextStorage.acknowledge(id, saved),
+            legacyHouseModelWrites,
           );
           if (synchronized && isCurrentSyncSession()) {
             setSyncStatus('synced');
@@ -169,6 +177,7 @@ export function useRemoteConstructionSiteSessionStorage(ownerId?: string): Remot
         },
         {
           journal: journalState.journal,
+          legacyHouseModelWrites,
           initialSynchronized: hasPending ? recovered!.synchronized : constructionSites,
           isActive: () => syncSessionGenerationRef.current === syncSessionGeneration,
           onPersistenceError: (error) => {
@@ -403,7 +412,7 @@ export function useRemoteConstructionSiteSessionStorage(ownerId?: string): Remot
 }
 
 export async function persistReactiveConstructionSites(
-  repository: Pick<ConstructionSiteRepositoryPort, 'save' | 'remove'> & {
+  repository: Pick<SessionRepository, 'save' | 'remove'> & {
     load?: (constructionSiteId: string) => Promise<ConstructionSiteState | null>;
     getSavedAt?: (constructionSiteId: string) => string | undefined;
   },
@@ -416,6 +425,7 @@ export async function persistReactiveConstructionSites(
   getLatestLocalState?: (constructionSiteId: string) => ConstructionSiteState | undefined,
   isActive: () => boolean = () => true,
   onAcknowledged?: (id: string, saved?: ConstructionSiteState) => Promise<void>,
+  legacyHouseModelWrites?: ReadonlySet<string>,
 ): Promise<boolean> {
   setStatus?.('syncing');
   setErrorMessage?.(null);
@@ -429,11 +439,16 @@ export async function persistReactiveConstructionSites(
   try {
     for (const constructionSite of changed) {
       if (!isActive()) return false;
+      const isLegacyWrite = legacyHouseModelWrites?.has(constructionSite.constructionSite.id);
       try {
-        await repository.save(constructionSite);
+        if (isLegacyWrite) await repository.save(constructionSite, false);
+        else await repository.save(constructionSite);
         await onAcknowledged?.(constructionSite.constructionSite.id, constructionSite);
       } catch (error) {
-        if (!isConflictError(error)) throw error;
+        // Uma edição antiga pode preservar a definição no desenho e perder o tipo no cadastro.
+        const incompatible = isLegacyWrite && error instanceof TRPCClientError &&
+          (error.data?.code === 'PRECONDITION_FAILED' || error.data?.code === 'BAD_REQUEST');
+        if (!incompatible && !isConflictError(error)) throw error;
         const remote = repository.load
           ? await loadConflictState(
             (id) => repository.load!(id),
@@ -444,6 +459,14 @@ export async function persistReactiveConstructionSites(
           )
           : null;
         if (remote) {
+          const containsResilient = remote.remoteState.houses.some(house => house.houseType === 'resiliente18');
+          if (incompatible && !containsResilient) throw error;
+          if (isLegacyWrite && containsResilient) {
+            // A versão antiga pode ter convertido a casa para um rascunho vazio.
+            // Sem base compatível, a resolução deve adotar o documento do servidor.
+            remote.baseState = null;
+            remote.conflicts = ['A edição pendente foi criada em uma versão anterior à Resiliente. Use a versão remota para preservar a casa.'];
+          }
           setConflict?.(remote);
           setStatus?.('conflict');
           return false;
@@ -492,6 +515,7 @@ export function createReactiveConstructionSiteSessionStorage(
   options: {
     journal?: RemoteSyncJournal;
     initialSynchronized?: ConstructionSiteState[];
+    legacyHouseModelWrites?: Set<string>;
     isActive?: () => boolean;
     onPersistenceError?: (error: unknown) => void;
     onSettled?: () => void;
@@ -514,6 +538,7 @@ export function createReactiveConstructionSiteSessionStorage(
     const snapshot: RemoteJournalSnapshot = {
       document: cloneConstructionSites(document.constructionSites),
       synchronized: cloneConstructionSites(synchronizedConstructionSites),
+      ...(options.legacyHouseModelWrites?.size && {legacyHouseModelWrites: [...options.legacyHouseModelWrites]}),
     };
     const task = persistenceQueue.then(() => options.journal?.write(snapshot));
     persistenceQueue = task.then(() => undefined, () => undefined);
@@ -575,6 +600,7 @@ export function createReactiveConstructionSiteSessionStorage(
       onAccepted(fresh);
       document = {version: document.version, constructionSites: cloneConstructionSites(fresh)};
       synchronizedConstructionSites = cloneConstructionSites(fresh);
+      options.legacyHouseModelWrites?.clear();
       mutationRevision += 1;
       const acceptedRevision = mutationRevision;
       try { await persist(); } catch (error) { persistenceFailed(error); throw error; }
@@ -594,6 +620,7 @@ export function createReactiveConstructionSiteSessionStorage(
       } catch (error) { persistenceFailed(error); throw error; }
     },
     acknowledge: async (id, saved) => {
+      options.legacyHouseModelWrites?.delete(id);
       mutationRevision += 1;
       synchronizedConstructionSites = saved
         ? replaceConstructionSite(synchronizedConstructionSites, saved)
@@ -611,9 +638,11 @@ export function createReactiveConstructionSiteSessionStorage(
       mutationRevision += 1;
       document = { version: document.version, constructionSites: cloneConstructionSites(constructionSites) };
       if (synchronizedConstructionSiteId) {
+        options.legacyHouseModelWrites?.delete(synchronizedConstructionSiteId);
         const synchronized = constructionSites.find((entry) => entry.constructionSite.id === synchronizedConstructionSiteId);
         if (synchronized) synchronizedConstructionSites = replaceConstructionSite(synchronizedConstructionSites, synchronized);
       } else {
+        options.legacyHouseModelWrites?.clear();
         synchronizedConstructionSites = cloneConstructionSites(constructionSites);
       }
       const previousWrite = pendingWrite;

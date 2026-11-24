@@ -1,3 +1,4 @@
+import type {ResilientDefinition} from '@/shared/types/resilient-house.ts';
 import type {HouseType} from '@/shared/types/house.ts';
 import type {HousePilotiWritePort} from '@/components/rac-editor/ports/HousePilotiPort.ts';
 import type {HouseViewWritePort} from '@/components/rac-editor/ports/HouseViewPort.ts';
@@ -8,6 +9,7 @@ import type {HouseViewWritePort} from '@/components/rac-editor/ports/HouseViewPo
 export interface PilotisSetup {
   /** Alturas de piloti habilitadas para essa casa. */
   selectedPilotiHeights: readonly number[];
+  deferSave?: boolean;
 }
 
 /**
@@ -26,7 +28,7 @@ export interface HouseSetupWritePort {
  */
 export interface HouseLifecycleWritePort {
   /** Define o tipo de casa ativo, ou limpa a seleção quando o valor for `null`. */
-  setHouseType(type: HouseType): void;
+  setHouseType(type: HouseType, definition?: ResilientDefinition): void;
 
   /** Atualiza escadas automáticas conforme as configurações atuais. */
   refreshAutoStairsForCurrentSettings(): void;

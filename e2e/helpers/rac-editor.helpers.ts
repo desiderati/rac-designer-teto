@@ -1,5 +1,5 @@
 import {expect, Page} from '@playwright/test';
-import {HousePiloti, HouseSide, HouseType, HouseViewType} from '../../client/src/shared/types/house';
+import {HousePiloti, HouseSide, HouseViewType} from '../../client/src/shared/types/house';
 import type {AppSettings} from '../../client/src/shared/types/settings';
 import {CanvasGroup, CanvasObjectSummary, CanvasPosition} from '../../client/src/components/rac-editor/@canvas/lib';
 import type {HouseRuntimeSnapshot} from '../../client/src/components/rac-editor/lib/house-runtime-snapshot';
@@ -175,7 +175,7 @@ export async function dismissInitialHouseGuidedTourIfVisible(page: Page): Promis
   await expect(pilotiDialog).toBeHidden({timeout: 3000});
 }
 
-export async function createHouse(page: Page, houseType: HouseType, options: CreateHouseOptions = {}) {
+export async function createHouse(page: Page, houseType: 'tipo3' | 'tipo6', options: CreateHouseOptions = {}) {
   await ensureMainMenuOpen(page);
   await page.getByRole('button', {name: 'Casa TETO (Opções)'}).click();
 
@@ -184,6 +184,7 @@ export async function createHouse(page: Page, houseType: HouseType, options: Cre
     await pilotisConfirmButton.click();
   }
 
+  await page.getByRole('button', {name: 'Emergencial', exact: true}).click();
   await page.getByRole('button', {name: houseType === 'tipo6' ? 'Casa Tipo 6' : 'Casa Tipo 3'}).click();
   await page.getByRole('button', {name: houseType === 'tipo6' ? 'Superior' : 'Esquerdo'}).click();
   await completeNivelDefinition(page);
@@ -193,7 +194,7 @@ export async function createHouse(page: Page, houseType: HouseType, options: Cre
   await waitForInitialHouseViews(page, houseType);
 }
 
-async function waitForInitialHouseViews(page: Page, houseType: HouseType) {
+async function waitForInitialHouseViews(page: Page, houseType: 'tipo3' | 'tipo6') {
   await expect
     .poll(async () => {
       const snapshot = await getHouseSnapshot(page);

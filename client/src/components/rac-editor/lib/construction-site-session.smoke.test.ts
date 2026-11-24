@@ -6,6 +6,7 @@ import {
   HOUSE_DRAWING_DOCUMENT_TYPE,
   type HouseDrawingDocument,
 } from '@/shared/types/house-drawing-document.ts';
+import {DEFAULT_RESILIENT_DEFINITION, getResilientGeometry} from '@/shared/types/resilient-house.ts';
 import type {HouseState} from '@/shared/types/house.ts';
 
 const VALID_PNG_DATA_URL = 'data:image/png;base64,iVBORw0KGgo=';
@@ -313,6 +314,27 @@ describe('constructionSite-session.ts', () => {
     expect(restoredDocument?.house.houseType).toBe('tipo6');
     expect(restoredDocument?.setup.familyName).toBe('Família Documento');
     expect(session.getActiveHouse().id).toBe(firstHouseId);
+  });
+
+  it('duplica e reabre a Resiliente com três janelas, banheiro e níveis independentes', () => {
+    const {storage, writes} = createStorage();
+    const session = createConstructionSiteSession(storage);
+    const site = session.createConstructionSite({externalCode: 'CC2603', constructionDate: '2026-11-24', communityName: 'Tiradentes'});
+    const original = session.createHouse({familyName: 'Família 01'});
+    const house = createDrawingDocument({houseId: original.id, familyName: 'Família 01', houseType: 'resiliente18'});
+    house.house.houseDefinition = {...DEFAULT_RESILIENT_DEFINITION, bathroomDock: 'left', doorPanel: 'rear-2', windows: ['front-2', 'rear-1', 'right-1']};
+    house.house.pilotis = Object.fromEntries(getResilientGeometry(house.house.houseDefinition).supports.map(({id}, i) =>
+      [id, {height: 1.5, nivel: i / 100, isMaster: i === 0}]));
+    session.saveActiveHouseDrawingDocument(house);
+    const copy = session.duplicateActiveHouse();
+    expect(copy.id).not.toBe(original.id);
+    const reopened = createConstructionSiteSession(createStorage(writes.at(-1)).storage);
+    for (const id of [original.id, copy.id]) {
+      const restored = reopened.activateHouse(site.constructionSite.id, id)!;
+      expect(restored.house.houseDefinition).toEqual(house.house.houseDefinition);
+      expect(restored.house.pilotis).toEqual(house.house.pilotis);
+      expect(reopened.getActiveHouse().pilotiLayout.points.map(point => point.code)).toEqual(expect.arrayContaining(['wc1', 'wc2', 'wc3', 'wc4']));
+    }
   });
 
   it('não retorna documento atual quando a ativação recebe construção ou casa inexistente', () => {

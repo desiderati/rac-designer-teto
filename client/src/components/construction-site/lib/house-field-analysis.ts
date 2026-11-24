@@ -7,9 +7,10 @@ import {
   isHouseHorizontalContraventamentoDestinationEligible,
   resolveAutoContraventamentoRows,
 } from '@/domain/house/use-cases/house-contraventamento.use-case.ts';
+import {BATHROOM_PILOTI_IDS, isResilientDefinition, type ResilientDefinition} from '@/shared/types/resilient-house.ts';
 import {PILOTI_CORNER_IDS} from '@/shared/config.ts';
 import {ALL_PILOTI_HEIGHTS, DEFAULT_HOUSE_PILOTI, type HouseSide, type HouseType} from '@/shared/types/house.ts';
-import {clampNivel, clampNivelByHeight, getAllPilotiIds, getMaxNivelForAvailableHeights, parsePilotiGridPosition} from '@/shared/types/piloti.ts';
+import {clampNivel, clampNivelByHeight, getAllPilotiIds, getMaxNivelForAvailableHeights, getRecommendedHeight, parsePilotiGridPosition} from '@/shared/types/piloti.ts';
 import {isContraventamentoHorizontalSide, isContraventamentoVerticalSide, type ContraventamentoSide} from '@/shared/types/contraventamento.ts';
 import type {ConstructionSiteState, PersistedHouseRecord} from '@/shared/types/construction-site.ts';
 import type {FieldContraventamentoDefinition, HouseFieldAnalysisDraft, HouseFieldAnalysisMetadata} from '@/shared/types/house-field-analysis.ts';
@@ -60,13 +61,14 @@ export function createHouseFieldAnalysisDraft(house: PersistedHouseRecord): Hous
 
 export function configureHouseFieldAnalysis(draft: HouseFieldAnalysisDraft, input: {
   houseType: Exclude<HouseType, null>;
+  houseDefinition?: ResilientDefinition;
   initialSide: HouseSide;
   selectedPilotiHeights: number[];
   cornerNiveis?: Record<string, InitialPilotiNivelDefinition>;
 }): HouseFieldAnalysisDraft {
   const next = structuredClone(draft);
   const aggregate = HouseAggregate.fromState(next.house);
-  aggregate.setHouseType(input.houseType);
+  aggregate.setHouseType(input.houseType, input.houseDefinition);
   aggregate.autoAssignAllSides(input.initialSide);
   next.selectedPilotiHeights = [...input.selectedPilotiHeights];
   const maxNivel = getMaxNivelForAvailableHeights(next.selectedPilotiHeights);
@@ -75,6 +77,14 @@ export function configureHouseFieldAnalysis(draft: HouseFieldAnalysisDraft, inpu
     aggregate.applyPilotiPatch(id, {
       nivel: clampNivel(entry.nivel, DEFAULT_HOUSE_PILOTI.nivel, maxNivel), isMaster: entry.isMaster,
     });
+  }
+  if (input.houseType === 'resiliente18') {
+    for (const id of BATHROOM_PILOTI_IDS) {
+      const nivel = clampNivel(input.cornerNiveis?.[id]?.nivel ?? DEFAULT_HOUSE_PILOTI.nivel, DEFAULT_HOUSE_PILOTI.nivel, maxNivel);
+      aggregate.applyPilotiPatch(id, {
+        nivel, height: getRecommendedHeight(nivel, next.selectedPilotiHeights), isMaster: false,
+      });
+    }
   }
   next.house.pilotis = recalculateRecommendedPilotiData({
     pilotis: next.house.pilotis, defaultPiloti: DEFAULT_HOUSE_PILOTI, availableHeights: next.selectedPilotiHeights,
@@ -113,7 +123,7 @@ export function updateFieldAnalysisPiloti(draft: HouseFieldAnalysisDraft, piloti
   });
   return {
     ...draft, house: {...draft.house, pilotis},
-    contraventamentos: height !== current.height || nivel !== current.nivel
+    contraventamentos: parsePilotiGridPosition(pilotiId) && (height !== current.height || nivel !== current.nivel)
       ? reconcileFieldAnalysisContraventamentos(pilotis, draft.contraventamentos, allowWithinProportion)
       : draft.contraventamentos,
   };
@@ -184,7 +194,8 @@ export function normalizeHouseFieldAnalysis(value: unknown): HouseFieldAnalysisM
 }
 
 export function validateHouseFieldAnalysisDraft(draft: HouseFieldAnalysisDraft): void {
-  const ids = getAllPilotiIds();
+  const isResilient = draft.house.houseType === 'resiliente18';
+  const ids = getAllPilotiIds(draft.house.houseType);
   const heights = draft.selectedPilotiHeights;
   const validHeights = heights.length > 0 && new Set(heights).size === heights.length
     && heights.every((height) => (ALL_PILOTI_HEIGHTS as readonly number[]).includes(height));
@@ -195,10 +206,11 @@ export function validateHouseFieldAnalysisDraft(draft: HouseFieldAnalysisDraft):
       && typeof piloti.isMaster === 'boolean' && (!piloti.isMaster || PILOTI_CORNER_IDS.includes(id));
   });
   const masters = Object.values(draft.house.pilotis).filter((piloti) => piloti.isMaster).length;
-  const sourceView = draft.house.houseType === 'tipo6' ? 'front' : 'side2';
+  const sourceView = draft.house.houseType === 'tipo3' ? 'side2' : 'front';
   const side = draft.house.preAssignedSides[sourceView];
   const validSide = draft.house.houseType === 'tipo6' ? ['top', 'bottom'].includes(side) : ['left', 'right'].includes(side);
-  if (!['tipo6', 'tipo3'].includes(draft.house.houseType) || !validSide || !validHeights || !validPilotis || masters > 1
+  const validType = isResilient ? isResilientDefinition(draft.house.houseDefinition) : ['tipo6', 'tipo3'].includes(draft.house.houseType);
+  if (!validType || !validSide || !validHeights || !validPilotis || masters > 1
     || !normalizeHouseFieldAnalysis({status: 'prepared', contraventamentos: draft.contraventamentos})) {
     throw new Error('A configuração da Análise de Campo é inválida. Revise os dados antes de salvar.');
   }

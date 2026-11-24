@@ -92,7 +92,7 @@ export function buildRacPdfExportChecklist(
     createChecklistItem({
       id: 'house-type',
       label: 'Tipo da casa',
-      description: 'O tipo da casa está definido como Tipo 3 ou Tipo 6.',
+      description: 'O modelo da moradia foi selecionado.',
       severity: 'required',
       ok: Boolean(activeHouse?.houseType),
     }),
@@ -129,7 +129,7 @@ export function buildRacPdfExportChecklist(
       label: 'Níveis e alturas dos pilotis',
       description: 'Todos os pilotis esperados possuem nível e altura numéricos.',
       severity: 'recommended',
-      ok: getAllPilotiIds().every((pilotiId) => {
+      ok: getAllPilotiIds(activeHouse?.houseType).every((pilotiId) => {
         const piloti = pilotis[pilotiId];
         return Number.isFinite(piloti?.height) && Number.isFinite(piloti?.nivel);
       }),

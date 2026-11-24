@@ -2,6 +2,7 @@ import {useContext, useEffect, useMemo, useRef, useState} from 'react';
 import type {Dispatch, SetStateAction} from 'react';
 import {EditorPortsContext} from '@/bootstrap/editor-bootstrap.ts';
 import {PILOTI_CORNER_IDS, TIMINGS} from '@/shared/config.ts';
+import {BATHROOM_PILOTI_IDS} from '@/shared/types/resilient-house.ts';
 import {PILOTI_DEFAULT_NIVEL} from '@/shared/constants.ts';
 import type {HousePilotiReadPort, HousePilotiWritePort} from '@/components/rac-editor/ports/HousePilotiPort.ts';
 import {
@@ -138,6 +139,7 @@ export function usePilotiEditor({
   const hasNext = currentIndex < allIds.length - 1 && currentIndex >= 0;
   const pilotiName = pilotiId ? getPilotiName(pilotiId) : '';
   const isCornerPiloti = pilotiId ? PILOTI_CORNER_IDS.includes(pilotiId) : false;
+  const hasIndependentNivel = isCornerPiloti || BATHROOM_PILOTI_IDS.some(id => id === pilotiId);
 
   const masterPilotiName = useMemo(() => {
     for (const id of allIds) {
@@ -205,7 +207,7 @@ export function usePilotiEditor({
   // Sem clamp por altura durante o drag — o slider já limita ao máximo global.
   // A limitação pela altura do piloti só ocorre no commit (handleNivelCommit / commitDraftChanges).
   const handleNivelChange = (value: number) => {
-    if (autoAdjustPilotiHeightsFromNivelRef.current && !isCornerPiloti) return;
+    if (autoAdjustPilotiHeightsFromNivelRef.current && !hasIndependentNivel) return;
     setSyncedTempNivel(
       clampNivel(
         value,
@@ -219,7 +221,7 @@ export function usePilotiEditor({
   };
 
   const handleNivelCommit = (value: number) => {
-    if (!pilotiId || (autoAdjustPilotiHeightsFromNivelRef.current && !isCornerPiloti)) return;
+    if (!pilotiId || (autoAdjustPilotiHeightsFromNivelRef.current && !hasIndependentNivel)) return;
 
     const autoMode = autoAdjustPilotiHeightsFromNivelRef.current;
     const height = tempHeightRef.current;
@@ -235,13 +237,13 @@ export function usePilotiEditor({
     const currentPiloti = resolvedPilotiReadPort.getPilotiData(pilotiId);
     const hasChanges =
       currentPiloti.height !== heightToApply
-      || currentPiloti.isMaster !== tempIsMasterRef.current
+      || currentPiloti.isMaster !== (isCornerPiloti && tempIsMasterRef.current)
       || currentPiloti.nivel !== nivelToApply;
     if (!hasChanges) return;
 
     const updatedPiloti = resolvedPilotiWritePort.updatePiloti(pilotiId, {
       height: heightToApply,
-      isMaster: tempIsMasterRef.current,
+      isMaster: isCornerPiloti && tempIsMasterRef.current,
       nivel: nivelToApply,
     });
     onHeightChange(updatedPiloti.height);
@@ -249,7 +251,7 @@ export function usePilotiEditor({
   };
 
   const handleNivelIncrement = (delta: number) => {
-    if (autoAdjustPilotiHeightsFromNivelRef.current && !isCornerPiloti) return;
+    if (autoAdjustPilotiHeightsFromNivelRef.current && !hasIndependentNivel) return;
     const newVal = Math.round((tempNivelRef.current + delta) * 100) / 100;
     const clamped = Math.max(
       PILOTI_DEFAULT_NIVEL,
@@ -276,7 +278,7 @@ export function usePilotiEditor({
     if (pilotiId) {
       const updatedPiloti = resolvedPilotiWritePort.updatePiloti(pilotiId, {
         height: h,
-        isMaster: tempIsMasterRef.current,
+        isMaster: isCornerPiloti && tempIsMasterRef.current,
         nivel: nivelToApply,
       });
       onHeightChange(updatedPiloti.height);
@@ -343,7 +345,7 @@ export function usePilotiEditor({
 
       const autoMode = autoAdjustPilotiHeightsFromNivelRef.current;
       const height = tempHeightRef.current;
-      const editableAutoNivel = autoMode && isCornerPiloti;
+      const editableAutoNivel = autoMode && hasIndependentNivel;
       const nivelToApply = editableAutoNivel
         ? clampNivel(resolvedNivel, PILOTI_DEFAULT_NIVEL, getMaxNivelForMode(autoMode, height))
         : clampNivelByHeight(autoMode ? currentNivel : resolvedNivel, height);
@@ -396,6 +398,7 @@ export function usePilotiEditor({
     hasNext,
     pilotiName,
     isCornerPiloti,
+    canEditNivel: hasIndependentNivel || !autoAdjustPilotiHeightsFromNivel,
     masterPilotiName,
     maxNivel,
     autoAdjustPilotiHeightsFromNivel,

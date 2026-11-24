@@ -1,3 +1,4 @@
+import type {ResilientDefinition} from '@/shared/types/resilient-house.ts';
 import type {HouseRuntimeSnapshot} from '@/components/rac-editor/lib/house-runtime-snapshot.ts';
 import type {
   HouseRuntimeGroupRef,
@@ -56,6 +57,7 @@ import type {
 
 export interface EditorHouseReadSource<TGroup extends HouseRuntimeGroupRef = HouseRuntimeGroupRef> {
   getHouseType(): HouseType;
+  getHouseState?(): {houseDefinition?: ResilientDefinition} | null;
   getFamilyName(): string;
   getSelectedPilotiHeights(): readonly number[];
   getTerrainType(): number;
@@ -71,7 +73,7 @@ export interface EditorHouseReadSource<TGroup extends HouseRuntimeGroupRef = Hou
 }
 
 export interface EditorHouseWriteSource {
-  setSelectedPilotiHeights(heights: number[]): void;
+  setSelectedPilotiHeights(heights: number[], deferSave?: boolean): void;
   setFamilyName(name: string): void;
   refreshAutoStairsForCurrentSettings(): void;
   refreshAutoContraventamentoForCurrentHouse(): void;
@@ -79,7 +81,7 @@ export interface EditorHouseWriteSource {
   refreshHouseViewReferenceMarkersForCurrentHouse(): void;
   refreshPilotiNameLabelsForCurrentSettings(): void;
   refreshElevationNivelLabelsForCurrentSettings(): void;
-  setHouseType(type: HouseType): void;
+  setHouseType(type: HouseType, definition?: ResilientDefinition): void;
   reset(): void;
   setTerrainType(terrainType: number): number;
   removeView(instanceId: HouseViewInstanceId): void;
@@ -158,6 +160,7 @@ export function createEditorHouseReadPort<TGroup extends HouseRuntimeGroupRef>(
 ): HouseReadPort {
   return {
     getCurrentHouseType: () => source.getHouseType(),
+    getResilientDefinition: () => source.getHouseState?.()?.houseDefinition,
     getFamilyName: () => source.getFamilyName(),
     getSelectedPilotiHeights: () => source.getSelectedPilotiHeights(),
     getTerrainType: () => source.getTerrainType(),
@@ -178,7 +181,8 @@ export function createEditorHouseReadPort<TGroup extends HouseRuntimeGroupRef>(
 export function createEditorHouseWritePort(source: EditorHouseWriteSource): HouseWritePort {
   return {
     applyPilotisSetup: (setup) => {
-      source.setSelectedPilotiHeights([...setup.selectedPilotiHeights]);
+      if (setup.deferSave) source.setSelectedPilotiHeights([...setup.selectedPilotiHeights], true);
+      else source.setSelectedPilotiHeights([...setup.selectedPilotiHeights]);
     },
     renameFamily: (name) => source.setFamilyName(name),
     refreshAutoStairsForCurrentSettings: () => source.refreshAutoStairsForCurrentSettings(),
@@ -187,7 +191,7 @@ export function createEditorHouseWritePort(source: EditorHouseWriteSource): Hous
     refreshHouseViewReferenceMarkersForCurrentHouse: () => source.refreshHouseViewReferenceMarkersForCurrentHouse(),
     refreshPilotiNameLabelsForCurrentSettings: () => source.refreshPilotiNameLabelsForCurrentSettings(),
     refreshElevationNivelLabelsForCurrentSettings: () => source.refreshElevationNivelLabelsForCurrentSettings(),
-    setHouseType: (type) => source.setHouseType(type),
+    setHouseType: (type, definition) => source.setHouseType(type, definition),
     resetHouse: () => source.reset(),
     setTerrainType: (terrainType) => source.setTerrainType(terrainType),
     removeView: (instanceId) => source.removeView(instanceId),

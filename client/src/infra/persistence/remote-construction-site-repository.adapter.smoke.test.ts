@@ -66,6 +66,7 @@ describe('RemoteConstructionSiteRepositoryAdapter', () => {
     }));
     expect(save).toHaveBeenCalledWith(expect.objectContaining({
       expectedDocumentVersion: 0,
+      supportsResilientHouse: true,
       state: expect.objectContaining({
         houses: [expect.objectContaining({
           fieldAnalysis: stateWithEmbeddedSnapshot.houses[0].fieldAnalysis,

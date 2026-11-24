@@ -1,4 +1,7 @@
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
+import {DEFAULT_HOUSE_PILOTI} from '@/shared/types/house.ts';
+import {BATHROOM_PILOTI_IDS, DEFAULT_RESILIENT_DEFINITION, getResilientGeometry} from '@/shared/types/resilient-house.ts';
+import {type CanvasGroup, getCanvasGroupObjects} from '../../lib/canvas.ts';
 import type {PersistedHouseRecord} from '@/shared/types/construction-site.ts';
 
 const mocks = vi.hoisted(() => ({
@@ -96,4 +99,43 @@ describe('render-house-drawing-canvas-image.ts', () => {
     expect(await reused).toEqual(await newRendering);
     expect(mocks.FabricCanvas).toHaveBeenCalledTimes(2);
   });
+  it('reconstrói a planta preparada da Resiliente com banheiro para o PDF 2D', async () => {
+    const added: CanvasGroup[] = [];
+    mocks.FabricCanvas.mockImplementation(() => ({
+      getWidth: () => 1200, getHeight: () => 800, getObjects: () => added,
+      add: (group: CanvasGroup) => { added.push(group); },
+      requestRenderAll: vi.fn(), dispose: vi.fn().mockResolvedValue(undefined),
+    }));
+    const pilotis = Object.fromEntries(getResilientGeometry(DEFAULT_RESILIENT_DEFINITION).supports.map(({id}, index) =>
+      [id, {...DEFAULT_HOUSE_PILOTI, isMaster: index === 0}]));
+    const exportCapture = vi.fn().mockResolvedValue({imageDataUrl: 'data:image/png;base64,resiliente', hasOmittedRasterSources: false});
+    mocks.createPort.mockImplementation(() => ({
+      loadCanvasDocument: vi.fn().mockResolvedValue(true), exportSafeImageDataUrlWithStatus: exportCapture,
+    }));
+    const resilient: PersistedHouseRecord = {
+      ...house, id: 'resilient-prepared', houseType: 'resiliente18', terrainType: 1,
+      drawingDocument: {...house.drawingDocument, house: {
+        id: 'resilient-prepared', houseType: 'resiliente18', houseDefinition: {...DEFAULT_RESILIENT_DEFINITION, doorPanel: 'left-1'},
+        terrainType: 1, pilotis, preAssignedSides: {front: 'right'},
+        sideMappings: {top: null, bottom: null, left: null, right: null},
+        views: {top: [], front: [], back: [], side1: [], side2: []},
+      }},
+    };
+
+    expect(await renderHouseDrawingCanvasImageDataUrl(resilient)).toEqual({
+      imageDataUrl: 'data:image/png;base64,resiliente', hasOmittedRasterSources: false,
+    });
+    expect(exportCapture).toHaveBeenCalledOnce();
+    expect(added).toHaveLength(1);
+    const objects = getCanvasGroupObjects(added[0]);
+    const circles = objects.filter((object) => object.isPilotiCircle);
+    expect(circles).toHaveLength(16);
+    expect(circles.map(({pilotiId}) => pilotiId)).toEqual(expect.arrayContaining([...BATHROOM_PILOTI_IDS]));
+    const door = objects.find((object) => object.isTopDoorMarker);
+    const stair = objects.find((object) => object.isAutoStairs);
+    expect(door?.doorMarkerSide).toBe('bottom');
+    expect(stair?.left).toBeCloseTo(door!.left);
+    expect(stair?.top).toBeGreaterThan(door!.top);
+  });
+
 });

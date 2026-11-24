@@ -33,7 +33,7 @@ export class EditorHouseSessionMetadata {
 
     if (!params.aggregate) return;
 
-    params.aggregate.setHouseType(activeHouse.houseType);
+    params.aggregate.setHouseType(activeHouse.houseType, activeHouse.drawingDocument.house?.houseDefinition);
     params.aggregate.setTerrainType(activeHouse.terrainType);
     params.persistHouse();
   }

@@ -1,6 +1,8 @@
 import {describe, expect, it, vi} from 'vitest';
 import {createConstructionSiteSession, type StoredConstructionSitesDocument} from '@/components/rac-editor/lib/construction-site-session.ts';
+import {HOUSE_3D_WALL_COLOR_BY_NAME} from '@/shared/config.ts';
 import {DEFAULT_HOUSE_PILOTI_HEIGHTS} from '@/shared/types/house.ts';
+import {DEFAULT_RESILIENT_DEFINITION} from '@/shared/types/resilient-house.ts';
 import {getHousePresentationStatus} from './house-status.ts';
 import {
   addFieldAnalysisContraventamento, configureHouseFieldAnalysis, getFieldAnalysisDestinations,
@@ -54,6 +56,37 @@ describe('Análise de Campo: preparação persistida e domínio', () => {
     expect(house.drawingDocument.canvas.objects).toEqual([tree]);
     expect(session.getActiveFamily().name).toBe('Família A');
     expect(getHousePresentationStatus(createConstructionSiteSession(storage).getActiveHouse())).toBe('initial');
+  });
+
+  it('conserva a pose ao reabrir a mesma casa e restaura o enquadramento padrão ao redefini-la', () => {
+    const {session, storage, site, house, draft} = setup();
+    const siteId = site.constructionSite.id;
+    session.saveHouseFieldAnalysis(siteId, house.id, configureHouseFieldAnalysis(draft, {
+      houseType: 'resiliente18', houseDefinition: DEFAULT_RESILIENT_DEFINITION,
+      initialSide: 'left', selectedPilotiHeights: [...DEFAULT_HOUSE_PILOTI_HEIGHTS],
+    }));
+    const document = session.getActiveHouseDrawingDocument()!;
+    document.viewer3D = {
+      cameraPose: {position: [-25, 8, 5], target: [0, 1, 0], fov: 48, zoom: 1.4},
+      wallColor: HOUSE_3D_WALL_COLOR_BY_NAME.Verde,
+      hideBelowTerrain: false,
+    };
+    session.saveActiveHouseDrawingDocument(document);
+    expect(createConstructionSiteSession(storage).getActiveHouseDrawingDocument()?.viewer3D).toEqual(document.viewer3D);
+
+    session.resetHouseDefinition(house.id);
+    const reopened = createConstructionSiteSession(storage);
+    const definition = {...DEFAULT_RESILIENT_DEFINITION, doorPanel: 'right-1', bathroomDock: 'left'} as const;
+    reopened.saveHouseFieldAnalysis(siteId, house.id, configureHouseFieldAnalysis(
+      reopened.getHouseFieldAnalysis(siteId, house.id), {
+        houseType: 'resiliente18', houseDefinition: {...definition, windows: ['front-2', 'front-1', 'right-4']},
+        initialSide: 'left', selectedPilotiHeights: [...DEFAULT_HOUSE_PILOTI_HEIGHTS],
+      },
+    ));
+    expect(reopened.getActiveHouseDrawingDocument()).toMatchObject({
+      house: {houseDefinition: {doorPanel: 'right-1', bathroomDock: 'left'}},
+      viewer3D: {...document.viewer3D, cameraPose: null},
+    });
   });
 
   it('A-013 reverte a redefinição se a persistência falhar', () => {

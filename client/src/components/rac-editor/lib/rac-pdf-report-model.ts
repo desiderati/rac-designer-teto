@@ -1,3 +1,4 @@
+import {RESILIENT_SCHEMATIC_NOTE} from '@/shared/types/resilient-house.ts';
 import type {
   ConstructionSiteState,
   HouseExtraMaterials,
@@ -125,8 +126,9 @@ const HOUSE_SIZE_LABELS: Record<HouseSize, string> = {
 };
 
 const HOUSE_TYPE_LABELS: Record<Exclude<HouseType, null>, string> = {
-  tipo6: 'Tipo 6',
   tipo3: 'Tipo 3',
+  tipo6: 'Tipo 6',
+  resiliente18: 'Resiliente 18 m²',
 };
 
 const SOIL_PROFILE_LABELS: Record<SoilProfile, string> = {
@@ -166,7 +168,7 @@ export function buildRacPdfReportModel({
   const constructionCodeDisplay = formatConstructionCodeDisplay(constructionCode);
   const houseState = activeHouse.drawingDocument.house;
   const pilotis = getReportPilotis(activeHouse);
-  const pilotiGrid = buildPilotiGrid(pilotis);
+  const pilotiGrid = buildPilotiGrid(pilotis, activeHouse.houseType);
   const pilotiTotals = buildPilotiTotals(
     pilotis,
     activeHouse.designSettings.selectedPilotiHeights,
@@ -207,7 +209,7 @@ export function buildRacPdfReportModel({
     house: {
       sizeOptions: ['Pequena', 'Grande'],
       selectedSize: activeHouse.houseSize ? HOUSE_SIZE_LABELS[activeHouse.houseSize] : null,
-      typeOptions: ['Tipo 3', 'Tipo 6'],
+      typeOptions: Object.values(HOUSE_TYPE_LABELS),
       selectedType: activeHouse.houseType ? HOUSE_TYPE_LABELS[activeHouse.houseType] : null,
     },
     terrain: {
@@ -225,7 +227,8 @@ export function buildRacPdfReportModel({
     monitors: constructionSite.monitors
       .filter((monitor) => monitor.status === 'active')
       .map(toReportMonitor),
-    notes: appendStandardReportText(activeHouse.notes, DEFAULT_RAC_GENERAL_NOTE),
+    notes: appendStandardReportText(activeHouse.notes, activeHouse.houseType === 'resiliente18'
+      ? RESILIENT_SCHEMATIC_NOTE + ' ' + DEFAULT_RAC_GENERAL_NOTE : DEFAULT_RAC_GENERAL_NOTE),
   };
 }
 
@@ -253,8 +256,9 @@ function getReportHouse(constructionSite: ConstructionSiteState, houseId?: strin
     ?? null;
 }
 
-function buildPilotiGrid(pilotis: Record<string, HousePiloti>): RacPdfReportPilotiCell[][] {
-  const cells = getAllPilotiIds().map((pilotiId) => {
+function buildPilotiGrid(pilotis: Record<string, HousePiloti>, houseType: HouseType): RacPdfReportPilotiCell[][] {
+  const ids = getAllPilotiIds(houseType);
+  const cells = ids.map((pilotiId) => {
     const piloti = pilotis[pilotiId];
     return {
       code: getPilotiName(pilotiId),
@@ -268,6 +272,7 @@ function buildPilotiGrid(pilotis: Record<string, HousePiloti>): RacPdfReportPilo
     cells.slice(0, 4),
     cells.slice(4, 8),
     cells.slice(8, 12),
+    ...(cells.length > 12 ? [cells.slice(12)] : []),
   ];
 }
 

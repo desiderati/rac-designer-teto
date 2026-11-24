@@ -11,8 +11,13 @@ import {HouseFieldAnalysisScreen} from './HouseFieldAnalysisScreen.tsx';
 import {toast} from '@/components/ui/sonner.tsx';
 
 vi.mock('@/components/rac-editor/@canvas/ui/HouseFieldAnalysisPreview.tsx', () => ({
-  HouseFieldAnalysisPreview: ({onSelectPiloti, destinationPilotiIds}: {onSelectPiloti(id: string): void; destinationPilotiIds?: readonly string[]}) => <div data-testid='field-analysis-preview'>
-    {getAllPilotiIds().map(id => <button key={id} aria-label={id} disabled={destinationPilotiIds !== undefined && !destinationPilotiIds.includes(id)} onClick={() => onSelectPiloti(id)}>{id}</button>)}
+  HouseFieldAnalysisPreview: ({draft, onSelectPiloti, destinationPilotiIds}: {
+    draft: ReturnType<typeof createHouseFieldAnalysisDraft>;
+    onSelectPiloti(id: string): void;
+    destinationPilotiIds?: readonly string[];
+  }) => <div data-testid='field-analysis-preview'>
+    {[...getAllPilotiIds(), ...Object.keys(draft.house.pilotis).filter(id => id.startsWith('bathroom_'))]
+      .map(id => <button key={id} aria-label={id} disabled={destinationPilotiIds !== undefined && !destinationPilotiIds.includes(id)} onClick={() => onSelectPiloti(id)}>{id}</button>)}
   </div>,
 }));
 vi.mock('@/components/ui/sonner.tsx', () => ({toast: {success: vi.fn()}}));
@@ -156,6 +161,7 @@ describe('HouseFieldAnalysisScreen', () => {
     renderScreen({prepared: false, settings, onSave});
 
     expect(onSave).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', {name: 'Emergencial'}));
     fireEvent.click(screen.getByRole('button', {name: 'Casa Tipo 6'}));
     expect(onSave).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole('button', {name: 'Superior'}));
@@ -172,6 +178,7 @@ describe('HouseFieldAnalysisScreen', () => {
 
     expect(screen.getByText('Pilotis')).toBeVisible();
     fireEvent.click(screen.getByRole('button', {name: 'Confirmar'}));
+    fireEvent.click(screen.getByRole('button', {name: 'Emergencial'}));
     fireEvent.click(screen.getByRole('button', {name: 'Casa Tipo 3'}));
     fireEvent.click(screen.getByRole('button', {name: 'Esquerdo'}));
     expect(await screen.findByText('Piloti A1')).toBeVisible();
@@ -181,6 +188,59 @@ describe('HouseFieldAnalysisScreen', () => {
     await waitFor(() => expect(onBack).toHaveBeenCalledTimes(1));
     expect(onSave).not.toHaveBeenCalled();
   });
+  it.each([true, false])('salva a Resiliente e edita os níveis independentes do banheiro (automático=%s)', async (autoMode) => {
+    const onSave = vi.fn().mockResolvedValue(undefined);
+    renderScreen({prepared: false, onSave, settings: {...APP_SETTINGS_DEFAULTS, autoAdjustPilotiHeightsFromNivel: autoMode}});
+
+    fireEvent.click(screen.getByRole('button', {name: /Resiliente/}));
+    fireEvent.click(screen.getByRole('radio', {name: 'Lateral esquerda'}));
+    expect(screen.getByRole('button', {name: 'Continuar'})).toBeDisabled();
+    expect(screen.getByRole('status')).toHaveTextContent('2 de 3 janelas selecionadas');
+    fireEvent.click(screen.getByRole('button', {name: 'Lateral esquerda, painel 1'}));
+    fireEvent.click(screen.getByRole('button', {name: 'Porta de entrada'}));
+    fireEvent.click(screen.getByRole('button', {name: 'Porta de entrada, Traseira, painel 1'}));
+    fireEvent.click(screen.getByRole('button', {name: 'Continuar'}));
+    fireEvent.click(screen.getByRole('button', {name: 'Direito'}));
+    expect(onSave).not.toHaveBeenCalled();
+
+    const nivelMestre = screen.getByRole('textbox', {name: 'Nível do piloti em metros'});
+    nivelMestre.textContent = '040';
+    fireEvent.input(nivelMestre);
+    fireEvent.blur(nivelMestre);
+    fireEvent.click(screen.getByRole('switch', {name: 'Definir como Mestre?'}));
+    for (const label of ['Piloti A4', 'Piloti C1', 'Piloti C4', 'Piloti Banheiro 1', 'Piloti Banheiro 2', 'Piloti Banheiro 3', 'Piloti Banheiro 4']) {
+      fireEvent.click(screen.getByRole('button', {name: 'Próximo piloti'}));
+      expect(screen.getByText(label)).toBeVisible();
+    }
+    expect(screen.queryByRole('switch', {name: 'Definir como Mestre?'})).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', {name: 'Inserir'}));
+    await waitFor(() => expect(onSave).toHaveBeenCalledOnce());
+    const saved = onSave.mock.calls[0][0];
+    expect(saved.house.preAssignedSides.front).toBe('right');
+    expect(saved.house.houseDefinition).toEqual({
+      model: 'resiliente18', bathroomDock: 'left', doorPanel: 'rear-1', windows: ['front-2', 'right-4', 'left-1'],
+    });
+    expect(Object.keys(saved.house.pilotis)).toHaveLength(16);
+    expect(saved.house.pilotis.piloti_0_0.nivel).toBe(0.4);
+    expect(saved.house.pilotis.bathroom_2.nivel).toBe(0.2);
+
+    fireEvent.click(await screen.findByRole('button', {name: 'bathroom_2'}));
+    expect(screen.getByRole('switch', {name: 'Definir como Mestre?'})).toBeDisabled();
+    const nivel = screen.getByRole('textbox', {name: 'Nível do piloti em metros'});
+    expect(nivel).toHaveAttribute('aria-disabled', 'false');
+    nivel.textContent = '055';
+    fireEvent.input(nivel);
+    fireEvent.blur(nivel);
+    await waitFor(() => expect(onSave).toHaveBeenCalledTimes(2));
+
+    const updated = onSave.mock.calls[1][0];
+    expect(updated.house.pilotis).toEqual({
+      ...saved.house.pilotis,
+      bathroom_2: {nivel: autoMode ? 0.55 : 0.5, height: autoMode ? 1.8 : 1, isMaster: false},
+    });
+    expect(updated.contraventamentos).toEqual(saved.contraventamentos);
+  });
+
   it('escolhe destino na planta, cancela sem salvar e remove lado existente sem seletor legado', async () => {
     const {onSave} = renderScreen({settings: {...APP_SETTINGS_DEFAULTS, allowContraventamentoWithinProportion: true}});
     fireEvent.click(screen.getByRole('button', {name: 'Inferior'}));

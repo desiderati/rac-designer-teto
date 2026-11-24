@@ -5,6 +5,7 @@ import type {
   HouseType,
   HouseViewType,
 } from '@/shared/types/house.ts';
+import type {ResilientDefinition} from '@/shared/types/resilient-house.ts';
 import type {ContraventamentoSide} from '@/shared/types/contraventamento.ts';
 import type {ContraventamentoOrientation} from '@/shared/types/contraventamento.ts';
 
@@ -103,6 +104,9 @@ export interface House3DElevationViewProjection {
 export interface House3DProjection {
   /** Tipo de casa ativo. */
   houseType: HouseType;
+
+  /** Configuração canônica da Moradia Resiliente, quando selecionada. */
+  houseDefinition?: ResilientDefinition;
 
   /** Pilotis conhecidos no estado lógico da casa. */
   pilotis: Record<string, HousePiloti>;

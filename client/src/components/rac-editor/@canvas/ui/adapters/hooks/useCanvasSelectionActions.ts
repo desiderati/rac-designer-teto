@@ -237,15 +237,13 @@ export function useCanvasSelectionActions() {
           return;
         }
 
-        const runtimeTargetBorder =
-          borderLines.find((line) => line?.edgeSide === side);
-        if (runtimeTargetBorder) {
-          runtimeTargetBorder.set({
+        borderLines.filter((line) => line.edgeSide === side).forEach((line) => {
+          line.set({
             stroke: PILOTI_VISUAL_FEEDBACK_COLORS.focusedStrokeColor,
-            strokeWidth: PILOTI_STYLE.selectedStrokeWidthTopView
+            strokeWidth: PILOTI_STYLE.selectedStrokeWidthTopView,
           });
-          if (runtimeTargetBorder) runtimeTargetBorder.dirty = true;
-        }
+          line.dirty = true;
+        });
 
         const pilotiIdsForSide = getPilotiIdsForSide(side);
         getCanvasGroupObjects(topGroup).forEach((canvasObjectChild) => {

@@ -94,6 +94,7 @@ export function HousesScreen({
 
   const metrics = useMemo(() => ({
     total: constructionSite.houses.length,
+    resilient: constructionSite.houses.filter((house) => house.houseType === 'resiliente18').length,
     tipo6: constructionSite.houses.filter((house) => house.houseType === 'tipo6').length,
     tipo3: constructionSite.houses.filter((house) => house.houseType === 'tipo3').length,
   }), [constructionSite.houses]);
@@ -117,10 +118,11 @@ export function HousesScreen({
 
   return (
     <section aria-label='Listagem de casas' className='space-y-6'>
-      <div className='grid grid-cols-3 gap-2 sm:gap-3'>
+      <div className='grid grid-cols-2 gap-2 sm:grid-cols-4 sm:gap-3'>
         <MetricCard label='No. Casas' value={metrics.total}/>
         <MetricCard label='No. Tipo 6' value={metrics.tipo6}/>
         <MetricCard label='No. Tipo 3' value={metrics.tipo3}/>
+        <MetricCard label='Resiliente' value={metrics.resilient}/>
       </div>
 
       <div className='flex flex-col gap-3 min-[768px]:flex-row min-[768px]:items-center min-[768px]:justify-between'>

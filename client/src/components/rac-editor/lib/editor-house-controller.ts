@@ -1,3 +1,4 @@
+import type {ResilientDefinition} from '@/shared/types/resilient-house.ts';
 import {HouseAggregate} from '@/domain/house/house.aggregate.ts';
 import type {HousePersistencePort} from '@/domain/house/house-persistence.port.ts';
 import {
@@ -254,16 +255,16 @@ export class EditorHouseController<TGroup extends HouseRuntimeGroupRef> {
     return this.session.getSelectedPilotiHeights();
   }
 
-  setSelectedPilotiHeights(heights: number[]): void {
-    this.session.setSelectedPilotiHeights(heights);
+  setSelectedPilotiHeights(heights: number[], deferSave?: boolean): void {
+    this.session.setSelectedPilotiHeights(heights, deferSave);
   }
 
   getHouseType(): HouseType {
     return this.queries.getHouseType();
   }
 
-  setHouseType(type: HouseType): void {
-    this.commands.setHouseType(type);
+  setHouseType(type: HouseType, definition?: ResilientDefinition): void {
+    this.commands.setHouseType(type, definition);
   }
 
   getTerrainType(): number {

@@ -32,6 +32,7 @@ test('F1: assistente inicial permite visitar os quatro cantos e inserir em 667x3
   await page.setViewportSize({width: 667, height: 375});
   await page.getByRole('button', {name: 'Ferramentas do Canvas', exact: true}).tap();
   await page.getByRole('button', {name: 'Casa TETO (Opções)', exact: true}).tap();
+  await page.getByRole('button', {name: 'Emergencial', exact: true}).tap();
   await page.getByRole('button', {name: 'Casa Tipo 6', exact: true}).tap();
   await page.getByRole('button', {name: 'Superior', exact: true}).tap();
   const wizard = page.getByRole('dialog', {name: 'Níveis dos pilotis', exact: true});

@@ -1,3 +1,4 @@
+import type {ResilientDefinition} from '@/shared/types/resilient-house.ts';
 import type {HouseAggregate} from '@/domain/house/house.aggregate.ts';
 import type {HouseType} from '@/shared/types/house.ts';
 
@@ -16,13 +17,15 @@ export class EditorHouseSetupCommandService {
   constructor(private readonly args: EditorHouseSetupCommandServiceArgs) {
   }
 
-  setHouseType(type: HouseType): void {
+  setHouseType(type: HouseType, definition?: ResilientDefinition): void {
     const aggregate = this.args.getAggregate();
     if (!aggregate) return;
 
-    aggregate.setHouseType(type);
+    const previousType = aggregate.getHouseType();
+    aggregate.setHouseType(type, definition);
     this.args.persistHouse();
-    this.args.syncConstructionSiteSession();
+    // A configuração da Resiliente é persistida junto com o desenho ao entrar ou sair do modelo.
+    if (type !== 'resiliente18' && previousType !== 'resiliente18') this.args.syncConstructionSiteSession();
     this.args.refreshTopDoorMarkers();
     this.args.notify();
   }

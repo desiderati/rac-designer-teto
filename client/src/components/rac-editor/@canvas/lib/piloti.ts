@@ -84,6 +84,7 @@ export function createPilotiRect(
   panelHeight: number,
   left: number,
   s: number,
+  pilotiId = `piloti_${colIndex}_${rowIndex}`,
 ): CanvasObject {
 
   const defaultHeight = DEFAULT_HOUSE_PILOTI.height;
@@ -93,7 +94,6 @@ export function createPilotiRect(
   const floorH = HOUSE_DIMENSIONS.structure.floorHeight * s;
   const floorBeanH = HOUSE_DIMENSIONS.structure.floorBeamHeight * s;
 
-  const pilotiId = `piloti_${colIndex}_${rowIndex}`;
   const pilotW = HOUSE_DIMENSIONS.piloti.width * s;
   const pilotH = getPilotiVisualHeight(defaultHeight, s);
 
@@ -182,7 +182,7 @@ export function getPilotiIdsFromGroup(group: CanvasGroup): string[] {
     }
   });
 
-  return getAllPilotiIds().filter((id) => present.has(id));
+  return getAllPilotiIds('resiliente18').filter((id) => present.has(id));
 }
 
 // Get piloti data from group (works for both circles in top view and rects in front/back/side views)

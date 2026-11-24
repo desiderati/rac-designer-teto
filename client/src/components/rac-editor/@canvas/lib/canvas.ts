@@ -50,6 +50,7 @@ type CanvasProperties = {
   groundViewLeftX?: number;
   groundViewRightX?: number;
   isHouseBody?: boolean;
+  isHouseFoundation?: boolean;
   isHouseBorderEdge?: boolean;
   edgeSide?: HouseSide;
   isTopSlopeIndicator?: boolean;
@@ -410,6 +411,7 @@ export const canvasObjectProps = [
   'groundViewLeftX',
   'groundViewRightX',
   'isHouseBody',
+  'isHouseFoundation',
   'isHouseBorderEdge',
   'edgeSide',
   'isTopSlopeIndicator',

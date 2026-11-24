@@ -27,6 +27,7 @@ export function createHouse3DProjectionFromCanvasHouse(
 
   return {
     houseType: house.houseType,
+    ...(house.houseDefinition ? {houseDefinition: house.houseDefinition} : {}),
     pilotis: {...house.pilotis},
     sideMappings: house.sideMappings,
     preAssignedSides: {...house.preAssignedSides},

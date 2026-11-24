@@ -12,6 +12,8 @@ export interface RemoteJournalIdentity {
 }
 
 export interface RemoteJournalSnapshot {
+  /** Construções com escrita pendente produzida antes do suporte à Resiliente. */
+  legacyHouseModelWrites?: string[];
   document: ConstructionSiteState[];
   synchronized: ConstructionSiteState[];
 }
@@ -74,7 +76,11 @@ export class IndexedDbRemoteSyncJournal implements RemoteSyncJournal {
       assertJournal(value, this.identity);
       if (value.transferredTo) throw new Error(TRANSFERRED_MESSAGE);
       this.revision = value.revision;
-      return structuredClone({document: value.document, synchronized: value.synchronized});
+      const legacyWrites = value.legacyHouseModelWrites ?? value.document.map(site => site.constructionSite.id);
+      return structuredClone({
+        document: value.document, synchronized: value.synchronized,
+        ...(legacyWrites.length > 0 && {legacyHouseModelWrites: legacyWrites}),
+      });
     } finally {
       database.close();
     }
@@ -108,6 +114,7 @@ export class IndexedDbRemoteSyncJournal implements RemoteSyncJournal {
         }
         const value: StoredRemoteJournal = {
           ...structuredClone(snapshot),
+          legacyHouseModelWrites: snapshot.legacyHouseModelWrites ?? [],
           ...this.identity,
           schemaVersion: 1,
           revision: this.revision + 1,
@@ -190,7 +197,8 @@ export class IndexedDbRemoteSyncJournal implements RemoteSyncJournal {
               throw new Error('A sessão atual já tem alterações pendentes.');
             }
             destinationRevision = (destination?.revision ?? 0) + 1;
-            store.put({...structuredClone({document: source.document, synchronized: source.synchronized}),
+            store.put({...structuredClone({document: source.document, synchronized: source.synchronized,
+              legacyHouseModelWrites: source.legacyHouseModelWrites}),
               ...this.identity, schemaVersion: 1, revision: destinationRevision,
               savedAt: new Date().toISOString()} satisfies StoredRemoteJournal, this.key);
             store.put({...source, document: [], synchronized: [], revision: source.revision + 1,
@@ -248,6 +256,8 @@ function assertJournal(value: StoredRemoteJournal, identity: RemoteJournalIdenti
     || typeof value.savedAt !== 'string' || !Number.isFinite(Date.parse(value.savedAt))
     || new Date(value.savedAt).toISOString() !== value.savedAt
     || !Array.isArray(value.document) || !Array.isArray(value.synchronized)
+    || (value.legacyHouseModelWrites !== undefined && (!Array.isArray(value.legacyHouseModelWrites)
+      || !value.legacyHouseModelWrites.every(id => typeof id === 'string')))
     || (value.transferredTo !== undefined && (typeof value.transferredTo !== 'string'
       || !value.transferredTo.trim() || value.transferredTo === value.sessionId
       || value.document.length !== 0 || value.synchronized.length !== 0))) {

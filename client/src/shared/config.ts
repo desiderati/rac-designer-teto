@@ -105,6 +105,11 @@ export const HOUSE_3D_WALL_COLORS = {
   sceneFallbackColor: HOUSE_3D_WALL_COLOR_BY_NAME.Cinza,
 } as const;
 
+export const DEFAULT_HOUSE_3D_VIEWER_PREFERENCES = {
+  wallColor: HOUSE_3D_WALL_COLORS.viewerInitialColor,
+  hideBelowTerrain: true,
+} as const;
+
 export const PILOTI_STYLE = {
   strokeWidth: 2,
   strokeWidthTopView: 1.5,

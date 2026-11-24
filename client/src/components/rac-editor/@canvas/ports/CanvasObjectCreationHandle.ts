@@ -1,5 +1,7 @@
 import type {CanvasGroup, CanvasObject, ElementStrategyKey} from '@/components/rac-editor/@canvas/lib';
-import type {HousePiloti, HouseSide, HouseViewInstanceId, HouseViewType} from '@/shared/types/house.ts';
+import type {HousePiloti, HouseSide, HouseViewInstanceId, HouseType, HouseViewType} from '@/shared/types/house.ts';
+
+import type {ResilientDefinition} from '@/shared/types/resilient-house.ts';
 
 /**
  * Capacidade de criar e posicionar objetos visuais no canvas.
@@ -13,6 +15,9 @@ export interface CanvasObjectCreationHandle {
     viewType: HouseViewType;
     instanceId: HouseViewInstanceId;
     side?: HouseSide;
+    houseType?: HouseType;
+    houseDefinition?: ResilientDefinition;
+    frontSide?: HouseSide;
     pilotis: Record<string, HousePiloti>;
     terrainType: number;
     showAllElevationNivelLabels?: boolean;

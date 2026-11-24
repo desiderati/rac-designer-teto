@@ -22,7 +22,8 @@ export type HouseSize = 'large' | 'small';
 export type PilotiCode =
   | 'a1' | 'a2' | 'a3' | 'a4'
   | 'b1' | 'b2' | 'b3' | 'b4'
-  | 'c1' | 'c2' | 'c3' | 'c4';
+  | 'c1' | 'c2' | 'c3' | 'c4'
+  | 'wc1' | 'wc2' | 'wc3' | 'wc4';
 
 export type SoilProfile = 'stable_clay' | 'firm_hard' | 'alluvial' | 'water_table';
 

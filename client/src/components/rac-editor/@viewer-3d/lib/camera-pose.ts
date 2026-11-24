@@ -7,11 +7,18 @@ import {
   HOUSE_3D_CAMERA_TARGET,
   HOUSE_3D_COMPACT_CAMERA_FOV,
   HOUSE_3D_COMPACT_CAMERA_POSITION,
+  WALL_BASE_Y,
 } from '@/components/rac-editor/@viewer-3d/lib/constants.ts';
 import {buildHouseElementsFromCanvasModel} from '@/components/rac-editor/@viewer-3d/lib/parsers/house-elements-parser.ts';
 
 export type House3DDoorFace = 'front' | 'back' | 'left' | 'right';
 export type House3DCameraVector = readonly [number, number, number];
+
+export interface ResilientCameraFraming {
+  center: readonly [number, number];
+  bathroom: readonly [number, number];
+  entrance: readonly [number, number];
+}
 
 export interface House3DViewerCameraPose {
   position: House3DCameraVector;
@@ -66,7 +73,10 @@ export function resolveHouse3DDoorFace(
   houseType: HouseType,
   tipo6FrontSide: 'top' | 'bottom' | null,
   tipo3OpenSide: 'left' | 'right' | null,
+  resilientDoorFace?: House3DDoorFace,
 ): House3DDoorFace {
+  if (houseType === 'resiliente18') return resilientDoorFace ?? 'left';
+
   const door = buildHouseElementsFromCanvasModel(houseType, tipo6FrontSide, tipo3OpenSide)
     .find((element) => element.type === 'door');
 
@@ -76,7 +86,33 @@ export function resolveHouse3DDoorFace(
 export function createHouse3DDoorFacingCameraPose(params: {
   doorFace: House3DDoorFace;
   compact: boolean;
+  resilientFraming?: ResilientCameraFraming;
 }): House3DViewerCameraPose {
+  if (params.resilientFraming) {
+    const {center: [x, z], bathroom, entrance} = params.resilientFraming;
+    const distance = params.compact ? 1.25 : 1;
+    const normalByFace: Record<House3DDoorFace, readonly [number, number]> = {
+      front: [0, 1], back: [0, -1], left: [-1, 0], right: [1, 0],
+    };
+    const [normalX, normalZ] = normalByFace[params.doorFace];
+    const tangentX = normalZ;
+    const tangentZ = -normalX;
+    const projectToTangent = ([pointX, pointZ]: readonly [number, number]) => pointX * tangentX + pointZ * tangentZ;
+    const side = Math.sign(projectToTangent(bathroom)) || Math.sign(projectToTangent(entrance)) || 1;
+    const frontDistance = normalX !== 0 ? 150 : 220;
+    const sideDistance = normalX !== 0 ? 255 : 185;
+    return {
+      position: [
+        x + (normalX * frontDistance + tangentX * side * sideDistance) * distance,
+        156 * distance,
+        z + (normalZ * frontDistance + tangentZ * side * sideDistance) * distance,
+      ],
+      target: [x, HOUSE_3D_CAMERA_TARGET[1], z],
+      fov: params.compact ? HOUSE_3D_COMPACT_CAMERA_FOV : HOUSE_3D_CAMERA_FOV,
+      zoom: DEFAULT_CAMERA_ZOOM,
+    };
+  }
+
   const [lateralDistance, y, depthDistance] = params.compact
     ? HOUSE_3D_COMPACT_CAMERA_POSITION
     : HOUSE_3D_CAMERA_POSITION;
@@ -92,6 +128,28 @@ export function createHouse3DDoorFacingCameraPose(params: {
     position: positionByFace[params.doorFace],
     target: [...HOUSE_3D_CAMERA_TARGET],
     fov: params.compact ? HOUSE_3D_COMPACT_CAMERA_FOV : HOUSE_3D_CAMERA_FOV,
+    zoom: DEFAULT_CAMERA_ZOOM,
+  };
+}
+
+export function createBathroomInspectionCameraPose(
+  x: number,
+  z: number,
+  compact: boolean,
+): House3DViewerCameraPose {
+  const directionLength = Math.hypot(x, z) || 1;
+  const outwardX = x / directionLength;
+  const outwardZ = z / directionLength;
+  const target: House3DCameraVector = [x * 0.8, WALL_BASE_Y + 8, z * 0.8];
+  const distance = compact ? 1.2 : 1;
+  return {
+    position: [
+      target[0] + (54 * outwardX + 32 * outwardZ) * distance,
+      target[1] + 177 * distance,
+      target[2] + (54 * outwardZ - 32 * outwardX) * distance,
+    ],
+    target,
+    fov: compact ? HOUSE_3D_COMPACT_CAMERA_FOV : HOUSE_3D_CAMERA_FOV,
     zoom: DEFAULT_CAMERA_ZOOM,
   };
 }

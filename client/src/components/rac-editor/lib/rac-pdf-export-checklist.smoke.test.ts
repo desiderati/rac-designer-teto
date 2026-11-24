@@ -53,6 +53,13 @@ describe('rac-pdf-export-checklist.ts', () => {
     expect(formatRacPdfExportChecklistSummary(checklist)).toBe('Checklist sem pendências.');
   });
 
+  it.each(['tipo3', 'tipo6', 'resiliente18'] as const)('aceita %s como modelo selecionado', (houseType) => {
+    const constructionSite = createCompleteConstructionSite();
+    constructionSite.houses[0].houseType = houseType;
+    expect(buildRacPdfExportChecklist(constructionSite).items.find(item => item.id === 'house-type'))
+      .toMatchObject({status: 'ok', description: 'O modelo da moradia foi selecionado.'});
+  });
+
   it('valida a casa informada quando recebe um ID específico', () => {
     const constructionSite = createCompleteConstructionSite();
     constructionSite.families.push({

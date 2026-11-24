@@ -27,6 +27,9 @@ export function createHouseStateSnapshot(house: HouseState | null): HouseState |
 
   return {
     ...house,
+    ...(house.houseDefinition ? {
+      houseDefinition: {...house.houseDefinition, windows: [...house.houseDefinition.windows]},
+    } : {}),
     pilotis: cloneHousePilotis(house.pilotis),
     views: cloneHouseViews(house.views),
     sideMappings: {...house.sideMappings},

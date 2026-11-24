@@ -663,7 +663,9 @@ function resolveStableGroundViewLimits(
   rightPilotiWidth: number,
 ): { left: number; right: number } {
 
-  const explicitStructuralObjects = objects.filter((object) => object.isHouseBody || object.isHouseBorderEdge);
+  const explicitStructuralObjects = objects.filter((object) =>
+    object.isHouseBody || object.isHouseFoundation || object.isHouseBorderEdge,
+  );
   if (explicitStructuralObjects.length) {
     return resolveAndStoreGroundViewLimits(group, explicitStructuralObjects, rightCenterX, rightPilotiWidth);
   }

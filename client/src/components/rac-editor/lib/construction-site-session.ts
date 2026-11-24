@@ -1,4 +1,5 @@
 import {HouseAggregate} from '@/domain/house/house.aggregate.ts';
+import {DEFAULT_HOUSE_3D_VIEWER_PREFERENCES} from '@/shared/config.ts';
 import type {HouseFieldAnalysisDraft} from '@/shared/types/house-field-analysis.ts';
 import {createHouseFieldAnalysisDraft, getHouseFieldAnalysisDisabledReason, hasPersistedHouseView, normalizeHouseFieldAnalysis, validateHouseFieldAnalysisDraft} from '@/components/construction-site/lib/house-field-analysis.ts';
 import {
@@ -1001,7 +1002,11 @@ class ConstructionSiteSession implements ConstructionSiteSessionPort {
     house.drawingDocument = {...house.drawingDocument, views: {}, house: createInitialHouseState(house.id),
       canvas: {...house.drawingDocument.canvas, objects: house.drawingDocument.canvas.objects.filter((object) =>
         object.kind !== 'house' && object.metadata?.myType !== 'house' && !object.metadata?.houseInstanceId)}};
-    delete house.drawingDocument.viewer3D;
+    // A pose nula no documento prevalece sobre a câmera local do desenho anterior.
+    house.drawingDocument.viewer3D = {
+      ...(house.drawingDocument.viewer3D ?? DEFAULT_HOUSE_3D_VIEWER_PREFERENCES),
+      cameraPose: null,
+    };
     house.updatedAt = new Date().toISOString();
     house.version += 1;
     this.state.constructionSite.updatedAt = house.updatedAt;
@@ -1385,6 +1390,8 @@ function toPersistedPilotiPoints(house: HouseState): PersistedPilotiPoint[] {
 }
 
 function toPilotiCode(pilotiId: string): PersistedPilotiPoint['code'] {
+  const bathroom = /^bathroom_([1-4])$/.exec(pilotiId);
+  if (bathroom) return `wc${bathroom[1]}` as PersistedPilotiPoint['code'];
   const match = /^piloti_(\d+)_(\d+)$/.exec(pilotiId);
   if (!match) return 'a1';
 

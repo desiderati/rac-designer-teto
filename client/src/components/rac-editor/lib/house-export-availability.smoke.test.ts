@@ -1,3 +1,4 @@
+import {BATHROOM_PILOTI_IDS} from '@/shared/types/resilient-house.ts';
 import {definedPilotis} from '@/test/defined-pilotis.ts';
 import {describe, expect, it, vi} from 'vitest';
 import type {HouseViewType} from '@/shared/types/house.ts';
@@ -17,6 +18,14 @@ function createHouseReadPortWithViews(insertedViews: Partial<Record<HouseViewTyp
 describe('house-export-availability.ts', () => {
   it('libera casa definida mesmo sem vista materializada no Canvas', () => {
     expect(canExportDefinedHouse(createHouseReadPortWithViews({}))).toBe(true);
+  });
+
+  it('exige os quatro apoios do banheiro para exportar a Resiliente', () => {
+    const pilotis = definedPilotis();
+    const port = {getCurrentHouseType: () => 'resiliente18' as const, getPilotis: () => pilotis};
+    expect(canExportDefinedHouse(port)).toBe(false);
+    for (const id of BATHROOM_PILOTI_IDS) pilotis[id] = {nivel: 0.2, height: 1, isMaster: false};
+    expect(canExportDefinedHouse(port)).toBe(true);
   });
 
   it('independe das vistas e bloqueia ausência de níveis/pilotis', () => {

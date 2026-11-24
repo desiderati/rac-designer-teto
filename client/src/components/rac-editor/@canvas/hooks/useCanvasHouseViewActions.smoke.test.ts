@@ -1,5 +1,7 @@
 import {act, renderHook} from '@testing-library/react';
-import type {RefObject} from 'react';
+import {useRef, useState, type RefObject} from 'react';
+import {DEFAULT_RESILIENT_DEFINITION} from '@/shared/types/resilient-house.ts';
+import type {HouseSide, HouseType, HouseViewType} from '@/shared/types/house.ts';
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 import {useCanvasHouseViewActions} from './useCanvasHouseViewActions.ts';
 import type {CanvasGroup, CanvasObject} from '@/components/rac-editor/@canvas/lib';
@@ -103,6 +105,59 @@ function createHouseWritePort(): HouseWritePort {
 }
 
 describe('useCanvasHouseViewActions house insertion events', () => {
+  it('descarta uma configuração incompleta e só grava a Resiliente na transação de inserção', async () => {
+    const read = createHouseReadPort();
+    const write = createHouseWritePort();
+    const group = createGroup({height: 100, bounds: {left: 0, top: 0, width: 300, height: 100}, objects: []});
+    const createHouseViewGroup = vi.fn(() => group);
+    const runHouseInsertion = vi.fn(async (insert: () => void) => insert());
+    let type: HouseType = null;
+    read.getResilientDefinition = () => type === 'resiliente18' ? DEFAULT_RESILIENT_DEFINITION : undefined;
+    vi.mocked(read.getCurrentHouseType).mockImplementation(() => type);
+    vi.mocked(read.getPreAssignedSides).mockReturnValue([{side: 'right', label: 'Direito', onCanvas: false}]);
+    vi.mocked(write.setHouseType).mockImplementation((selectedType) => {type = selectedType;});
+    const {result} = renderHook(() => {
+      const [pendingViewType, setPendingViewType] = useState<HouseViewType | null>(null);
+      const [pendingNivelSide, setPendingNivelSide] = useState<HouseSide | null>(null);
+      const transitionToNivelRef = useRef(false);
+      return useCanvasHouseViewActions({
+        canvasRef: {current: {createHouseViewGroup}} as any,
+        getVisibleCenter: () => ({x: 0, y: 0}), closeAllMenus: vi.fn(), addObjectToCanvas: vi.fn(() => true),
+        onHouseDrawingChange: vi.fn(), houseReadPort: read, houseWritePort: write,
+        pendingViewType, setPendingViewType, sideSelectorMode: 'position',
+        setSideSelectorMode: vi.fn(), setHouseSideSlots: vi.fn(), pendingNivelSide, setPendingNivelSide,
+        niveisAppliedRef: {current: false}, transitionToNivelRef,
+        setSideSelectorOpen: vi.fn(), setNivelDefinitionOpen: vi.fn(),
+        selectedSetupPilotiHeights: [1, 1.5], runHouseInsertion,
+      });
+    });
+
+    const chooseOrientation = () => {
+      act(() => result.current.handleHouseTypeSelected('resiliente18', DEFAULT_RESILIENT_DEFINITION));
+      act(() => {
+        result.current.handleSideSelected('right');
+        result.current.handleSideSelectorClose();
+      });
+    };
+    chooseOrientation();
+    act(() => result.current.handleNivelDefinitionClose());
+    expect(runHouseInsertion).not.toHaveBeenCalled();
+    expect(write.setHouseType).not.toHaveBeenCalled();
+    expect(write.applyPilotisSetup).not.toHaveBeenCalled();
+    expect(result.current.pendingResilientSetup).toBeNull();
+
+    chooseOrientation();
+    const niveis = {piloti_0_0: {nivel: 0.2, isMaster: true}};
+    await act(async () => result.current.handleNiveisApplied(niveis));
+    expect(runHouseInsertion).toHaveBeenCalledOnce();
+    expect(write.setHouseType).toHaveBeenCalledWith('resiliente18', DEFAULT_RESILIENT_DEFINITION);
+    expect(write.applyPilotisSetup).toHaveBeenCalledWith({selectedPilotiHeights: [1, 1.5], deferSave: true});
+    expect(write.applyInitialPilotiNiveis).toHaveBeenCalledWith(niveis);
+    expect(createHouseViewGroup).toHaveBeenCalledWith(expect.objectContaining({
+      viewType: 'top', houseType: 'resiliente18', houseDefinition: DEFAULT_RESILIENT_DEFINITION, frontSide: 'right',
+    }));
+  });
+
   it('insere a planta preparada uma só vez sem reaplicar defaults ou reforços removidos', async () => {
     const read = createHouseReadPort();
     const write = createHouseWritePort();

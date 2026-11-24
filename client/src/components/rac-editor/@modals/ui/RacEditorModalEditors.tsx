@@ -36,6 +36,7 @@ interface RacEditorModalEditorsProps {
   sideSelectorOpen: boolean;
   sideSelectorMode: HouseSideSelectorMode;
   onSideSelected: (side: HouseSide) => void;
+  isResilientSetup?: boolean;
   onSideSelectorClose: () => void;
 
   isPilotiEditorOpen: boolean;
@@ -83,6 +84,7 @@ export function RacEditorModalEditors({
   sideSelectorOpen,
   sideSelectorMode,
   onSideSelected,
+  isResilientSetup,
   onSideSelectorClose,
 
   isPilotiEditorOpen,
@@ -143,6 +145,7 @@ export function RacEditorModalEditors({
       {pendingViewType && (
         <HouseSideSelector
           houseViewType={pendingViewType}
+          isResilientSetup={isResilientSetup}
           houseSideSlots={houseSideSlots}
           mode={sideSelectorMode}
           isOpen={sideSelectorOpen}

@@ -135,121 +135,10 @@ export function createHouseTop(canvas: FabricCanvas): CanvasGroup {
     createDoorMarker('right'),
   );
 
-  const defaultHeight = DEFAULT_HOUSE_PILOTI.height;
-  const defaultIsMaster = DEFAULT_HOUSE_PILOTI.isMaster;
-  const defaultNivel = DEFAULT_HOUSE_PILOTI.nivel;
-
-  let pilotiIndex = 0;
-  [-1.5 * cD, -0.5 * cD, 0.5 * cD, 1.5 * cD].forEach((x, colIdx) => {
-    [-rD, 0, rD].forEach((y, rowIdx) => {
-      const pilotiId = `piloti_${colIdx}_${rowIdx}`;
-
-      // Invisible hit area for mobile (larger touch target)
-      const hitArea = new Circle({
-        radius: rad * 2,
-        fill: 'transparent',
-        stroke: 'transparent',
-        strokeWidth: 0,
-        left: x,
-        top: y,
-        originX: 'center',
-        originY: 'center',
-      });
-
-      const hitAreaObj = toCanvasObject(hitArea);
-      hitAreaObj.myType = 'pilotiHitArea';
-      hitAreaObj.pilotiId = pilotiId;
-      hitAreaObj.isPilotiHitArea = true;
-
-      const circle = new Circle({
-        radius: rad,
-        fill: PILOTI_STYLE.fillColor,
-        stroke: PILOTI_STYLE.strokeColor,
-        strokeWidth: PILOTI_STYLE.strokeWidthTopView,
-        strokeUniform: true,
-        left: x,
-        top: y,
-        originX: 'center',
-        originY: 'center',
-      });
-
-      const circleObj = toCanvasObject(circle);
-      circleObj.myType = 'piloti';
-      circleObj.pilotiId = pilotiId;
-      circleObj.pilotiHeight = defaultHeight;
-      circleObj.pilotiIsMaster = defaultIsMaster;
-      circleObj.pilotiNivel = defaultNivel;
-      circleObj.isPilotiCircle = true;
-
-      const text = new IText(formatPilotiHeight(defaultHeight), {
-        fontSize: PILOTI_STYLE.heightFontSizeTopView * s,
-        fontFamily: CANVAS_STYLE.fontFamily,
-        fill: PILOTI_STYLE.strokeColor,
-        originX: 'center',
-        originY: 'center',
-        left: x,
-        top: y,
-        editable: false,
-        selectable: false,
-      });
-
-      const textObj = toCanvasObject(text);
-      textObj.myType = 'pilotiText';
-      textObj.pilotiId = pilotiId;
-      textObj.isPilotiText = true;
-
-      // Text for nivel (always visible for corner pilotis)
-      const isCorner = PILOTI_CORNER_IDS.includes(pilotiId);
-      const isTopCorner = pilotiId === PILOTI_CORNER_ID.topLeft || pilotiId === PILOTI_CORNER_ID.topRight;
-      const nivelText = new IText(isCorner ? `Nível = ${formatNivel(defaultNivel)}` : '', {
-        fontSize: PILOTI_STYLE.nivelFontSizeTopView * s,
-        fontFamily: CANVAS_STYLE.fontFamily,
-        fontWeight: 'bold',
-        fill: PILOTI_MASTER_STYLE.strokeColor,
-        originX: 'center',
-        originY: 'center',
-        left: x,
-        top: isTopCorner
-          ? y - rad - PILOTI_STYLE.nivelFontSizeTopView * s
-          : y + rad + PILOTI_STYLE.nivelFontSizeTopView * s,
-        editable: false,
-        selectable: false,
-        visible: isCorner,
-      });
-
-      const nivelTextObj = toCanvasObject(nivelText);
-      nivelTextObj.myType = 'pilotiNivelText';
-      nivelTextObj.pilotiId = pilotiId;
-      nivelTextObj.isPilotiNivelText = true;
-
-      const nameLabelOffset = rad + PILOTI_STYLE.nameLabelOffsetTopView * s;
-      const nameLabel = new Text(getPilotiName(pilotiId), {
-        fontSize: PILOTI_STYLE.nameFontSizeTopView * s,
-        fontFamily: CANVAS_STYLE.fontFamily,
-        fontWeight: 'bold',
-        fill: PILOTI_STYLE.nameFontColor,
-        originX: 'center',
-        originY: 'center',
-        left: x,
-        top: rowIdx === 2 ? y - nameLabelOffset : y + nameLabelOffset,
-        selectable: false,
-        evented: false,
-      });
-
-      const nameLabelObj = toCanvasObject(nameLabel);
-      nameLabelObj.myType = 'pilotiNameLabel';
-      nameLabelObj.pilotiId = pilotiId;
-      nameLabelObj.isPilotiNameLabel = true;
-
-      // Add hit area first (behind), then circle, then readable labels.
-      houseObjects.push(hitArea);
-      houseObjects.push(circle);
-      houseObjects.push(text);
-      houseObjects.push(nameLabel);
-      houseObjects.push(nivelText);
-      pilotiIndex++;
-    });
-  });
+  const supports = [-1.5 * cD, -0.5 * cD, 0.5 * cD, 1.5 * cD].flatMap((x, col) =>
+    [-rD, 0, rD].map((y, row) => ({id: `piloti_${col}_${row}`, x, y, labelAbove: row === 2})),
+  );
+  houseObjects.push(...createHouseTopPilotis(supports, s, rad));
 
   const group = new FabricGroup(houseObjects, {
     left: canvas.width! / 2,
@@ -264,4 +153,122 @@ export function createHouseTop(canvas: FabricCanvas): CanvasGroup {
   groupObj.houseView = 'top';
   refreshTopSlopeIndicator(groupObj);
   return groupObj;
+}
+
+export function createHouseTopPilotis(
+  supports: readonly {id: string; x: number; y: number; labelAbove: boolean}[],
+  s: number,
+  rad: number,
+): CanvasObject[] {
+  const objects: CanvasObject[] = [];
+  const defaultHeight = DEFAULT_HOUSE_PILOTI.height;
+  const defaultIsMaster = DEFAULT_HOUSE_PILOTI.isMaster;
+  const defaultNivel = DEFAULT_HOUSE_PILOTI.nivel;
+
+  for (const {id: pilotiId, x, y, labelAbove} of supports) {
+    // Invisible hit area for mobile (larger touch target)
+    const hitArea = new Circle({
+      radius: rad * 2,
+      fill: 'transparent',
+      stroke: 'transparent',
+      strokeWidth: 0,
+      left: x,
+      top: y,
+      originX: 'center',
+      originY: 'center',
+    });
+
+    const hitAreaObj = toCanvasObject(hitArea);
+    hitAreaObj.myType = 'pilotiHitArea';
+    hitAreaObj.pilotiId = pilotiId;
+    hitAreaObj.isPilotiHitArea = true;
+
+    const circle = new Circle({
+      radius: rad,
+      fill: PILOTI_STYLE.fillColor,
+      stroke: PILOTI_STYLE.strokeColor,
+      strokeWidth: PILOTI_STYLE.strokeWidthTopView,
+      strokeUniform: true,
+      left: x,
+      top: y,
+      originX: 'center',
+      originY: 'center',
+    });
+
+    const circleObj = toCanvasObject(circle);
+    circleObj.myType = 'piloti';
+    circleObj.pilotiId = pilotiId;
+    circleObj.pilotiHeight = defaultHeight;
+    circleObj.pilotiIsMaster = defaultIsMaster;
+    circleObj.pilotiNivel = defaultNivel;
+    circleObj.isPilotiCircle = true;
+
+    const text = new IText(formatPilotiHeight(defaultHeight), {
+      fontSize: PILOTI_STYLE.heightFontSizeTopView * s,
+      fontFamily: CANVAS_STYLE.fontFamily,
+      fill: PILOTI_STYLE.strokeColor,
+      originX: 'center',
+      originY: 'center',
+      left: x,
+      top: y,
+      editable: false,
+      selectable: false,
+    });
+
+    const textObj = toCanvasObject(text);
+    textObj.myType = 'pilotiText';
+    textObj.pilotiId = pilotiId;
+    textObj.isPilotiText = true;
+
+    // Text for nivel (always visible for corner pilotis)
+    const isCorner = PILOTI_CORNER_IDS.includes(pilotiId);
+    const isTopCorner = pilotiId === PILOTI_CORNER_ID.topLeft || pilotiId === PILOTI_CORNER_ID.topRight;
+    const nivelText = new IText(isCorner ? `Nível = ${formatNivel(defaultNivel)}` : '', {
+      fontSize: PILOTI_STYLE.nivelFontSizeTopView * s,
+      fontFamily: CANVAS_STYLE.fontFamily,
+      fontWeight: 'bold',
+      fill: PILOTI_MASTER_STYLE.strokeColor,
+      originX: 'center',
+      originY: 'center',
+      left: x,
+      top: isTopCorner
+        ? y - rad - PILOTI_STYLE.nivelFontSizeTopView * s
+        : y + rad + PILOTI_STYLE.nivelFontSizeTopView * s,
+      editable: false,
+      selectable: false,
+      visible: isCorner,
+    });
+
+    const nivelTextObj = toCanvasObject(nivelText);
+    nivelTextObj.myType = 'pilotiNivelText';
+    nivelTextObj.pilotiId = pilotiId;
+    nivelTextObj.isPilotiNivelText = true;
+
+    const nameLabelOffset = rad + PILOTI_STYLE.nameLabelOffsetTopView * s;
+    const nameLabel = new Text(getPilotiName(pilotiId), {
+      fontSize: PILOTI_STYLE.nameFontSizeTopView * s,
+      fontFamily: CANVAS_STYLE.fontFamily,
+      fontWeight: 'bold',
+      fill: PILOTI_STYLE.nameFontColor,
+      originX: 'center',
+      originY: 'center',
+      left: x,
+      top: labelAbove ? y - nameLabelOffset : y + nameLabelOffset,
+      selectable: false,
+      evented: false,
+    });
+
+    const nameLabelObj = toCanvasObject(nameLabel);
+    nameLabelObj.myType = 'pilotiNameLabel';
+    nameLabelObj.pilotiId = pilotiId;
+    nameLabelObj.isPilotiNameLabel = true;
+
+    // Add hit area first (behind), then circle, then readable labels.
+    objects.push(hitArea);
+    objects.push(circle);
+    objects.push(text);
+    objects.push(nameLabel);
+    objects.push(nivelText);
+  }
+  return objects;
 }

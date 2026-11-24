@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import {DEFAULT_RESILIENT_DEFINITION} from '@/shared/types/resilient-house.ts';
 import { mergeConstructionSiteStates } from './construction-site-conflict-merge.ts';
 import type { ConstructionSiteState, PersistedHouseRecord } from '@/shared/types/construction-site.ts';
 
@@ -40,6 +41,32 @@ function state(houses: PersistedHouseRecord[] = []): ConstructionSiteState {
 }
 
 describe('mergeConstructionSiteStates', () => {
+  it('trata o encaixe e as três janelas como uma configuração indivisível em conflitos', () => {
+    const model = house('h');
+    model.houseType = 'resiliente18';
+    model.drawingDocument.house = {
+      id: model.id, houseType: 'resiliente18', houseDefinition: DEFAULT_RESILIENT_DEFINITION,
+      pilotis: {}, terrainType: 1, views: {front: [], back: [], side1: [], side2: [], top: []},
+      sideMappings: {left: null, right: null, top: null, bottom: null}, preAssignedSides: {},
+    };
+    const base = state([model]);
+    const local = structuredClone(base);
+    const remote = structuredClone(base);
+    local.houses[0].drawingDocument.house!.houseDefinition!.windows = ['front-2', 'left-2', 'right-1'];
+    local.houses[0].drawingDocument.house!.houseDefinition!.doorPanel = 'left-1';
+    remote.houses[0].notes = 'Acesso confirmado';
+    const independent = mergeConstructionSiteStates(base, local, remote);
+    expect(independent.state?.houses[0].drawingDocument.house?.houseDefinition)
+      .toEqual(local.houses[0].drawingDocument.house!.houseDefinition);
+    expect(independent.state?.houses[0].notes).toBe('Acesso confirmado');
+    remote.houses[0].drawingDocument.house!.houseDefinition = {
+      model: 'resiliente18', bathroomDock: 'right', windows: ['front-2', 'left-2', 'rear-1'],
+    };
+    const conflicting = mergeConstructionSiteStates(base, local, remote);
+    expect(conflicting.state).toBeNull();
+    expect(conflicting.conflicts).toEqual(['houses.h.drawingDocument.house.houseDefinition: alterações concorrentes no mesmo campo']);
+  });
+
   it('preserva a preparação de campo ao combinar alteração independente de outra casa', () => {
     const base = state([house('campo'), house('outra')]);
     const local = structuredClone(base);

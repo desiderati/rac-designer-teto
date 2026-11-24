@@ -8,7 +8,7 @@ export function buildHouseElementsFromCanvasModel(
   tipo6FrontSide?: 'top' | 'bottom' | null,
   tipo3OpenSide?: 'left' | 'right' | null,
 ): House3DElement[] {
-  if (!houseType) return [];
+  if (houseType !== 'tipo3' && houseType !== 'tipo6') return [];
 
   const s = HOUSE_3D_SCALE;
   const bodyW = HOUSE_BASE_WIDTH * s;

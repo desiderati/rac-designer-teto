@@ -1,3 +1,4 @@
+import {BATHROOM_PILOTI_IDS, isResilientDefinition, type ResilientDefinition} from '@/shared/types/resilient-house.ts';
 import {
   ALL_HOUSE_VIEW_TYPES,
   DEFAULT_HOUSE_PILOTI,
@@ -82,7 +83,20 @@ export class HouseAggregate {
     return Number(this.state.terrainType ?? 0);
   }
 
-  setHouseType(type: HouseType): void {
+  setHouseType(type: HouseType, definition?: ResilientDefinition): void {
+    if (type === 'resiliente18') {
+      const nextDefinition = definition ?? this.state.houseDefinition;
+      if (!isResilientDefinition(nextDefinition)) {
+        throw new Error('Selecione um encaixe do banheiro e três janelas válidas para a Resiliente.');
+      }
+      this.state.houseDefinition = {...nextDefinition, windows: [...nextDefinition.windows]};
+      for (const id of BATHROOM_PILOTI_IDS) {
+        this.state.pilotis[id] ??= {...DEFAULT_HOUSE_PILOTI, isMaster: false};
+      }
+    } else {
+      delete this.state.houseDefinition;
+      for (const id of BATHROOM_PILOTI_IDS) delete this.state.pilotis[id];
+    }
     this.state.houseType = type;
     if (type === null) {
       this.state.preAssignedSides = {};
@@ -108,6 +122,7 @@ export class HouseAggregate {
   getAvailableSides(viewType: HouseViewType): HouseSide[] {
     return getAvailableSidesInViews({
       viewType,
+      houseType: this.state.houseType,
       sideMappings: this.state.sideMappings,
     });
   }

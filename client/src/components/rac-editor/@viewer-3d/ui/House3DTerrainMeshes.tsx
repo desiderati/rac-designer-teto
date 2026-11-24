@@ -1,4 +1,4 @@
-import {useMemo} from 'react';
+import {useEffect, useMemo} from 'react';
 import {BufferAttribute, DoubleSide, PlaneGeometry, Quaternion, Vector3} from 'three';
 import {
   COLORS,
@@ -28,16 +28,28 @@ import {
 
 const MIN_HIDE_BELOW_TERRAIN_NIVEL = 0.5;
 
+interface TerrainSurface {
+  x: number;
+  z: number;
+  width: number;
+  depth: number;
+  heightAt: (x: number, z: number) => number;
+}
+
+type PilotiPosition = (col: number, row: number) => [number, number];
+
 export function TerrainMesh({
   pilotis,
   margin,
+  surface,
 }: {
   pilotis: Record<string, HousePiloti>;
   margin: number;
+  surface?: TerrainSurface;
 }) {
   const topGeometry = useMemo(() => {
-    const width = HOUSE_3D_WIDTH + TERRAIN_MARGIN + margin;
-    const depth = HOUSE_3D_DEPTH + TERRAIN_MARGIN + margin;
+    const width = (surface?.width ?? HOUSE_3D_WIDTH) + TERRAIN_MARGIN + margin;
+    const depth = (surface?.depth ?? HOUSE_3D_DEPTH) + TERRAIN_MARGIN + margin;
 
     const geometry = new PlaneGeometry(width, depth, TERRAIN_SEGMENTS, TERRAIN_SEGMENTS);
     const positions = geometry.attributes.position as BufferAttribute;
@@ -47,21 +59,26 @@ export function TerrainMesh({
       const y = positions.getY(index);
       const u = 1 - (x + HOUSE_3D_WIDTH / 2) / HOUSE_3D_WIDTH;
       const v = (y + HOUSE_3D_DEPTH / 2) / HOUSE_3D_DEPTH;
-      positions.setZ(index, getTerrainYByUV(pilotis, u, v));
+      const height = surface
+        ? surface.heightAt(surface.x + x, surface.z - y)
+        : getTerrainYByUV(pilotis, u, v);
+      positions.setZ(index, height);
     }
 
     positions.needsUpdate = true;
     geometry.computeVertexNormals();
     return geometry;
-  }, [pilotis, margin]);
+  }, [pilotis, margin, surface]);
 
   const volumeGeometry = useMemo(
     () => createTerrainVolumeGeometry(topGeometry, TERRAIN_SEGMENTS, TERRAIN_THICKNESS),
     [topGeometry],
   );
+  useEffect(() => () => topGeometry.dispose(), [topGeometry]);
+  useEffect(() => () => volumeGeometry.dispose(), [volumeGeometry]);
 
   return (
-    <mesh geometry={volumeGeometry} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
+    <mesh geometry={volumeGeometry} position={surface ? [surface.x, 0, surface.z] : undefined} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
       <meshStandardMaterial
         color={COLORS.terrain}
         roughness={2}
@@ -76,23 +93,26 @@ export function PilotiMesh({
   pilotiId,
   pilotis,
   hideBelowTerrain,
+  position,
+  heightAt,
 }: {
   pilotiId: string;
   pilotis: Record<string, HousePiloti>;
   hideBelowTerrain: boolean;
+  position?: [number, number];
+  heightAt?: TerrainSurface['heightAt'];
 }) {
   const grid = parsePilotiId(pilotiId);
-  if (!grid) return null;
+  if (!grid && !position) return null;
 
   const data = pilotis[pilotiId] ?? DEFAULT_HOUSE_PILOTI;
-  const [x, z] = getPilotiTopXZ(grid.col, grid.row);
+  const [x, z] = position ?? getPilotiTopXZ(grid!.col, grid!.row);
 
-  const terrainY = resolvePilotiTerrainY({
-    pilotis,
-    col: grid.col,
-    row: grid.row,
-    hideBelowTerrain,
-  });
+  const terrainY = heightAt
+    ? heightAt(x, z)
+    : grid
+      ? resolvePilotiTerrainY({pilotis, col: grid.col, row: grid.row, hideBelowTerrain})
+      : PILOTI_TOP_Y - data.nivel * PILOTI_BASE_HEIGHT_PX;
 
   const nominalHeight = (data.height ?? DEFAULT_HOUSE_PILOTI.height) * PILOTI_BASE_HEIGHT_PX;
   const minHeightToTouchTerrain = Math.max(PILOTI_TOP_Y - terrainY, 0);
@@ -129,12 +149,21 @@ export function PilotiMesh({
 export function ContraventamentoMesh({
   contraventamento,
   pilotis,
+  pilotiPosition,
 }: {
   contraventamento: Contraventamento3DData;
   pilotis: Record<string, HousePiloti>;
+  pilotiPosition?: PilotiPosition;
 }) {
+  const resolvePosition = pilotiPosition ?? getPilotiTopXZ;
+  const axisDirection = pilotiPosition ? -1 : 1;
   if (contraventamento.orientation === 'horizontal') {
-    return <HorizontalContraventamentoMesh contraventamento={contraventamento} pilotis={pilotis}/>;
+    return <HorizontalContraventamentoMesh
+      contraventamento={contraventamento}
+      pilotis={pilotis}
+      resolvePosition={resolvePosition}
+      axisDirection={axisDirection}
+    />;
   }
 
   const {col, startRow, endRow, side, anchorPilotiId} = contraventamento;
@@ -149,11 +178,10 @@ export function ContraventamentoMesh({
   if (originCol < 0 || originCol > 3) return null;
   if (originRow < 0 || originRow > 2 || targetRow < 0 || targetRow > 2 || originRow === targetRow) return null;
 
-  const [colCenterX] = getPilotiTopXZ(originCol, originRow);
-  const [, originZ] = getPilotiTopXZ(originCol, originRow);
-  const [, targetZ] = getPilotiTopXZ(originCol, targetRow);
+  const [colCenterX, originZ] = resolvePosition(originCol, originRow);
+  const [, targetZ] = resolvePosition(originCol, targetRow);
 
-  const sideSign = side === 'right' ? -1 : 1;
+  const sideSign = (side === 'right' ? -1 : 1) * axisDirection;
   const tangentX = colCenterX + sideSign * PILOTI_RADIUS;
   const beamCenterX = tangentX + sideSign * (CONTRAVENTAMENTO_TOP_WIDTH / 2);
 
@@ -179,9 +207,13 @@ export function ContraventamentoMesh({
 function HorizontalContraventamentoMesh({
   contraventamento,
   pilotis,
+  resolvePosition,
+  axisDirection,
 }: {
   contraventamento: Extract<Contraventamento3DData, { orientation: 'horizontal' }>;
   pilotis: Record<string, HousePiloti>;
+  resolvePosition: PilotiPosition;
+  axisDirection: number;
 }) {
   const {row, startCol, endCol, side, anchorPilotiId} = contraventamento;
   if (!Number.isInteger(row) || row < 0 || row > 2) return null;
@@ -197,10 +229,10 @@ function HorizontalContraventamentoMesh({
   const targetCol = originCol === firstCol ? lastCol : firstCol;
   if (originCol < firstCol || originCol > lastCol || targetCol < firstCol || targetCol > lastCol) return null;
 
-  const [originX, rowCenterZ] = getPilotiTopXZ(originCol, row);
-  const [targetX] = getPilotiTopXZ(targetCol, row);
+  const [originX, rowCenterZ] = resolvePosition(originCol, row);
+  const [targetX] = resolvePosition(targetCol, row);
 
-  const sideSign = side === 'top' ? 1 : -1;
+  const sideSign = (side === 'top' ? 1 : -1) * axisDirection;
   const tangentZ = rowCenterZ + sideSign * PILOTI_RADIUS;
   const beamCenterZ = tangentZ + sideSign * (CONTRAVENTAMENTO_TOP_WIDTH / 2);
 

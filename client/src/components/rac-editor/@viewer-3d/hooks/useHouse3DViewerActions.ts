@@ -11,7 +11,7 @@ import {
   writeHouse3DViewerCameraPose,
   createHouse3DDoorFacingCameraPose,
 } from '@/components/rac-editor/@viewer-3d/lib/camera-pose.ts';
-import type {House3DDoorFace} from '@/components/rac-editor/@viewer-3d/lib/camera-pose.ts';
+import type {House3DDoorFace, ResilientCameraFraming} from '@/components/rac-editor/@viewer-3d/lib/camera-pose.ts';
 import {
   readHouse3DViewerPreferences,
   writeHouse3DViewerPreferences,
@@ -26,6 +26,7 @@ interface UseHouse3DViewerActionsArgs {
   houseType: HouseType;
   hasHouseViews: boolean;
   doorFace?: House3DDoorFace;
+  resilientFraming?: ResilientCameraFraming;
   onOpenChange: (open: boolean) => void;
   canvasRef: RefObject<CanvasSnapshotHandle | null>;
   cameraPoseStorageKey: string | null;
@@ -49,6 +50,7 @@ export function useHouse3DViewerActions({
   houseType,
   hasHouseViews,
   doorFace,
+  resilientFraming,
   onOpenChange,
   canvasRef,
   cameraPoseStorageKey,
@@ -119,9 +121,11 @@ export function useHouse3DViewerActions({
 
   const persistCurrentCameraPose = useCallback(() => {
     const pose = cameraPoseReaderRef.current?.()
-      ?? (houseType ? createHouse3DDoorFacingCameraPose({doorFace: doorFace ?? 'front', compact: false}) : null);
+      ?? (houseType ? createHouse3DDoorFacingCameraPose({
+        doorFace: doorFace ?? 'front', compact: false, resilientFraming,
+      }) : null);
     writeHouse3DViewerCameraPose(cameraPoseStorageKey, pose);
-  }, [cameraPoseStorageKey, doorFace, houseType]);
+  }, [cameraPoseStorageKey, doorFace, houseType, resilientFraming]);
 
   const persistCurrentViewerPreferences = useCallback(() => {
     writeHouse3DViewerPreferences(viewerPreferencesStorageKey, {
@@ -148,7 +152,9 @@ export function useHouse3DViewerActions({
   const handleClose = useCallback(() => {
     if (readOnly) {onOpenChange(false); return;}
     const pose = cameraPoseReaderRef.current?.()
-      ?? (houseType ? createHouse3DDoorFacingCameraPose({doorFace: doorFace ?? 'front', compact: false}) : null);
+      ?? (houseType ? createHouse3DDoorFacingCameraPose({
+        doorFace: doorFace ?? 'front', compact: false, resilientFraming,
+      }) : null);
     persistCurrentCameraPose();
     persistCurrentViewerPreferences();
     viewer3DPort?.setViewer3D?.({
@@ -163,7 +169,7 @@ export function useHouse3DViewerActions({
     });
     onDocumentChange?.();
     onOpenChange(false);
-  }, [readOnly, doorFace, hideBelowTerrain, houseType, onDocumentChange, onOpenChange, persistCurrentCameraPose, persistCurrentViewerPreferences, viewer3DPort, wallColor]);
+  }, [readOnly, doorFace, hideBelowTerrain, houseType, onDocumentChange, onOpenChange, persistCurrentCameraPose, persistCurrentViewerPreferences, resilientFraming, viewer3DPort, wallColor]);
 
   const handleDialogOpenChange = useCallback((nextOpen: boolean) => {
     if (!nextOpen) {

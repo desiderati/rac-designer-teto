@@ -148,7 +148,13 @@ export const TOP_BAR_ICONS = {
   help: faCircleQuestion,
 } as const;
 
-export const HOUSE_MENU_CONFIG: Record<'tipo6' | 'tipo3', HouseMenuCommandConfig[]> = {
+export const HOUSE_MENU_CONFIG: Record<'tipo6' | 'tipo3' | 'resiliente18', HouseMenuCommandConfig[]> = {
+  resiliente18: [
+    {action: 'addHouseFront', icon: faHouseChimney, title: 'Frontal', limitKey: 'front'},
+    {action: 'addHouseBack', icon: faHouseChimneyWindow, title: 'Posterior', limitKey: 'back'},
+    {action: 'addHouseSide1', icon: faSquareFull, title: 'Lateral esquerda', limitKey: 'side1'},
+    {action: 'addHouseSide2', icon: faSquareFull, title: 'Lateral direita', limitKey: 'side2'},
+  ],
   tipo6: [
     {action: 'addHouseFront', icon: faHouseChimney, title: 'Frontal', limitKey: 'front'},
     {action: 'addHouseSide1', icon: faSquareFull, title: 'Lateral', limitKey: 'side1'},

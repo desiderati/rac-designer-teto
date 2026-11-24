@@ -264,6 +264,33 @@ describe('bootstrap remoto com journal', () => {
     expect(mocks.save).toHaveBeenCalledWith(state('PENDENTE'));
   });
 
+  it.each(['PRECONDITION_FAILED', 'BAD_REQUEST'])('preserva a fila legada após %s até adotar a Resiliente do servidor', async (errorCode) => {
+    const remote = state();
+    remote.houses = [{
+      id: 'resiliente', constructionSiteId: 'site-1', familyId: 'familia', houseType: 'resiliente18',
+      terrainType: 1, status: 'draft', designSettings: {selectedPilotiHeights: []}, siteAssessment: {},
+      pilotiLayout: {points: []}, drawingDocument: {schemaVersion: 1, house: null, canvas: {schemaVersion: 1, objects: []}},
+      version: 1, createdAt: '2026-11-24', updatedAt: '2026-11-24',
+    }];
+    const stripped = state('OUTRO CÓDIGO');
+    mocks.records.set('user-A', {legacyHouseModelWrites: ['site-1'], document: [stripped], synchronized: [remote]});
+    mocks.load.mockResolvedValue(remote);
+    mocks.save.mockRejectedValue(new TRPCClientError('Atualize o aplicativo', {
+      result: {error: {message: 'Atualize o aplicativo', code: 412, data: {code: errorCode}}},
+    } as never));
+    const first = renderHook(() => useRemoteConstructionSiteSessionStorage('user-A'));
+    await waitFor(() => expect(first.result.current.status === 'ready' && first.result.current.sync.status).toBe('conflict'));
+    expect(mocks.records.get('user-A')?.legacyHouseModelWrites).toEqual(['site-1']);
+    first.unmount();
+    const second = renderHook(() => useRemoteConstructionSiteSessionStorage('user-A'));
+    await waitFor(() => expect(second.result.current.status === 'ready' && second.result.current.sync.status).toBe('conflict'));
+    expect(mocks.save.mock.calls).toEqual([[stripped, false], [stripped, false]]);
+    await act(async () => { if (second.result.current.status === 'ready') await second.result.current.sync.keepLocalVersion(); });
+    expect(mocks.save).toHaveBeenCalledTimes(2);
+    await act(async () => { if (second.result.current.status === 'ready') await second.result.current.sync.useRemoteVersion(); });
+    await waitFor(() => expect(mocks.records.get('user-A')).toEqual({document: [remote], synchronized: [remote]}));
+  });
+
   it('mantém a fila da outra conta intacta ao trocar de identidade', async () => {
     mocks.records.set('user-A', {document: [state('PRIVADO-A')], synchronized: [state()]});
     mocks.save.mockRejectedValue(new Error('offline'));

@@ -7,6 +7,10 @@ import type {
   HouseType,
   HouseViewType,
 } from '@/shared/types/house.ts';
+import type {ResilientDefinition} from '@/shared/types/resilient-house.ts';
+import {buildResilientScenePlan, buildResilientStairs} from '@/components/rac-editor/@viewer-3d/lib/resilient-scene-geometry.ts';
+import {HOUSE_3D_FINAL_SCALE} from '@/components/rac-editor/@viewer-3d/lib/constants.ts';
+import type {House3DDoorFace, ResilientCameraFraming} from '@/components/rac-editor/@viewer-3d/lib/camera-pose.ts';
 import type {House3DProjection} from '@/components/rac-editor/ports/House3DProjectionPort.ts';
 import {
   type Contraventamento3DData,
@@ -20,6 +24,10 @@ import {
 
 export interface House3DViewerModel {
   houseType: HouseType;
+  houseDefinition?: ResilientDefinition;
+  resilientMirrored?: boolean;
+  resilientDoorFace?: House3DDoorFace;
+  resilientFraming?: ResilientCameraFraming;
   hasHouseViews: boolean;
   canRenderHouse: boolean;
   isProjectionLoading: boolean;
@@ -27,7 +35,7 @@ export interface House3DViewerModel {
   tipo6FrontSide: 'top' | 'bottom' | null;
   tipo3OpenSide: 'left' | 'right' | null;
   contraventamentos: Contraventamento3DData[];
-  stairs: Stairs3DData;
+  stairs: Stairs3DData | null;
 }
 
 function createEmptyModel(): House3DViewerModel {
@@ -69,9 +77,33 @@ export function buildHouse3DViewerModel(projection: House3DProjection | null): H
 
   if (!projection.hasHouseViews) {
     return {
-    ...createEmptyModel(),
+      ...createEmptyModel(),
       houseType: projection.houseType,
       pilotis: {...projection.pilotis},
+    };
+  }
+
+  if (projection.houseType === 'resiliente18') {
+    const {houseDefinition, pilotis} = projection;
+    const resilientMirrored = projection.sideMappings.right === 'front'
+      || (projection.sideMappings.left !== 'front' && projection.preAssignedSides?.front === 'right');
+    const plan = houseDefinition ? buildResilientScenePlan(houseDefinition, resilientMirrored) : null;
+    return {
+      ...createEmptyModel(),
+      houseType: projection.houseType,
+      houseDefinition,
+      resilientMirrored,
+      resilientDoorFace: plan?.entry?.face.scene,
+      resilientFraming: plan?.entry ? {
+        center: [plan.bounds.x, plan.bounds.z],
+        bathroom: plan.bathroomCenter,
+        entrance: [plan.entry.x * HOUSE_3D_FINAL_SCALE, plan.entry.z * HOUSE_3D_FINAL_SCALE],
+      } : undefined,
+      hasHouseViews: projection.hasHouseViews,
+      canRenderHouse: Boolean(houseDefinition),
+      pilotis: {...pilotis},
+      contraventamentos: parseContraventamentosFromTopView(projection.topView),
+      stairs: plan ? buildResilientStairs({plan, pilotis}) : null,
     };
   }
 

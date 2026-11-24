@@ -14,7 +14,7 @@ interface RacEditorOverlaysProps {
   onImageUploadOpenChange: (open: boolean) => void;
   onInsertUploadedImage: (dataUrl: string, options?: {storageUrl?: string | null}) => Promise<boolean> | boolean;
   showRestartConfirm: boolean;
-  onConfirmRestartDrawing: () => void;
+  onConfirmRestartDrawing: () => Promise<void> | void;
   onCloseRestartConfirm: () => void;
   pdfExportChecklist: RacPdfExportChecklist | null;
   isPdfExportChecklistOpen: boolean;

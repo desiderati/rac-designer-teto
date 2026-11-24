@@ -79,6 +79,10 @@ function SnapshotContent({activeHouseId, document, model, viewer3D, forwardedRef
 }) {
   const {
     houseType,
+    houseDefinition,
+    resilientMirrored,
+    resilientDoorFace,
+    resilientFraming,
     canRenderHouse,
     pilotis,
     tipo6FrontSide,
@@ -102,8 +106,8 @@ function SnapshotContent({activeHouseId, document, model, viewer3D, forwardedRef
   );
   const viewerPreferences = savedViewer3D ?? readHouse3DViewerPreferences(viewerPreferencesStorageKey);
   const doorFace = useMemo(
-    () => resolveHouse3DDoorFace(houseType, tipo6FrontSide, tipo3OpenSide),
-    [houseType, tipo3OpenSide, tipo6FrontSide],
+    () => resolveHouse3DDoorFace(houseType, tipo6FrontSide, tipo3OpenSide, resilientDoorFace),
+    [houseType, resilientDoorFace, tipo3OpenSide, tipo6FrontSide],
   );
   const lightingPreset = useMemo(
     () => createHouse3DDoorFacingLightingPreset(doorFace),
@@ -166,6 +170,7 @@ function SnapshotContent({activeHouseId, document, model, viewer3D, forwardedRef
           <House3DViewerCameraRig
             doorFace={doorFace}
             persistedPose={persistedCameraPose}
+            resilientFraming={resilientFraming}
           />
 
           <ambientLight intensity={0.6}/>
@@ -187,6 +192,8 @@ function SnapshotContent({activeHouseId, document, model, viewer3D, forwardedRef
 
           <House3DScene
             houseType={houseType}
+            houseDefinition={houseDefinition}
+            resilientMirrored={resilientMirrored}
             pilotis={pilotis}
             contraventamentos={contraventamentos}
             stairs={stairs}

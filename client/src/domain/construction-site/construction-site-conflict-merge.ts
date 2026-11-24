@@ -179,7 +179,8 @@ function mergeValue(
   if (metadata === 'updatedAt') return maxComparable(local, remote);
   if (metadata === 'version') return Math.max(asNumber(local), asNumber(remote));
 
-  if (isRecord(base) && isRecord(local) && isRecord(remote)) {
+  // O encaixe e as três janelas são uma única escolha e precisam continuar compatíveis.
+  if (!path.endsWith('.houseDefinition') && isRecord(base) && isRecord(local) && isRecord(remote)) {
     const keys = new Set([...Object.keys(base), ...Object.keys(local), ...Object.keys(remote)]);
     const result: Record<string, unknown> = {};
     for (const key of keys) {

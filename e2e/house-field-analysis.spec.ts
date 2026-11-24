@@ -38,6 +38,7 @@ for (const scenario of [
           await expect(page.getByRole('heading', {name: 'Pilotis (8/8 selecionados)', exact: true})).toBeVisible();
           await page.getByRole('button', {name: 'Confirmar', exact: true}).tap();
         }
+        await page.getByRole('button', {name: 'Emergencial', exact: true}).tap();
         await expect(page.getByRole('heading', {name: 'Escolha o Tipo de Casa', exact: true})).toBeVisible();
         await page.getByRole('button', {name: scenario.typeLabel, exact: true}).tap();
         await page.getByRole('button', {name: scenario.sideLabel, exact: true}).tap();
@@ -137,6 +138,39 @@ for (const scenario of [
 test.describe('Rascunho da Análise de Campo em 420px', () => {
   test.use({viewport: {width: 420, height: 844}});
 
+  test('prepara a Resiliente com banheiro traseiro e edita um dos seus apoios após reabrir', async ({page}) => {
+    await setupMobileFirstRacEditorPage(page, {houseType: null, selectedPilotiHeights}, {
+      allowPilotiHeightDefinitionOnHouseInsert: false,
+      configureCornerPilotiNiveisOnHouseInsert: false,
+    });
+    await openFieldAnalysis(page);
+    await page.getByRole('button', {name: /Resiliente/}).tap();
+    await expect(page.getByRole('radio', {name: 'Traseira', exact: true})).toBeChecked();
+    await page.getByRole('button', {name: 'Cancelar', exact: true}).tap();
+    expect((await readHouse(page))?.houseType).toBeNull();
+    await page.getByRole('button', {name: 'Pilotis da casa Família E2E', exact: true}).tap();
+    await page.getByRole('button', {name: /Resiliente/}).tap();
+    await page.getByRole('button', {name: 'Continuar', exact: true}).tap();
+    await page.getByRole('button', {name: 'Esquerdo', exact: true}).tap();
+    await page.getByRole('switch', {name: 'Definir como Mestre?'}).setChecked(true);
+    for (let index = 1; index < 8; index++) {
+      await page.getByRole('button', {name: 'Próximo piloti', exact: true}).tap();
+    }
+    await page.getByRole('button', {name: 'Inserir', exact: true}).tap();
+    await expect(page.getByRole('button', {name: /^Selecionar piloti /})).toHaveCount(16);
+    await expect.poll(async () => (await readHouse(page))?.fieldAnalysis?.status).toBe('prepared');
+    await page.reload({waitUntil: 'domcontentloaded'});
+    await openFieldAnalysis(page);
+    await page.getByRole('button', {name: 'Selecionar piloti Banheiro 2', exact: true}).tap();
+    const nivel = page.getByRole('textbox', {name: 'Nível do piloti em metros'});
+    await nivel.fill('0,40');
+    await nivel.press('Enter');
+    await expect.poll(async () => (await readHouse(page))?.drawingDocument.house?.pilotis.bathroom_2.nivel).toBe(0.4);
+    expect((await readHouse(page))?.drawingDocument.house?.houseDefinition).toMatchObject({
+      bathroomDock: 'rear', windows: ['front-2', 'left-2', 'right-4'],
+    });
+  });
+
   test('cancelar os níveis descarta as etapas anteriores e permite recomeçar', async ({page}) => {
     await setupMobileFirstRacEditorPage(page, {houseType: null, selectedPilotiHeights}, {
       allowPilotiHeightDefinitionOnHouseInsert: true,
@@ -145,6 +179,7 @@ test.describe('Rascunho da Análise de Campo em 420px', () => {
     const original = await readHouse(page);
     await openFieldAnalysis(page);
     await page.getByRole('button', {name: 'Confirmar', exact: true}).tap();
+    await page.getByRole('button', {name: 'Emergencial', exact: true}).tap();
     await page.getByRole('button', {name: 'Casa Tipo 6', exact: true}).tap();
     await page.getByRole('button', {name: 'Inferior', exact: true}).tap();
     await page.getByRole('textbox', {name: 'Nível do piloti em metros'}).fill('0,40');
@@ -172,6 +207,7 @@ test.describe('Limites internos do editor inline da Análise de Campo', () => {
       autoAdjustPilotiHeightsFromNivel: true,
     });
     await openFieldAnalysis(page);
+    await page.getByRole('button', {name: 'Emergencial', exact: true}).tap();
     await page.getByRole('button', {name: 'Casa Tipo 6', exact: true}).tap();
     await page.getByRole('button', {name: 'Inferior', exact: true}).tap();
     await expectAnalysisReady(page);

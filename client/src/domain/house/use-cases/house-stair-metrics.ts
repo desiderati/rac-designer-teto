@@ -41,6 +41,7 @@ export function resolveTopStairMetrics(params: {
   bodyHeight: number;
   stairSpan: number;
   stairCenter: number;
+  axisBounds?: {left: number; right: number};
 }): StairMetrics {
   const corners = resolveDoorSideCornerIds(params.doorSide);
   const leftCornerNivel = Number(params.pilotis[corners.leftId]?.nivel ?? PILOTI_DEFAULT_NIVEL);
@@ -51,10 +52,9 @@ export function resolveTopStairMetrics(params: {
     fallback: (leftCornerNivel + rightCornerNivel) / 2,
   });
 
-  const axisLeft =
-    params.doorSide === 'left' || params.doorSide === 'right' ? -params.bodyHeight / 2 : -params.bodyWidth / 2;
-  const axisRight =
-    params.doorSide === 'left' || params.doorSide === 'right' ? params.bodyHeight / 2 : params.bodyWidth / 2;
+  const axisLength = params.doorSide === 'left' || params.doorSide === 'right' ? params.bodyHeight : params.bodyWidth;
+  const axisLeft = params.axisBounds?.left ?? -axisLength / 2;
+  const axisRight = params.axisBounds?.right ?? axisLength / 2;
 
   const leftEdgeNivel = evaluateBinomialQuadraticNivel({
     x: params.stairCenter - params.stairSpan / 2,

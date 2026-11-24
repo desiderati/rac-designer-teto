@@ -1,10 +1,14 @@
 import {useMemo} from 'react';
 import {COLORS, HOUSE_3D_VIEWER_SCALE} from '@/components/rac-editor/@viewer-3d/lib/constants.ts';
 import type {Stairs3DData} from '@/components/rac-editor/@viewer-3d/lib/parsers/stairs-parser.ts';
+import type {Stairs3DPlacement} from '@/components/rac-editor/@viewer-3d/lib/resilient-scene-geometry.ts';
 import {computeStairs3DPlacement} from '@/components/rac-editor/@viewer-3d/lib/scene-geometry.ts';
 
-export function StairsMesh({stairs}: { stairs: Stairs3DData }) {
-  const placement = useMemo(() => computeStairs3DPlacement(stairs), [stairs]);
+export function StairsMesh({stairs, placementOverride}: {stairs: Stairs3DData; placementOverride?: Stairs3DPlacement | null}) {
+  const placement = useMemo(
+    () => placementOverride ?? computeStairs3DPlacement(stairs),
+    [placementOverride, stairs],
+  );
   if (!placement) return null;
 
   const stepCount = Math.round(stairs.stepCount);

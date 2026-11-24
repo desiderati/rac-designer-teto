@@ -413,7 +413,7 @@ export function useHouseDocumentLifecycle({
         mutate();
         const canvasDocument = canvasRef?.current?.createDocumentPort()?.exportCanvasDocument();
         const document = canvasDocument && houseDrawingDocumentPort.exportHouseDrawingDocument(canvasDocument);
-        if (!document) throw new Error('Não foi possível salvar a inclusão da casa.');
+        if (!document) throw new Error('Não foi possível salvar o desenho da casa.');
         constructionSiteManagementPort.saveActiveHouseDrawingDocument(document);
         acknowledgeActiveHouseDocumentSaved();
         canvasRef?.current?.saveHistory({notifyDocumentChange: false});

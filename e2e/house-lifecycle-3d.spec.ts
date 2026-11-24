@@ -52,6 +52,7 @@ test.describe('Ciclo da casa pela interface e cena 3D', () => {
         await page.getByRole('button', {name: 'Casa TETO (Opções)'}).click();
         const confirm = page.getByRole('button', {name: 'Confirmar', exact: true});
         if (await confirm.isVisible()) await confirm.click();
+        await page.getByRole('button', {name: 'Emergencial', exact: true}).click();
         await page.getByRole('button', {name: scenario.type === 'tipo6' ? 'Casa Tipo 6' : 'Casa Tipo 3'}).click();
         await page.getByRole('button', {name: scenario.choice, exact: true}).click();
         const master = page.getByRole('switch', {name: 'Definir como Mestre?'});

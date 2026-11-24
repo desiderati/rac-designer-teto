@@ -53,6 +53,8 @@ interface BuildRacEditorLayoutPropsArgs {
   handleHouseTypeSelectorClose: LayoutProps['houseTypeSelector']['onHouseTypeSelectorClose'];
   handleHouseTypeSelected: LayoutProps['houseTypeSelector']['onHouseTypeSelected'];
   nivelDefinitionOpen: LayoutProps['houseTypeSelector']['nivelDefinitionOpen'];
+  isResilientSetup: boolean;
+  selectedSetupPilotiHeights: readonly number[];
   handleNivelDefinitionClose: LayoutProps['houseTypeSelector']['onCloseNivelDefinition'];
   handleNiveisApplied: LayoutProps['houseTypeSelector']['onApplyNiveis'];
   isPilotiEditorOpen: LayoutProps['modalEditors']['isPilotiEditorOpen'];
@@ -185,6 +187,8 @@ export function buildRacEditorLayoutProps(args: BuildRacEditorLayoutPropsArgs): 
       onHouseTypeSelectorClose: args.handleHouseTypeSelectorClose,
       onHouseTypeSelected: args.handleHouseTypeSelected,
       nivelDefinitionOpen: args.nivelDefinitionOpen,
+      selectedSetupPilotiHeights: args.selectedSetupPilotiHeights,
+      isResilientSetup: args.isResilientSetup,
       onCloseNivelDefinition: args.handleNivelDefinitionClose,
       onApplyNiveis: args.handleNiveisApplied,
     },
@@ -220,6 +224,7 @@ export function buildRacEditorLayoutProps(args: BuildRacEditorLayoutPropsArgs): 
       onTerrainApply: args.handleTerrainApply,
       pendingViewType: args.pendingViewType,
       sideSelectorOpen: args.sideSelectorOpen,
+      isResilientSetup: args.isResilientSetup,
       sideSelectorMode: args.sideSelectorMode,
       houseSideSlots: args.houseSideSlots,
       onSideSelectorClose: args.handleSideSelectorClose,

@@ -17,11 +17,14 @@ describe('restartActiveHouseDrawing', () => {
     };
     const resetInsertionFlow = vi.fn(() => calls.push('reset-insertion-flow'));
 
-    restartActiveHouseDrawing({canvasRef, houseWritePort, resetInsertionFlow});
+    const houseDrawingDocumentPort = {setViewer3D: vi.fn(() => calls.push('clear-camera-pose'))};
+
+    restartActiveHouseDrawing({canvasRef, activeHouseId: null, houseDrawingDocumentPort, houseWritePort, resetInsertionFlow});
 
     expect(calls).toEqual([
       'reset-house',
       'clear-house-type',
+      'clear-camera-pose',
       'reset-insertion-flow',
       'reset-surface',
     ]);

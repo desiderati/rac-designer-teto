@@ -1,9 +1,11 @@
+import {isResilientDefinition} from '../client/src/shared/types/resilient-house.ts';
 import { TRPCError } from '@trpc/server';
 import { z } from 'zod';
 import { COOKIE_NAME } from '@shared/const';
 import {
   ConstructionSiteDeleteNotAllowedError,
   ConstructionSiteVersionConflictError,
+  UnsupportedHouseModelError,
   getConstructionSiteDocument,
   listConstructionSiteSummaries,
   registerPendingStorageAsset,
@@ -53,7 +55,7 @@ const CONSTRUCTION_SITE_STATE_SHAPE = z.object({
   })),
   houses: z.array(z.object({
     id: z.string(), constructionSiteId: z.string(), familyId: z.string(),
-    houseType: z.enum(['tipo6', 'tipo3']).nullable(),
+    houseType: z.enum(['tipo6', 'tipo3', 'resiliente18']).nullable(),
     terrainType: z.number(),
     status: z.enum(['draft', 'rac_printed', 'built', 'archived']),
     hasHouseBeenDefined: z.boolean().optional(),
@@ -69,7 +71,7 @@ const CONSTRUCTION_SITE_STATE_SHAPE = z.object({
     designSettings: z.object({selectedPilotiHeights: z.array(z.number())}),
     siteAssessment: z.object({}),
     pilotiLayout: z.object({points: z.array(z.object({
-      id: z.string(), code: z.enum(['a1', 'a2', 'a3', 'a4', 'b1', 'b2', 'b3', 'b4', 'c1', 'c2', 'c3', 'c4']),
+      id: z.string(), code: z.enum(['a1', 'a2', 'a3', 'a4', 'b1', 'b2', 'b3', 'b4', 'c1', 'c2', 'c3', 'c4', 'wc1', 'wc2', 'wc3', 'wc4']),
       height: z.number(), nivel: z.number(), isMaster: z.boolean(),
     }))}),
     drawingDocument: z.object({
@@ -78,7 +80,13 @@ const CONSTRUCTION_SITE_STATE_SHAPE = z.object({
       canvas: z.object({schemaVersion: z.number(), objects: z.array(z.unknown())}),
     }),
     version: z.number(), createdAt: z.string(), updatedAt: z.string(),
-  })),
+  }).refine(record => {
+    const house = record.drawingDocument.house as {houseType?: unknown; houseDefinition?: unknown} | null;
+    if (record.houseType === 'resiliente18') {
+      return house?.houseType === record.houseType && isResilientDefinition(house.houseDefinition);
+    }
+    return house?.houseType !== 'resiliente18' && house?.houseDefinition === undefined;
+  }, 'Definição da Moradia Resiliente inválida.')),
 });
 const CONSTRUCTION_SITE_STATE_INPUT = z.custom<ConstructionSiteState>((value) =>
   CONSTRUCTION_SITE_STATE_SHAPE.safeParse(value).success,
@@ -112,6 +120,7 @@ export const appRouter = router({
     save: protectedProcedure
       .input(z.object({
         state: CONSTRUCTION_SITE_STATE_INPUT,
+        supportsResilientHouse: z.boolean().default(false),
         expectedDocumentVersion: z.number().int().nonnegative(),
       }))
       .mutation(async ({ input }) => {
@@ -120,6 +129,7 @@ export const appRouter = router({
           return await saveConstructionSiteDocument(
             input.state,
             input.expectedDocumentVersion,
+            input.supportsResilientHouse,
           );
         } catch (error) {
           throw toConstructionSiteTrpcError(error);
@@ -425,7 +435,7 @@ function toConstructionSiteTrpcError(error: unknown): TRPCError {
   if (error instanceof ConstructionSiteVersionConflictError) {
     return new TRPCError({ code: 'CONFLICT', message: error.message });
   }
-  if (error instanceof ConstructionSiteDeleteNotAllowedError) {
+  if (error instanceof ConstructionSiteDeleteNotAllowedError || error instanceof UnsupportedHouseModelError) {
     return new TRPCError({ code: 'PRECONDITION_FAILED', message: error.message });
   }
   logSafeServerError('[constructionSites] operação remota falhou', error);

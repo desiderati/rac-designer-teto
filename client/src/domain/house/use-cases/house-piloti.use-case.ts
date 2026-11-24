@@ -1,3 +1,4 @@
+import {BATHROOM_PILOTI_IDS} from '@/shared/types/resilient-house.ts';
 import type {HousePiloti} from '@/shared/types/house.ts';
 import {PILOTI_CORNER_ID, PILOTI_CORNER_IDS} from '@/shared/config.ts';
 import {clampNivelByHeight, getRecommendedHeight} from '@/shared/types/piloti.ts';
@@ -100,7 +101,8 @@ export function resolvePilotiUpdateEffects(params: {
 
   return {
     hasNivelChange,
-    shouldRefreshAutoContraventamento: (hasNivelChange || hasHeightChange) && params.hasTopView,
+    shouldRefreshAutoContraventamento: (hasNivelChange || hasHeightChange) && params.hasTopView
+      && !BATHROOM_PILOTI_IDS.some(id => id === params.pilotiId),
     shouldRecalculateInterpolatedNiveis:
       PILOTI_CORNER_IDS.includes(params.pilotiId)
       && hasNivelChange,

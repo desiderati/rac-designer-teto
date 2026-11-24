@@ -20,6 +20,7 @@ import type {HousePilotiReadPort, HousePilotiWritePort} from '@/components/rac-e
 import type {ConstructionSiteState, PersistedHouseRecord} from '@/shared/types/construction-site.ts';
 import type {ContraventamentoSide} from '@/shared/types/contraventamento.ts';
 import type {HouseFieldAnalysisDraft} from '@/shared/types/house-field-analysis.ts';
+import type {ResilientDefinition} from '@/shared/types/resilient-house.ts';
 import {DEFAULT_HOUSE_PILOTI, DEFAULT_HOUSE_PILOTI_HEIGHTS, type HouseSide, type HouseType} from '@/shared/types/house.ts';
 import {getAllPilotiIds, getPilotiName} from '@/shared/types/piloti.ts';
 import {toast} from '@/components/ui/sonner.tsx';
@@ -35,7 +36,7 @@ function getPersistedSetupSelection(house: PersistedHouseRecord, draft: HouseFie
   const houseType = house.houseType ?? draft.house.houseType;
   if (!houseType) return {houseType: null, side: null};
 
-  const sourceView = houseType === 'tipo6' ? 'front' : 'side2';
+  const sourceView = houseType === 'tipo3' ? 'side2' : 'front';
   const side = draft.house.preAssignedSides[sourceView];
   const validSides: HouseSide[] = houseType === 'tipo6'
     ? ['top', 'bottom']
@@ -64,7 +65,7 @@ export function HouseFieldAnalysisScreen({
       ? 'pilotis'
       : persistedSetupSelection.houseType
         ? persistedSetupSelection.side
-          ? settings.configureCornerPilotiNiveisOnHouseInsert ? 'nivel' : 'saving-setup'
+          ? (persistedSetupSelection.houseType === 'resiliente18' || settings.configureCornerPilotiNiveisOnHouseInsert) ? 'nivel' : 'saving-setup'
           : 'side'
         : 'type';
   const [stage, setStage] = useState<SetupStage>(initialStage);
@@ -75,6 +76,7 @@ export function HouseFieldAnalysisScreen({
       ? initialDraft.selectedPilotiHeights
       : [...DEFAULT_HOUSE_PILOTI_HEIGHTS]);
   const [houseType, setHouseType] = useState<Exclude<HouseType, null> | null>(persistedSetupSelection.houseType);
+  const [houseDefinition, setHouseDefinition] = useState(initialDraft.house.houseDefinition);
   const [selectedSide, setSelectedSide] = useState<HouseSide | null>(persistedSetupSelection.side);
   const [selectedPilotiId, setSelectedPilotiId] = useState(() => getAllPilotiIds()[0]);
   const [pendingBraceSide, setPendingBraceSide] = useState<ContraventamentoSide | null>(null);
@@ -90,7 +92,10 @@ export function HouseFieldAnalysisScreen({
   const [isLeaving, setIsLeaving] = useState(false);
   const familyName = getHouseFamilyName(constructionSite, house);
   const constructionSiteId = constructionSite.constructionSite.id;
-  const pilotiIds = useMemo(() => getAllPilotiIds().filter((id) => Boolean(draft.house.pilotis[id])), [draft.house.pilotis]);
+  const pilotiIds = useMemo(() => {
+    const ids = getAllPilotiIds(draft.house.houseType);
+    return ids.filter((id) => Boolean(draft.house.pilotis[id]));
+  }, [draft.house.houseType, draft.house.pilotis]);
   const selectedPiloti = draft.house.pilotis[selectedPilotiId] ?? DEFAULT_HOUSE_PILOTI;
   const destinationPilotiIds = pendingBraceSide
     ? getFieldAnalysisDestinations(draft, selectedPilotiId, pendingBraceSide, settings.allowContraventamentoWithinProportion)
@@ -156,6 +161,7 @@ export function HouseFieldAnalysisScreen({
     try {
       const configured = configureHouseFieldAnalysis(draftRef.current, {
         houseType: type,
+        houseDefinition,
         initialSide: side,
         selectedPilotiHeights: selectedHeights,
         cornerNiveis,
@@ -172,7 +178,7 @@ export function HouseFieldAnalysisScreen({
         setSaveError(message);
       }
     }
-  }, [queueSave, selectedHeights]);
+  }, [houseDefinition, queueSave, selectedHeights]);
 
   useEffect(() => {
     if (stage !== 'saving-setup' || !houseType || !selectedSide) return;
@@ -326,14 +332,15 @@ export function HouseFieldAnalysisScreen({
       {stage === 'type' ? <HouseTypeSelector isOpen onClose={() => {
         if (transitionRef.current) { transitionRef.current = false; return; }
         void leave();
-      }} onSelectType={(type) => {
+      }} onSelectType={(type, definition?: ResilientDefinition) => {
         if (!type) return;
         transitionRef.current = true;
         setHouseType(type);
+        setHouseDefinition(definition);
         setStage('side');
       }}/>
         : null}
-      {stage === 'side' ? <HouseSideSelector isOpen houseViewType={houseType === 'tipo3' ? 'side2' : 'front'}
+      {stage === 'side' ? <HouseSideSelector isOpen isResilientSetup={houseType === 'resiliente18'} houseViewType={houseType === 'tipo6' ? 'front' : 'side2'}
         onClose={() => {
           if (transitionRef.current) { transitionRef.current = false; return; }
           void leave();
@@ -342,11 +349,11 @@ export function HouseFieldAnalysisScreen({
           if (!houseType) return;
           transitionRef.current = true;
           setSelectedSide(side);
-          if (settings.configureCornerPilotiNiveisOnHouseInsert) setStage('nivel');
+          if (houseType === 'resiliente18' || settings.configureCornerPilotiNiveisOnHouseInsert) setStage('nivel');
           else void finishSetup(houseType, side);
         }}/>
         : null}
-      {stage === 'nivel' ? <NivelDefinitionEditor isOpen selectedPilotiHeights={selectedHeights}
+      {stage === 'nivel' ? <NivelDefinitionEditor isOpen includeBathroom={houseType === 'resiliente18'} selectedPilotiHeights={selectedHeights}
         onClose={() => void leave()}
         onApply={(niveis) => {
           if (houseType && selectedSide) void finishSetup(houseType, selectedSide, niveis);

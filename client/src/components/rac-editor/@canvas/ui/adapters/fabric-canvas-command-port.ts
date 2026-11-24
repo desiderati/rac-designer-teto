@@ -12,7 +12,8 @@ import type {
   GenericCanvasObjectEditorType,
   PilotiCanvasSelection,
 } from '@/components/rac-editor/@canvas/ports/CanvasSelectionPort.ts';
-import type {HousePiloti, HouseSide, HouseViewInstanceId, HouseViewType} from '@/shared/types/house.ts';
+import type {HousePiloti, HouseSide, HouseViewInstanceId, HouseType, HouseViewType} from '@/shared/types/house.ts';
+import type {ResilientDefinition} from '@/shared/types/resilient-house.ts';
 import {CANVAS_STYLE} from '@/shared/config.ts';
 import {createConfiguredHouseViewGroup} from '@/components/rac-editor/@canvas/lib/house-view-groups.ts';
 import {
@@ -30,6 +31,9 @@ export interface FabricCanvasCommandPort {
     viewType: HouseViewType;
     instanceId: HouseViewInstanceId;
     side?: HouseSide;
+    houseType?: HouseType;
+    houseDefinition?: ResilientDefinition;
+    frontSide?: HouseSide;
     pilotis: Record<string, HousePiloti>;
     terrainType: number;
     showAllElevationNivelLabels?: boolean;

@@ -59,6 +59,8 @@ export function refreshTopDoorMarkersInViews(params: {
   /** Recalcula a posição longitudinal; false a preserva e apenas centraliza na borda. */
   reposition?: boolean;
 }): boolean {
+  // A posição do marcador da Resiliente já vem da geometria do painel de entrada.
+  if (params.houseType === 'resiliente18') return false;
   const doorMarkerSide = resolveTopDoorMarkerSide({
     houseType: params.houseType,
     sideMappings: params.sideMappings,

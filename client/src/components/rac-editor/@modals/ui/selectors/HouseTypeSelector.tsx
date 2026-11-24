@@ -1,34 +1,67 @@
+import {useState} from 'react';
 import {FontAwesomeIcon} from '@fortawesome/react-fontawesome';
 import {faDoorOpen, faHome} from '@fortawesome/free-solid-svg-icons';
 import {TwoCardSelector} from './TwoCardSelector.tsx';
-import {HouseType} from '@/shared/types/house.ts';
+import {ResilientHouseSetup} from './ResilientHouseSetup.tsx';
+import type {HouseType} from '@/shared/types/house.ts';
+import type {ResilientDefinition} from '@/shared/types/resilient-house.ts';
 
 interface HouseTypeSelectorProps {
   isOpen: boolean;
   onClose: () => void;
-  onSelectType: (type: HouseType) => void;
+  onSelectType: (type: HouseType, definition?: ResilientDefinition) => void;
 }
 
-export function HouseTypeSelector({isOpen, onClose, onSelectType}: HouseTypeSelectorProps) {
-  const handleSelect = (type: HouseType) => {
-    onSelectType(type);
+export function HouseTypeSelector({isOpen, ...props}: HouseTypeSelectorProps) {
+  return isOpen ? <OpenHouseTypeSelector {...props}/> : null;
+}
+
+function OpenHouseTypeSelector({onClose, onSelectType}: Omit<HouseTypeSelectorProps, 'isOpen'>) {
+  const [step, setStep] = useState<'model' | 'emergency' | 'resilient'>('model');
+  const handleSelect = (type: HouseType, definition?: ResilientDefinition) => {
+    onSelectType(type, definition);
     onClose();
   };
 
+  if (step === 'resilient') {
+    return <ResilientHouseSetup onClose={onClose} onConfirm={(definition) => handleSelect('resiliente18', definition)}/>;
+  }
+
+  if (step === 'emergency') {
+    return (
+      <TwoCardSelector
+        isOpen
+        onClose={onClose}
+        title='Escolha o Tipo de Casa'
+        left={{
+          label: 'Casa Tipo 6',
+          icon: <FontAwesomeIcon icon={faHome} className='text-4xl text-primary'/>,
+          onClick: () => handleSelect('tipo6'),
+        }}
+        right={{
+          label: 'Casa Tipo 3',
+          icon: <FontAwesomeIcon icon={faDoorOpen} className='text-4xl text-primary'/>,
+          onClick: () => handleSelect('tipo3'),
+        }}
+      />
+    );
+  }
+
   return (
     <TwoCardSelector
-      isOpen={isOpen}
+      isOpen
       onClose={onClose}
-      title='Escolha o Tipo de Casa'
+      title='Modelo da casa'
       left={{
-        label: 'Casa Tipo 6',
+        label: 'Emergencial',
         icon: <FontAwesomeIcon icon={faHome} className='text-4xl text-primary'/>,
-        onClick: () => handleSelect('tipo6'),
+        onClick: () => setStep('emergency'),
       }}
       right={{
-        label: 'Casa Tipo 3',
+        label: 'Resiliente',
+        subtext: '18 m² com banheiro',
         icon: <FontAwesomeIcon icon={faDoorOpen} className='text-4xl text-primary'/>,
-        onClick: () => handleSelect('tipo3'),
+        onClick: () => setStep('resilient'),
       }}
     />
   );

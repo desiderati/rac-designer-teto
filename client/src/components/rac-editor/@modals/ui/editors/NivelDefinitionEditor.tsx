@@ -16,11 +16,14 @@ import {
   getMaxNivelForAvailableHeights,
   getRecommendedHeight,
 } from '@/shared/types/piloti.ts';
+import {BATHROOM_PILOTI_IDS} from '@/shared/types/resilient-house.ts';
 import {useEditorPorts} from '@/bootstrap/editor-bootstrap.ts';
 
 const CORNER_ORDER = ['A1', 'A4', 'C1', 'C4'] as const;
 const DEFAULT_NIVEL = DEFAULT_HOUSE_PILOTI.nivel;
 type CornerName = typeof CORNER_ORDER[number];
+
+const BATHROOM_LABELS = BATHROOM_PILOTI_IDS.map((_, index) => `Banheiro ${index + 1}`);
 
 export interface NivelDefinition {
   nivel: number;
@@ -29,6 +32,7 @@ export interface NivelDefinition {
 
 interface NivelDefinitionProps {
   selectedPilotiHeights?: readonly number[];
+  includeBathroom?: boolean;
   isOpen: boolean;
   onClose: () => void;
   onApply: (niveis: Record<string, NivelDefinition>) => void;
@@ -41,26 +45,24 @@ function cornerToId(name: string): string {
 }
 
 export function NivelDefinitionEditor(
-  {isOpen, onClose, onApply, selectedPilotiHeights}: NivelDefinitionProps
+  {isOpen, onClose, onApply, selectedPilotiHeights, includeBathroom = false}: NivelDefinitionProps
 ) {
   const {houseReadPort} = useEditorPorts();
   const isMobile = useIsMobile();
   const [currentIdx, setCurrentIdx] = useState(0);
-  const [entries, setEntries] =
-    useState<Record<CornerName, NivelDefinition & { visited: boolean; }>>(() => ({
-      A1: {nivel: DEFAULT_NIVEL, isMaster: false, visited: false},
-      A4: {nivel: DEFAULT_NIVEL, isMaster: false, visited: false},
-      C1: {nivel: DEFAULT_NIVEL, isMaster: false, visited: false},
-      C4: {nivel: DEFAULT_NIVEL, isMaster: false, visited: false}
-    }));
+  const steps = includeBathroom ? [...CORNER_ORDER, ...BATHROOM_LABELS] : CORNER_ORDER;
+  const createEntries = (): Record<string, NivelDefinition & {visited: boolean}> =>
+    Object.fromEntries(steps.map((step) => [step, {nivel: DEFAULT_NIVEL, isMaster: false, visited: false}]));
+  const [entries, setEntries] = useState(createEntries);
   const appliedRef = useRef(false);
 
-  const currentCorner = CORNER_ORDER[currentIdx];
+  const currentCorner = steps[currentIdx];
+  const isBathroom = currentIdx >= CORNER_ORDER.length;
   const entry = entries[currentCorner];
   const selectedHeights = selectedPilotiHeights ?? houseReadPort.getSelectedPilotiHeights();
   const hasMaster = CORNER_ORDER.some((c) => entries[c].isMaster);
   const hasNavigatedAllCorners =
-    CORNER_ORDER.every(
+    steps.every(
       (corner, idx) => entries[corner].visited || idx === currentIdx
     );
 
@@ -69,9 +71,9 @@ export function NivelDefinitionEditor(
 
   const handleNavigate = (direction: 'prev' | 'next') => {
     const newIdx = direction === 'next' ? currentIdx + 1 : currentIdx - 1;
-    if (newIdx < 0 || newIdx >= CORNER_ORDER.length) return;
+    if (newIdx < 0 || newIdx >= steps.length) return;
 
-    const fromCorner = CORNER_ORDER[currentIdx];
+    const fromCorner = steps[currentIdx];
     setEntries((prev) => ({
       ...prev,
       [fromCorner]: {...prev[fromCorner], visited: true},
@@ -106,7 +108,7 @@ export function NivelDefinitionEditor(
   const handleNivelChange = (value: number) => {
     const clamped = clampNivel(
       value,
-      entry.isMaster ? DEFAULT_NIVEL : masterCorner ? entries[masterCorner].nivel : DEFAULT_NIVEL,
+      !isBathroom && !entry.isMaster && masterCorner ? entries[masterCorner].nivel : DEFAULT_NIVEL,
       maxNivel,
     );
     setEntries((prev) => {
@@ -135,24 +137,19 @@ export function NivelDefinitionEditor(
     if (!canApply) return;
 
     const result: Record<string, NivelDefinition> = {};
-    for (const name of CORNER_ORDER) {
-      const id = cornerToId(name);
-      const e = entries[name];
-      result[id] = {nivel: e.nivel, isMaster: e.isMaster};
-    }
-    appliedRef.current = true;
+    steps.forEach((name, index) => {
+      const id = BATHROOM_PILOTI_IDS[index - CORNER_ORDER.length] ?? cornerToId(name);
+      const entry = entries[name];
+      result[id] = {nivel: entry.nivel, isMaster: entry.isMaster};
+    });
+    appliedRef.current = !includeBathroom;
     onApply(result);
-    resetState();
+    if (!includeBathroom) resetState();
   };
 
   const resetState = () => {
     setCurrentIdx(0);
-    setEntries({
-      A1: {nivel: DEFAULT_NIVEL, isMaster: false, visited: false},
-      A4: {nivel: DEFAULT_NIVEL, isMaster: false, visited: false},
-      C1: {nivel: DEFAULT_NIVEL, isMaster: false, visited: false},
-      C4: {nivel: DEFAULT_NIVEL, isMaster: false, visited: false}
-    });
+    setEntries(createEntries());
   };
 
   const handleClose = () => {
@@ -165,17 +162,17 @@ export function NivelDefinitionEditor(
   };
 
   const hasPrev = currentIdx > 0;
-  const hasNext = currentIdx < CORNER_ORDER.length - 1;
+  const hasNext = currentIdx < steps.length - 1;
   const maxNivel = getMaxNivelForAvailableHeights(selectedHeights);
   const minNivel =
-    !entry.isMaster && masterCorner ? Math.max(entries[masterCorner].nivel, DEFAULT_NIVEL) : DEFAULT_NIVEL;
+    !isBathroom && !entry.isMaster && masterCorner ? Math.max(entries[masterCorner].nivel, DEFAULT_NIVEL) : DEFAULT_NIVEL;
 
   const header = (
       <div className='flex items-center gap-3'>
-        <PilotiGridIcon
-          selectedPiloti={currentCorner}
+        {isBathroom ? null : <PilotiGridIcon
+          selectedPiloti={currentCorner as CornerName}
           masterPiloti={masterCorner}
-          className='w-16 h-12 flex-shrink-0'/>
+          className='w-16 h-12 flex-shrink-0'/>}
 
         <span className='font-bold text-2xl flex-1 text-center'>Piloti {currentCorner}</span>
 
@@ -209,14 +206,14 @@ export function NivelDefinitionEditor(
       {/* Central card */}
       <div className='bg-white rounded-xl px-4 space-y-4'>
         {/* Master toggle */}
-        <div className='flex items-center justify-between'>
+        {!isBathroom && <div className='flex items-center justify-between'>
           <Label htmlFor='nivel-master' className='text-sm font-medium select-none'>
             Definir como Mestre?
           </Label>
           <Switch id='nivel-master' checked={entry.isMaster} onCheckedChange={handleMasterChange}/>
-        </div>
+        </div>}
 
-        <Separator/>
+        {!isBathroom && <Separator/>}
 
         {/* Nivel section */}
         <NivelSlider
@@ -234,7 +231,7 @@ export function NivelDefinitionEditor(
 
       {/* Progress indicators */}
       <div className='flex justify-center gap-2'>
-        {CORNER_ORDER.map((c, i) =>
+        {steps.map((c, i) =>
           <div
             key={c}
             className={`w-2 h-2 rounded-full transition-colors ${

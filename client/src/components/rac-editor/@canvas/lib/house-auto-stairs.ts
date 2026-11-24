@@ -51,6 +51,7 @@ export function refreshAutoStairsInViews(params: {
   const elevationResult = refreshElevationViewsAutoStairs({
     pilotis: params.pilotis,
     elevationViews: params.elevationViews,
+    houseType: params.houseType,
   });
 
   const topViewChanged = showStairsOnTopView
@@ -83,6 +84,7 @@ function removeAutoStairsFromTopViews(topViews: HouseRuntimeViewInstance<CanvasG
 function refreshElevationViewsAutoStairs(params: {
   pilotis: Record<string, HousePiloti>;
   elevationViews: HouseRuntimeViewInstance<CanvasGroup>[];
+  houseType: HouseType;
 }): ElevationViewsAutoStairsResult {
   let hasChanges = false;
   const metricsBySide: Partial<Record<HouseSide, StairMetrics>> = {};
@@ -103,8 +105,14 @@ function refreshElevationViewsAutoStairs(params: {
     const axisContext = resolveHouseElevationAxisContext(group);
     if (!axisContext) continue;
 
-    const scale = doorWidth / HOUSE_DIMENSIONS.elements.common.doorWidth;
-    const stairWidth = Math.max(doorWidth, AUTO_STAIR_BASE_WIDTH_PX * scale);
+    const body = getCanvasGroupObjects(group).find((object) => object.isHouseBody);
+    const resilient = params.houseType === 'resiliente18';
+    const shortSide = axisContext.side === 'left' || axisContext.side === 'right';
+    const faceWidth = shortSide ? HOUSE_DIMENSIONS.footprint.depth : HOUSE_DIMENSIONS.footprint.width;
+    const scale = resilient && body
+      ? body.getScaledWidth() / faceWidth
+      : doorWidth / HOUSE_DIMENSIONS.elements.common.doorWidth;
+    const stairWidth = resilient ? doorWidth : Math.max(doorWidth, AUTO_STAIR_BASE_WIDTH_PX * scale);
     const metrics = resolveElevationStairMetrics({
       pilotis: params.pilotis,
       group,
@@ -154,7 +162,10 @@ function refreshTopViewAutoStairs(params: {
   const group = params.topView.group;
   let hasChanges = removeAutoStairsFromGroup(group);
 
-  const doorSide = resolveTopDoorMarkerSide({
+  const resilient = params.houseType === 'resiliente18';
+  const marker = resilient ? getCanvasGroupObjects(group).find((object) => object.isTopDoorMarker) : undefined;
+  if (resilient && !marker?.doorMarkerSide) return hasChanges;
+  const doorSide = marker?.doorMarkerSide ?? resolveTopDoorMarkerSide({
     houseType: params.houseType,
     sideMappings: params.sideMappings,
   });
@@ -170,16 +181,25 @@ function refreshTopViewAutoStairs(params: {
     scaleY: runtimeBody.scaleY ?? 1,
   });
 
+  const bodyCenter = resilient ? runtimeBody.getRelativeCenterPoint() : {x: 0, y: 0};
+  const vertical = doorSide === 'left' || doorSide === 'right';
   const renderedDoorGeometry = calculateRenderedDoorGeometryForTopMarker({
     doorMarkerSide: doorSide,
     bodyWidth,
     bodyHeight,
   });
-
-  const placement = calculateTopDoorPlacement({
+  const markerBody = marker?.getObjects?.()[0];
+  const doorWidth = markerBody
+    ? vertical ? markerBody.height * markerBody.scaleY : markerBody.width * markerBody.scaleX
+    : renderedDoorGeometry.doorWidth;
+  const placement = marker ? {
+    doorMarkerSide: doorSide,
+    targetLeft: marker.left - bodyCenter.x,
+    targetTop: marker.top - bodyCenter.y,
+  } : calculateTopDoorPlacement({
     doorMarkerSide: doorSide,
     doorX: renderedDoorGeometry.doorX,
-    doorWidth: renderedDoorGeometry.doorWidth,
+    doorWidth,
     bodyWidth,
     bodyHeight,
   });
@@ -190,8 +210,9 @@ function refreshTopViewAutoStairs(params: {
       ? bodyHeight / HOUSE_DIMENSIONS.footprint.depth
       : bodyWidth / HOUSE_DIMENSIONS.footprint.width;
 
-  const stairWidth = Math.max(renderedDoorGeometry.doorWidth, AUTO_STAIR_BASE_WIDTH_PX * sideScale);
-  const sharedMetrics = params.sharedMetricsBySide[doorSide];
+  const stairWidth = resilient ? doorWidth : Math.max(doorWidth, AUTO_STAIR_BASE_WIDTH_PX * sideScale);
+  // Os níveis da planta seguem o eixo físico crescente, que pode ser invertido na elevação.
+  const sharedMetrics = resilient ? undefined : params.sharedMetricsBySide[doorSide];
 
   // Quando não existe vista elevada correspondente no canvas, calculamos
   // as métricas no contexto da planta para manter a escada funcional.
@@ -203,6 +224,7 @@ function refreshTopViewAutoStairs(params: {
       bodyWidth,
       bodyHeight,
       stairSpan: stairWidth,
+      axisBounds: resilient ? resolvePlanSupportAxisBounds(group, doorSide, bodyCenter) : undefined,
       stairCenter:
         doorSide === 'left' || doorSide === 'right'
           ? Number(placement.targetTop ?? 0)
@@ -239,13 +261,26 @@ function refreshTopViewAutoStairs(params: {
     lineOrientation,
     metrics,
   });
-  topStair.set({left: stairLeft, top: stairTop});
+  topStair.set({left: bodyCenter.x + stairLeft, top: bodyCenter.y + stairTop});
   addObjectToGroup(group, topStair);
 
   group.dirty = true;
   refreshGroupBounds(group);
   hasChanges = true;
   return hasChanges;
+}
+
+function resolvePlanSupportAxisBounds(group: CanvasGroup, side: HouseSide, bodyCenter: {x: number; y: number}) {
+  const ids = resolveAxisCornerIds({side, reverseAxis: false});
+  const objects = getCanvasGroupObjects(group);
+  const left = objects.find((object) => object.isPilotiCircle && object.pilotiId === ids.leftId);
+  const right = objects.find((object) => object.isPilotiCircle && object.pilotiId === ids.rightId);
+  if (!left || !right) return undefined;
+  const axis = side === 'left' || side === 'right' ? 'y' : 'x';
+  return {
+    left: left.getRelativeCenterPoint()[axis] - bodyCenter[axis],
+    right: right.getRelativeCenterPoint()[axis] - bodyCenter[axis],
+  };
 }
 
 function removeAutoStairsFromGroup(group: CanvasGroup): boolean {

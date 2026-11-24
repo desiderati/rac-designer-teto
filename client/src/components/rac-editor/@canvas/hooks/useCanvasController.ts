@@ -59,6 +59,7 @@ interface UseRacEditorCanvasControllerArgs extends HouseTypeFlowState {
   setSideSelectorOpen: Dispatch<SetStateAction<boolean>>;
   setNivelDefinitionOpen: Dispatch<SetStateAction<boolean>>;
   onHouseDrawingChange: () => void;
+  selectedSetupPilotiHeights?: readonly number[];
   runHouseInsertion?: (insert: () => void) => Promise<void>;
 }
 
@@ -84,6 +85,7 @@ export function useCanvasController({
   setNivelDefinitionOpen,
   onHouseDrawingChange,
   runHouseInsertion,
+  selectedSetupPilotiHeights,
 }: UseRacEditorCanvasControllerArgs) {
   const editorStore = useEditorStore();
   const {houseReadPort, houseWritePort, settingsPort, constructionSiteManagementPort} = useEditorPorts();
@@ -160,8 +162,10 @@ export function useCanvasController({
     handleSideSelectorClose,
     handleAddHouseView,
     handleHouseTypeSelected: handleHouseTypeSelectedFromFlow,
+    pendingResilientSetup,
   } = useCanvasHouseViewActions({
     runHouseInsertion,
+    selectedSetupPilotiHeights,
     getPreparedHouse: getConfiguredHouseForInsertion,
     canvasRef,
     getVisibleCenter,
@@ -238,6 +242,7 @@ export function useCanvasController({
     handleAddHouseView,
     shouldAutoInsertConfiguredHouse,
     handleHouseTypeSelectedFromFlow,
+    pendingResilientSetup,
     handleAddWall,
     handleAddStreetStraight,
     handleAddStreetCorner,

@@ -18,7 +18,7 @@ export function deriveStairsFromHouse(params: {
   sideMappings: Record<HouseSide, HouseViewType | null>;
   pilotis: Record<string, HousePiloti>;
 }): Stairs3DData | null {
-  if (!params.houseType) return null;
+  if (params.houseType !== 'tipo3' && params.houseType !== 'tipo6') return null;
   const viewType = params.houseType === 'tipo6' ? 'front' : 'side2';
   const face = resolveStairFace({...params, viewType});
   if (!face) return null;
@@ -51,7 +51,7 @@ export function parseStairsFromElevationViews(params: {
   sideMappings: Record<HouseSide, HouseViewType | null>;
   elevationViews: House3DElevationViewProjection[];
 }): Stairs3DData | null {
-  if (!params.houseType) return null;
+  if (params.houseType !== 'tipo3' && params.houseType !== 'tipo6') return null;
 
   for (const view of params.elevationViews) {
     const stairs = view.stairs;

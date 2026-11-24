@@ -1,3 +1,4 @@
+import type {ResilientDefinition} from '@/shared/types/resilient-house.ts';
 import type {HouseAggregate} from '@/domain/house/house.aggregate.ts';
 import type {
   HousePiloti,
@@ -90,8 +91,8 @@ export class EditorHouseCommandService<TGroup extends HouseRuntimeGroupRef> {
     });
   }
 
-  setHouseType(type: HouseType): void {
-    this.setupCommands.setHouseType(type);
+  setHouseType(type: HouseType, definition?: ResilientDefinition): void {
+    this.setupCommands.setHouseType(type, definition);
   }
 
   setTerrainType(terrainType: number): number {
