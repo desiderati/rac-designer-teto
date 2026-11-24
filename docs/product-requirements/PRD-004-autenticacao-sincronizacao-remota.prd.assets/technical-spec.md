@@ -7,7 +7,7 @@ status: in_progress
 parent_id: PRD-004
 lang: pt-BR
 created: 2026-06-22
-updated: 2026-10-19
+updated: 2026-11-24
 ---
 
 # Especificação Técnica — Autenticação Manus e Sync Remoto Global
@@ -257,6 +257,20 @@ envios, preserva a intenção e marca erro. `online` ou retomada manual tenta no
 identidade invalida a fila ativa antes dos próximos envios. Conflitos pausam a fila e exigem decisão
 explícita; não há merge automático ao reconectar. A UI de resolução existente permite adotar o
 remoto ou aplicar mudanças locais quando o merge explícito for seguro.
+
+### Compatibilidade com a Moradia Resiliente
+
+Além de conferir a versão, `constructionSites.save` recebe `supportsResilientHouse`. O valor
+padrão é `false`. Se a construção armazenada ou a enviada contiver uma Resiliente, o servidor
+exige essa capacidade de escrita. Quando ela falta, o servidor devolve `PRECONDITION_FAILED`
+e conserva o documento, inclusive se o cliente antigo enviar a versão correta e omitir a Resiliente.
+
+A fila identifica as construções com escritas pendentes produzidas por clientes antigos.
+Reabrir o aplicativo atualizado mantém essa origem na tentativa de envio. Se o servidor recusar
+a gravação, a edição permanece disponível localmente para resolução do conflito. Ao reiniciar o
+desenho de uma Resiliente, o editor remove a definição do modelo e limpa o Canvas na mesma gravação.
+
+### Upload e retenção de fotos
 
 O upload de foto ocorre antes da gravação do payload que referencia o arquivo. A referência só entra
 no documento depois de o upload ser confirmado. A substituição evita apagar o objeto antigo antes de

@@ -36,6 +36,7 @@ Este diretório reúne os PRDs canônicos do `RAC Designer TETO`.
 - [PRD-003-sobre-a-casa-na-edicao-da-casa.prd.md](./PRD-003-sobre-a-casa-na-edicao-da-casa.prd.md)
 - [PRD-004-autenticacao-sincronizacao-remota.prd.md](./PRD-004-autenticacao-sincronizacao-remota.prd.md)
 - [PRD-005-rodada-pos-release-rac.prd.md](./PRD-005-rodada-pos-release-rac.prd.md)
+- [PRD-006 — Moradia Resiliente de 18 m²](./PRD-006-moradia-resiliente-18m2.prd.md)
 
 ## Artefatos auxiliares versionados
 
@@ -55,3 +56,6 @@ Este diretório reúne os PRDs canônicos do `RAC Designer TETO`.
 
 - [PRD-005 checklist de validação
   manual](./PRD-005-rodada-pos-release-rac.prd.assets/manual-validation-checklist.md)
+
+- PRD-006 — [Desenho da solução](./PRD-006-moradia-resiliente-18m2.prd.assets/solution-design.md)
+  e [plano de implementação e execução](./PRD-006-moradia-resiliente-18m2.prd.assets/implementation-plan.md).

@@ -105,6 +105,17 @@ casa](BUS-003-vistas-por-tipo.md).
 10. Cor e pose de câmera (posição, alvo, campo de visão e zoom) são persistidas no documento da própria casa,
     incluindo exportação/importação e sincronização. Preferências locais legadas são somente fallback por casa.
 
+### Redefinição da casa e inspeção do banheiro
+
+Ao usar **Redefinir Casa** ou **Reiniciar Desenho**, o editor descarta o enquadramento anterior.
+Mesmo que a nova casa use o mesmo cadastro, a primeira abertura do 3D e a captura para o PDF
+passam a enquadrar a nova entrada. Ao reabrir o desenho sem redefini-lo, vale a pose salva.
+
+Na Resiliente, **Mostrar interior** retira as coberturas e aproxima a câmera do banheiro para
+conferir a passagem interna, a pia, o vaso e o box. Voltar à cobertura restaura o enquadramento
+exterior. A inspeção interna é temporária. O visualizador e a RAC em PDF identificam como
+esquemáticas as alturas de parede, as dimensões dos vãos e a passagem para o banheiro.
+
 ## Regras de snapshot para 2D
 
 1. Captura do 3D deve gerar imagem válida.

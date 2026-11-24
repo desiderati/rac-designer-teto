@@ -57,11 +57,16 @@ definição e a preparação da Análise de Campo para começar uma nova configu
 
 ## Configuração e retomada
 
-1. A primeira abertura reutiliza as modais da inclusão: alturas disponíveis, quando habilitadas;
-   tipo; orientação; níveis dos cantos, quando habilitados.
+1. Na primeira definição, a pessoa escolhe as alturas disponíveis, se essa etapa estiver
+   habilitada, e o modelo da casa. Na Emergencial, escolhe o Tipo 3 ou 6 e a orientação. Na
+   Resiliente, escolhe a posição do banheiro, os painéis da porta e das três janelas e, em
+   seguida, a orientação da fachada frontal. Veja as [regras de vistas por modelo](BUS-003-vistas-por-tipo.md).
 
 2. O setup permanece em rascunho até concluir todas as etapas aplicáveis. Cancelar antes disso não
-   grava uma preparação parcial. Preferências desativadas usam os defaults do fluxo de inclusão.
+   grava uma preparação parcial. Na Emergencial, a preferência de níveis permite pular a etapa
+   dos cantos. Na Resiliente, o assistente sempre percorre os quatro cantos e os quatro apoios do
+   banheiro antes de salvar. A [regra de níveis](BUS-004-piloti-nivel.md#inserção-inicial-da-casa)
+   detalha a escolha do mestre e o cálculo dos demais níveis.
 
 3. Depois do setup, a tela mostra a planta ilustrativa e os controles de pilotis abaixo. Selecionar
    um piloti na planta ou nos controles abre seus ajustes. A prévia não permite arraste ou zoom e
@@ -82,7 +87,8 @@ definição e a preparação da Análise de Campo para começar uma nova configu
 
 A casa preparada é inserida sem repetir modais, defaults ou cálculos iniciais. A planta deve
 reproduzir orientação, mestre, níveis, alturas e contraventamentos confirmados, inclusive remoções
-explícitas de reforços automáticos.
+explícitas de reforços automáticos. Na Resiliente, a planta também recupera o lado do banheiro e
+os painéis escolhidos para a porta e as janelas.
 
 O estado `fieldAnalysis.prepared` e as definições pendentes são consumidos somente quando a inclusão
 é salva com sucesso. A casa passa a `inserted`, sem pendências. Falha de gravação restaura o
