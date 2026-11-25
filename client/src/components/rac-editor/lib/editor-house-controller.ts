@@ -26,6 +26,7 @@ import type {
   CreateConstructionSiteInput,
   ConstructionSiteSessionPort,
   CreateMonitorInput,
+  HouseDrawingSaveIntent,
   UpdateFamilyInput,
   UpdateHouseExtraMaterialsInput,
   UpdateHouseConfigurationInput,
@@ -234,9 +235,9 @@ export class EditorHouseController<TGroup extends HouseRuntimeGroupRef> {
     this.notify();
   }
 
-  reset(): void {
+  reset(houseId?: string): void {
     this.viewer3D = null;
-    this.state.reset();
+    this.state.reset(houseId);
     this.visualRuntime.clearViewGroups();
     this.invalidateRuntimeHouseCache();
     this.session.reset();
@@ -456,8 +457,8 @@ export class EditorHouseController<TGroup extends HouseRuntimeGroupRef> {
     this.constructionSites.updateActiveHouseExtraMaterials(input);
   }
 
-  saveActiveHouseDrawingDocument(document: HouseDrawingDocument): void {
-    this.constructionSites.saveActiveHouseDrawingDocument(document);
+  saveActiveHouseDrawingDocument(document: HouseDrawingDocument, intent?: HouseDrawingSaveIntent): void {
+    this.constructionSites.saveActiveHouseDrawingDocument(document, intent);
   }
 
   getHouseFieldAnalysis(siteId: string, houseId: string) {

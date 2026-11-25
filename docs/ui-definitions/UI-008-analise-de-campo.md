@@ -88,6 +88,11 @@ O assistente inicial pode abrir as etapas nativas de alturas, tipo da casa, lado
 antes da tela pronta. Suas modais seguem a UI-007; não confundir esse assistente com o editor inline
 de uma análise já preparada. Preservar as preferências que controlam quais etapas aparecem.
 
+Para a Resiliente, o [seletor
+visual](../product-requirements/PRD-006-moradia-resiliente-18m2.prd.assets/visual-selector-spec.md)
+define a configuração de porta, janelas, ajustes, banheiro e caimento antes da preparação dos
+pilotis. O anexo detalha a interação por teclado e em telas pequenas.
+
 ## Critérios de paridade
 
 1. Redimensionar através de 605/606 e 407/408 px **internos do card**, com a mesma casa e piloti.

@@ -8,10 +8,12 @@ import {
   type ResilientPanel,
   type ResilientRect,
 } from '@/shared/types/resilient-house.ts';
-import {HOUSE_3D_FINAL_SCALE, WALL_BASE_Y} from '../lib/constants.ts';
+import {isResilientShortFace} from '@/shared/lib/resilient-plan.ts';
+import {COLORS, HOUSE_3D_FINAL_SCALE, WALL_BASE_Y} from '../lib/constants.ts';
 
 const FLOOR_COLOR = '#b79a80';
-const BEAM_COLOR = '#826449';
+const DOOR_COLOR = '#826449';
+const FLOOR_BEAM_WIDTH = 12;
 const FRAME_COLOR = '#756f66';
 const GLAZING_COLOR = '#a4d5e1';
 const ROOF_COLOR = '#536970';
@@ -27,12 +29,8 @@ type Zone = typeof zoneKeys[number];
 type Point = [number, number, number];
 type Face = ResilientPanel['face'];
 
-function isShortFace(face: Face) {
-  return face === 'front' || face === 'rear';
-}
-
 function wallInset(definition: ResilientDefinition, zone: Zone, face: Face) {
-  const moduleFace = {rear: 'front', left: 'right', right: 'left'} as const;
+  const moduleFace = {front: 'rear', rear: 'front', left: 'right', right: 'left'} as const;
   const sharedFace = zone === 'body' ? definition.bathroomDock : moduleFace[definition.bathroomDock];
   // Cada acabamento termina dentro do seu próprio volume, inclusive na emenda.
   return MAIN_WALL_THICKNESS / 2 + (face === sharedFace ? PANEL_SEAM : 0);
@@ -72,7 +70,7 @@ function CladdingPanel({panel, rect, definition, wallColor}: {
   const start = panel.openingOffset - panel.openingWidth / 2;
   const end = panel.openingOffset + panel.openingWidth / 2;
   const head = panel.sill + panel.openingHeight;
-  const short = isShortFace(panel.face);
+  const short = isResilientShortFace(panel.face);
   const rotation = short ? -Math.PI / 2 : 0;
   const position = insetFromFace(panel.x, panel.z, panel.face, wallInset(definition, panel.zone, panel.face));
   const touchesFront = !short && Math.abs(panel.x - half - (rect.x - rect.width / 2)) < MIN_PANEL_SIZE;
@@ -125,7 +123,7 @@ function EntranceDoor({panel}: {panel: ResilientPanel}) {
   return (
     <group name='resilient-entrance-door'>
       <SolidBox position={[x, height / 2, 0]} size={[width, height, 5]} color={FRAME_COLOR}/>
-      <SolidBox position={[x, height / 2, outward]} size={[width - 8, height - 8, 4]} color={BEAM_COLOR}/>
+      <SolidBox position={[x, height / 2, outward]} size={[width - 8, height - 8, 4]} color={DOOR_COLOR}/>
       <SolidBox position={[x + width * 0.32, height * 0.54, 4 * outward]} size={[6, 2, 3]} color='#d4c7ae'/>
     </group>
   );
@@ -152,8 +150,13 @@ function AccordionDoor({panel}: {panel: ResilientPanel}) {
 }
 
 function FloorPlatform({rect, zone, definition}: {rect: ResilientRect; zone: Zone; definition: ResilientDefinition}) {
-  const alongX = zone === 'body' || definition.bathroomDock !== 'rear';
-  const rowPositions = zone === 'body' ? [-135, 0, 135] : [-46, 46];
+  const alongX = zone === 'body' || !isResilientShortFace(definition.bathroomDock);
+  // As bordas do piso coincidem com as tangentes externas dos pilotis.
+  const acrossBeamSpan = alongX ? rect.depth : rect.width;
+  const outerBeamCenter = (acrossBeamSpan - FLOOR_BEAM_WIDTH) / 2;
+  const rowPositions = zone === 'body'
+    ? [-outerBeamCenter, 0, outerBeamCenter]
+    : [-outerBeamCenter, outerBeamCenter];
   const floorPieces = zone === 'body' ? 5 : 1;
   const pieceWidth = rect.width / floorPieces;
   return (
@@ -170,8 +173,8 @@ function FloorPlatform({rect, zone, definition}: {rect: ResilientRect; zone: Zon
         <SolidBox
           key={row}
           position={[rect.x + (alongX ? 0 : row), -20, rect.z + (alongX ? row : 0)]}
-          size={[alongX ? rect.width : 12, 20, alongX ? 12 : rect.depth]}
-          color={BEAM_COLOR}
+          size={[alongX ? rect.width : FLOOR_BEAM_WIDTH, 20, alongX ? FLOOR_BEAM_WIDTH : rect.depth]}
+          color={COLORS.piloti}
         />
       ))}
     </group>
@@ -192,7 +195,7 @@ function RoofBandSide({definition, rect, zone, face}: {
   zone: Zone;
   face: Face;
 }) {
-  const short = isShortFace(face);
+  const short = isResilientShortFace(face);
   const x = rect.x + (short ? (face === 'front' ? -1 : 1) * rect.width / 2 : 0);
   const z = rect.z + (!short ? (face === 'left' ? -1 : 1) * rect.depth / 2 : 0);
   const span = short ? rect.depth : rect.width;
@@ -226,9 +229,13 @@ function RoofBandSide({definition, rect, zone, face}: {
 }
 
 function roofSurface(rect: ResilientRect, definition: ResilientDefinition, zone: Zone) {
-  const alongZ = zone === 'body' || definition.bathroomDock === 'rear';
+  const alongZ = zone === 'body' || isResilientShortFace(definition.bathroomDock);
   const run = (alongZ ? rect.depth : rect.width) / 2;
   const span = (alongZ ? rect.width : rect.depth) / 2;
+  const heightAt = (along: number) => getResilientRoofHeight(zone,
+    rect.x + (alongZ ? 0 : along), rect.z + (alongZ ? along : 0), definition,
+  );
+  const startIsHigher = heightAt(-run) >= heightAt(run);
   const waveSamples = zone === 'body' ? 320 : 64;
   const runSamples = 12;
   const beiral = zone === 'body' ? 10 : 15;
@@ -236,17 +243,21 @@ function roofSurface(rect: ResilientRect, definition: ResilientDefinition, zone:
   const vertices: number[] = [];
   const indices: number[] = [];
   const tileRows = zone === 'body' ? 8 : 2;
+  const samples = Array.from({length: runSamples + 1}, (_, col) => {
+    const along = (run * 2 + beiral * 2) * col / runSamples - run - beiral;
+    const lap = (col < runSamples / 2) === startIsHigher ? 0.7 : 0;
+    return {along, height: heightAt(along) + ROOF_THICKNESS_OFFSET + lap};
+  });
   for (let row = 0; row <= waveSamples; row += 1) {
     const line = (span * 2 + lateralOverhang * 2) * row / waveSamples;
     const across = line - span - lateralOverhang;
     const wave = 1.5 * Math.cos(line * 2 * Math.PI / 14);
+    const edge = row % (waveSamples / tileRows) === 0 ? 0.65 : 0;
     for (let col = 0; col <= runSamples; col += 1) {
-      const along = (run * 2 + beiral * 2) * col / runSamples - run - beiral;
+      const {along, height} = samples[col];
       const x = rect.x + (alongZ ? across : along);
       const z = rect.z + (alongZ ? along : across);
-      const lap = col < runSamples / 2 ? 0.7 : 0;
-      const edge = row % (waveSamples / tileRows) === 0 ? 0.65 : 0;
-      vertices.push(x, getResilientRoofHeight(zone, x, z, definition) + ROOF_THICKNESS_OFFSET + wave + lap + edge, z);
+      vertices.push(x, height + wave + edge, z);
       if (row < waveSamples && col < runSamples) {
         const index = row * (runSamples + 1) + col;
         const next = index + runSamples + 1;

@@ -7,7 +7,7 @@ import {
   RESILIENT_WALL_HEIGHT, type ResilientDefinition, type ResilientFace, type ResilientGeometry, type ResilientPanel,
 } from '@/shared/types/resilient-house.ts';
 import {
-  getResilientPanelPoint, getResilientPlanSide, isResilientShortFace, orientResilientPlanPoint,
+  getBathroomPilotiPlanLabel, getResilientPanelPoint, getResilientPlanSide, isResilientShortFace, orientResilientPlanPoint,
 } from '@/shared/lib/resilient-plan.ts';
 import {type CanvasGroup, type CanvasObject, toCanvasObject} from '../../canvas.ts';
 import {createPilotiRect, createPilotiStripeOverlay} from '../../piloti.ts';
@@ -71,7 +71,8 @@ function planObjects(geometry: ResilientGeometry, frontSide?: HouseSide): Canvas
   const walls = geometry.panels.flatMap((panel) => {
     const {start, end} = openingBounds(panel);
     const halfLength = panel.width / 2;
-    const segments = panel.openingWidth > 0 ? [[-halfLength, start], [end, halfLength]] : [[-halfLength, halfLength]];
+    const hasPassage = panel.kind === 'door' || panel.kind === 'passage';
+    const segments = hasPassage ? [[-halfLength, start], [end, halfLength]] : [[-halfLength, halfLength]];
     const lines = segments.filter(([a, b]) => b > a).map(([a, b]) => {
       const line = sectionLine(panel, a, b, scale, frontSide);
       if (panel.zone === 'body') {
@@ -80,33 +81,15 @@ function planObjects(geometry: ResilientGeometry, frontSide?: HouseSide): Canvas
       }
       return line;
     });
-    if (panel.kind === 'window') {
-      const window = sectionLine(panel, start, end, scale, frontSide);
-      window.set({stroke: '#1587ab', strokeWidth: outlineStrokeWidth + 1});
-      lines.push(window);
-    }
     if (panel.kind === 'door') lines.push(doorMarker(panel, scale, frontSide));
     return lines;
   });
-  const fixtureLabels = {sink: 'Pia', toilet: 'Vaso', shower: 'Box'};
-  const fixtures = geometry.fixtures.flatMap((fixture) => {
-    const point = orientResilientPlanPoint(fixture, frontSide);
-    const position = {left: point.x * scale, top: point.z * scale, originX: 'center' as const, originY: 'center' as const};
-    const rect = toCanvasObject(new Rect({
-      ...plateStyle, ...position, width: fixture.width * scale, height: fixture.depth * scale,
-      fill: '#eff9fc',
-    }));
-    const label = toCanvasObject(new Text(fixtureLabels[fixture.kind], {
-      ...position, fontSize: 7, fontFamily: CANVAS_STYLE.fontFamily, fill: outline, selectable: false, evented: false,
-    }));
-    return [rect, label];
-  });
-  const bathroomIds: readonly string[] = BATHROOM_PILOTI_IDS;
   const supports = geometry.supports.map((point) => {
-    const physical = bathroomIds.includes(point.id) ? orientResilientPlanPoint(point, frontSide) : point;
-    return {id: point.id, x: physical.x * scale, y: physical.z * scale, labelAbove: physical.z > 0};
+    const label = getBathroomPilotiPlanLabel(point.id);
+    const physical = label ? orientResilientPlanPoint(point, frontSide) : point;
+    return {id: point.id, x: physical.x * scale, y: physical.z * scale, labelAbove: physical.z > 0, label};
   });
-  return [...footprints, ...walls, ...fixtures, ...createHouseTopPilotis(supports, scale, HOUSE_DIMENSIONS.piloti.radius * scale)];
+  return [...footprints, ...walls, ...createHouseTopPilotis(supports, scale, HOUSE_DIMENSIONS.piloti.radius * scale)];
 }
 
 function elevationObjects(params: {
@@ -159,17 +142,22 @@ function elevationObjects(params: {
     }));
     foundation.isHouseFoundation = true;
     elevations.push(foundation);
-    const roofPoints = [wallStart, wallEnd].map((point) => {
+    const roofEdges = [wallStart, wallEnd].map((point) => {
       const far = short ? {x: 2 * rect.x - point.x, z: point.z} : {x: point.x, z: 2 * rect.z - point.z};
       const nearHeight = getResilientRoofHeight(zone, point.x, point.z, definition);
       const farHeight = getResilientRoofHeight(zone, far.x, far.z, definition);
-      return {x: project(point), y: -Math.max(nearHeight, farHeight) * scale};
+      const x = project(point);
+      return {x, eave: -nearHeight * scale, silhouette: -Math.max(nearHeight, farHeight) * scale};
     });
     elevations.push(toCanvasObject(new Polygon([
-      ...roofPoints,
-      {x: roofPoints[1].x, y: -RESILIENT_WALL_HEIGHT * scale},
-      {x: roofPoints[0].x, y: -RESILIENT_WALL_HEIGHT * scale},
+      ...roofEdges.map(({x, silhouette}) => ({x, y: silhouette})),
+      {x: roofEdges[1].x, y: -RESILIENT_WALL_HEIGHT * scale},
+      {x: roofEdges[0].x, y: -RESILIENT_WALL_HEIGHT * scale},
     ], roofStyle)));
+    const [startEdge, endEdge] = roofEdges;
+    if (roofEdges.some(({eave, silhouette}) => eave > silhouette)) {
+      elevations.push(toCanvasObject(new Line([startEdge.x, startEdge.eave, endEdge.x, endEdge.eave], detailStroke)));
+    }
     for (const panel of panels) {
       const start = project(getResilientPanelPoint(panel, -panel.width / 2));
       const end = project(getResilientPanelPoint(panel, panel.width / 2));

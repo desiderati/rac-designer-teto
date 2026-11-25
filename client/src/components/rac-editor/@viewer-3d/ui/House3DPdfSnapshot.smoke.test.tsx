@@ -115,7 +115,13 @@ describe('House3DPdfSnapshot.tsx', () => {
     writeHouse3DViewerCameraPose(getHouse3DViewerCameraPoseStorageKey('house_resilient'), {
       position: [-32, 12, -12], target: [0, 1, 0], fov: 42, zoom: 1,
     });
-    const houseDefinition = {...DEFAULT_RESILIENT_DEFINITION, doorPanel: 'left-1'};
+    const houseDefinition = {
+      ...DEFAULT_RESILIENT_DEFINITION,
+      doorPanel: 'left-1',
+      bathroomSlot: 0,
+      adjustments: {front: 1, rear: 0} as const,
+      roofSlope: 'left' as const,
+    };
     const document = {
       house: {
         id: 'house_resilient',
@@ -144,7 +150,7 @@ describe('House3DPdfSnapshot.tsx', () => {
     });
     expect(snapshotMocks.cameraProps).toMatchObject({
       doorFace: 'front',
-      resilientFraming: {entrance: [61, 37.5]},
+      resilientFraming: {entrance: [61, 37.5], bathroom: [-91.5, 7]},
       persistedPose: null,
     });
   });

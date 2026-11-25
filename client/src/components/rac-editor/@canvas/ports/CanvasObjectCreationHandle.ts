@@ -25,4 +25,7 @@ export interface CanvasObjectCreationHandle {
 
   /** Adiciona um objeto visual no centro visível do canvas. */
   addObjectAtVisibleCenter(object: CanvasObject): boolean;
+
+  /** Remove as vistas geradas para redefinir a casa, preservando as demais anotações. */
+  removeHouseViews(): void;
 }

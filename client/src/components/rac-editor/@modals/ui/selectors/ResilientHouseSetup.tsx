@@ -1,192 +1,247 @@
-import {useRef, useState} from 'react';
+import {useId, useState} from 'react';
+import type {ReactNode} from 'react';
+import {X} from 'lucide-react';
 import {Button} from '@/components/ui/button.tsx';
-import {ConfirmDialogModal} from '@/components/rac-editor/@modals/ui/ConfirmDialogModal.tsx';
+import {Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle} from '@/components/ui/dialog.tsx';
+import {Drawer, DrawerContent, DrawerDescription, DrawerHeader, DrawerTitle} from '@/components/ui/drawer.tsx';
+import {ModalFrame} from '@/components/ui/ModalFrame.tsx';
 import {useIsMobile} from '@/components/rac-editor/lib/use-mobile.tsx';
 import {
-  DEFAULT_RESILIENT_DEFINITION,
   DEFAULT_RESILIENT_DOOR_PANEL,
-  getResilientPanels,
-  getResilientGeometry,
-  type ResilientRect,
-  isResilientDefinition,
+  DEFAULT_RESILIENT_LAYOUT,
+  getEffectiveResilientRoofSlope,
+  getResilientBathroomDocks,
+  getResilientLayoutIssue,
+  getResilientLayoutPanels,
+  isResilientShortFace,
+  type ResilientAdjustmentPosition,
   type ResilientDefinition,
+  type ResilientLayoutDefinition,
+  type ResilientRoofSlope,
 } from '@/shared/types/resilient-house.ts';
+import {ResilientSelectorDrawing} from './ResilientSelectorDrawing.tsx';
+import type {ResilientSelectorTarget} from './ResilientSelectorDrawing.tsx';
+import './ResilientHouseSetup.css';
 
-type BathroomDock = ResilientDefinition['bathroomDock'];
-type OpeningMode = 'door' | 'windows';
-
-const DOCKS = [
-  {id: 'rear', label: 'Traseira'},
-  {id: 'left', label: 'Lateral esquerda'},
-  {id: 'right', label: 'Lateral direita'},
+const STEPS = [
+  ['door', 'Definir Posição Porta'],
+  ['windows', 'Ajustar Janelas'],
+  ['adjustment', 'Posicionar Painel de Ajuste'],
+  ['bathroom', 'Definir Banheiro'],
+  ['slope', 'Definir Caimento'],
+  ['review', 'Revisão Geral'],
 ] as const;
 
-const FACE_LABELS = {
+export type ResilientSelectorStep = typeof STEPS[number][0];
+
+export const RESILIENT_FACE_LABELS = {
   front: 'Frente',
   rear: 'Traseira',
   left: 'Lateral esquerda',
   right: 'Lateral direita',
 } as const;
 
+const ADJUSTMENT_POSITION_LABELS = ['Ponta esquerda', 'Meio', 'Ponta direita'] as const;
+const ADJUSTMENT_POSITIONS = [0, 1, 2] as const;
+
 interface ResilientHouseSetupProps {
   onClose: () => void;
   onConfirm: (definition: ResilientDefinition) => void;
+  initialDefinition?: ResilientDefinition;
+  stairDepth?: number;
 }
 
-function footprintBounds({x, z, width, depth}: ResilientRect) {
-  return {
-    left: `${50 + (x - width / 2) * 100 / 1000}%`,
-    top: `${50 + (z - depth / 2) * 100 / 600}%`,
-    width: `${width * 100 / 1000}%`,
-    height: `${depth * 100 / 600}%`,
-  };
+function initialLayout(definition?: ResilientDefinition): ResilientLayoutDefinition {
+  if (!definition) return DEFAULT_RESILIENT_LAYOUT;
+  if (definition.adjustments && definition.bathroomSlot !== undefined && definition.roofSlope) {
+    return {...definition, bathroomSlot: definition.bathroomSlot, adjustments: definition.adjustments, roofSlope: definition.roofSlope};
+  }
+
+  const adjustments = DEFAULT_RESILIENT_LAYOUT.adjustments;
+  for (const dock of getResilientBathroomDocks(adjustments)) {
+    if (dock.face !== definition.bathroomDock) continue;
+    const layout = {...definition, bathroomSlot: dock.slot, adjustments};
+    const candidate: ResilientLayoutDefinition = {
+      ...layout, roofSlope: getEffectiveResilientRoofSlope(layout),
+    };
+    if (!getResilientLayoutIssue(candidate)) return candidate;
+  }
+  return DEFAULT_RESILIENT_LAYOUT;
 }
 
-function ResilientFootprint({definition}: {definition: ResilientDefinition}) {
-  const {body, bathroom, panels} = getResilientGeometry(definition);
+function SelectorModal({isMobile, onClose, children}: {isMobile: boolean; onClose: () => void; children: ReactNode}) {
+  const Header = isMobile ? DrawerHeader : DialogHeader;
+  const Title = isMobile ? DrawerTitle : DialogTitle;
+  const Description = isMobile ? DrawerDescription : DialogDescription;
+  const frame = (
+    <ModalFrame
+      header={
+        <Header className='resilient-setup__header'>
+          <div>
+            <Title>Configurar Resiliente</Title>
+            <Description>Moradia de 18 m²</Description>
+          </div>
+          <Button type='button' size='icon' variant='ghost' aria-label='Cancelar' onClick={onClose}>
+            <X aria-hidden='true'/>
+          </Button>
+        </Header>
+      }>
+      {children}
+    </ModalFrame>
+  );
+
+  if (isMobile) return (
+    <Drawer open onOpenChange={open => {if (!open) onClose();}}>
+      <DrawerContent className='resilient-setup-shell' data-vaul-no-drag>{frame}</DrawerContent>
+    </Drawer>
+  );
+
   return (
-    <figure className='m-0'>
-      <div aria-hidden='true' className='relative mx-auto aspect-[5/3] w-full max-w-64'>
-        <div style={footprintBounds(body)} className='absolute grid place-items-center border-2 border-foreground/70 bg-muted/25 text-xs font-medium'>Casa</div>
-        <div style={footprintBounds(bathroom)} className='absolute border-2 border-primary bg-primary/10'/>
-        {panels.filter((panel) => panel.openingWidth > 0).map((panel) => {
-          const endWall = panel.face === 'front' || panel.face === 'rear';
-          const isEntry = panel.kind === 'door' && panel.zone === 'body';
-          const box = {
-            x: panel.x + (endWall ? 0 : panel.openingOffset),
-            z: panel.z + (endWall ? panel.openingOffset : 0),
-            width: endWall ? 12 : panel.openingWidth,
-            depth: endWall ? panel.openingWidth : 12,
-          };
-          return (
-            <span
-              key={panel.id}
-              style={footprintBounds(box)}
-              className={`absolute ${panel.kind === 'window' ? 'bg-primary' : 'bg-background'} ${isEntry ? 'ring-1 ring-primary' : ''}`}
-            />
-          );
-        })}
-      </div>
-      <figcaption className='text-center text-xs text-muted-foreground'>Contorno na abertura da entrada. Traço cheio nas janelas.</figcaption>
-    </figure>
+    <Dialog open onOpenChange={open => {if (!open) onClose();}}>
+      <DialogContent className='resilient-setup-shell sm:max-w-4xl' hideCloseButton>{frame}</DialogContent>
+    </Dialog>
   );
 }
 
-export function ResilientHouseSetup({onClose, onConfirm}: ResilientHouseSetupProps) {
+export function ResilientHouseSetup({onClose, onConfirm, initialDefinition, stairDepth}: ResilientHouseSetupProps) {
   const isMobile = useIsMobile();
-  const [definition, setDefinition] = useState<ResilientDefinition>(DEFAULT_RESILIENT_DEFINITION);
-  const [openingMode, setOpeningMode] = useState<OpeningMode>('windows');
-  const [openingNotice, setOpeningNotice] = useState('');
-  const windowsModeButton = useRef<HTMLButtonElement>(null);
-  const doorPanel = definition.doorPanel ?? DEFAULT_RESILIENT_DOOR_PANEL;
-  const panels = getResilientPanels(definition.bathroomDock, doorPanel);
-  const entry = panels.find((panel) => panel.id === doorPanel);
-  const canConfirm = isResilientDefinition(definition);
+  const drawingId = useId();
+  const [definition, setDefinition] = useState(() => initialLayout(initialDefinition));
+  const [freeSlope, setFreeSlope] = useState<ResilientRoofSlope>(definition.roofSlope);
+  const [step, setStep] = useState<ResilientSelectorStep>('door');
+  const [view, setView] = useState(0);
+  const [conflict, setConflict] = useState('');
+  const slopeLocked = !isResilientShortFace(definition.bathroomDock);
+  const door = definition.doorPanel ?? DEFAULT_RESILIENT_DOOR_PANEL;
+  const issue = getResilientLayoutIssue(definition, {stairDepth});
+  const canReview = !issue;
 
-  function chooseDock(dock: BathroomDock) {
-    const nextPanels = getResilientPanels(dock, doorPanel);
-    const compatibleDoor = nextPanels.some((panel) => panel.id === doorPanel && panel.canHostOpening);
-    const nextDoor = compatibleDoor ? doorPanel : nextPanels.find((panel) =>
-      panel.canHostOpening && !definition.windows.includes(panel.id))?.id ?? doorPanel;
-    const available = new Set(getResilientPanels(dock, nextDoor).filter((panel) => panel.available).map((panel) => panel.id));
-    const windows = definition.windows.filter((id) => available.has(id));
-    setDefinition({...definition, bathroomDock: dock, doorPanel: nextDoor, windows});
-    const notices = [];
-    if (nextDoor !== doorPanel) notices.push('A porta mudou para um painel livre.');
-    if (windows.length !== definition.windows.length) notices.push('Escolha novos painéis para as janelas afetadas.');
-    setOpeningNotice(notices.join(' '));
-  }
-
-  function chooseDoor(id: string) {
-    const replacesWindow = definition.windows.includes(id);
-    setDefinition({...definition, doorPanel: id, windows: definition.windows.filter((window) => window !== id)});
-    if (replacesWindow) {
-      setOpeningMode('windows');
-      windowsModeButton.current?.focus();
+  function apply(next: ResilientLayoutDefinition, reason: string | null) {
+    if (reason) {
+      setConflict(reason);
+      return;
     }
-    setOpeningNotice(replacesWindow ? 'A porta passou a ocupar o painel de uma janela. Escolha outro painel para ela.' : '');
+    setDefinition(next);
+    setConflict('');
   }
 
-  function toggleWindow(id: string) {
-    setDefinition((previous) => {
-      const windows = previous.windows.includes(id)
-        ? previous.windows.filter((selected) => selected !== id)
-        : [...previous.windows, id];
-      return {...previous, windows};
-    });
-    setOpeningNotice('');
+  function openingTarget(panel: ReturnType<typeof getResilientLayoutPanels>[number]): ResilientSelectorTarget {
+    const selected = step === 'door' ? panel.id === door : definition.windows.includes(panel.id);
+    const windows = selected
+      ? definition.windows.filter(id => id !== panel.id)
+      : [...definition.windows, panel.id];
+    const next = step === 'door' ? {...definition, doorPanel: panel.id} : {...definition, windows};
+    const reason = step === 'windows' && windows.length > 3
+      ? 'Remova uma das três janelas para escolher este painel.'
+      : getResilientLayoutIssue(next, {stairDepth, allowIncompleteWindows: true});
+
+    return {
+      kind: 'panel', id: panel.id, face: panel.face, selected, reason,
+      from: panel.along - panel.width / 2, to: panel.along + panel.width / 2,
+      label: (step === 'door' ? 'Porta de entrada' : 'Janela') + ' · ' + RESILIENT_FACE_LABELS[panel.face] + ' · Painel ' + panel.index,
+      choose: () => apply(next, reason),
+    };
   }
+
+  function adjustmentTarget(face: 'front' | 'rear', position: ResilientAdjustmentPosition): ResilientSelectorTarget {
+    const panels = getResilientLayoutPanels(definition).filter(panel => panel.face === face);
+    const panel = [...panels].sort((a, b) => a.along - b.along)[position];
+    const selected = definition.adjustments[face] === position;
+    const next = {...definition, adjustments: {...definition.adjustments, [face]: position}};
+    const reason = !selected && definition.bathroomDock === face
+      ? 'Mova o banheiro para outra parede para liberar este ajuste.'
+      : getResilientLayoutIssue(next, {stairDepth, allowIncompleteWindows: true});
+
+    return {
+      kind: 'adjustment', id: face + '-adjustment-' + position, face, selected, reason,
+      from: panel.along - panel.width / 2, to: panel.along + panel.width / 2,
+      label: 'Ajuste · ' + RESILIENT_FACE_LABELS[face] + ' · ' + ADJUSTMENT_POSITION_LABELS[position]
+        + (selected && definition.bathroomDock === face ? ' · Ajuste fixo' : ''),
+      choose: () => apply(next, reason),
+    };
+  }
+
+  const docks = getResilientBathroomDocks(definition.adjustments);
+  const targets: ResilientSelectorTarget[] = [];
+  if (step === 'door' || step === 'windows') {
+    targets.push(...getResilientLayoutPanels(definition).filter(panel => panel.index !== 0).map(openingTarget));
+  }
+  if (step === 'adjustment') {
+    for (const face of ['front', 'rear'] as const) {
+      targets.push(...ADJUSTMENT_POSITIONS.map(position => adjustmentTarget(face, position)));
+    }
+  }
+  if (step === 'bathroom') {
+    targets.push(...docks.map((dock, index) => {
+      const next: ResilientLayoutDefinition = {
+        ...definition, bathroomDock: dock.face, bathroomSlot: dock.slot,
+        roofSlope: isResilientShortFace(dock.face) ? freeSlope : dock.face === 'left' ? 'right' : 'left',
+      };
+      const reason = getResilientLayoutIssue(next, {stairDepth, allowIncompleteWindows: true});
+      return {
+        ...dock, kind: 'dock' as const, id: dock.face + '-bath-' + dock.slot,
+        selected: definition.bathroomDock === dock.face && definition.bathroomSlot === dock.slot,
+        label: 'Encaixe ' + (index + 1) + ' para o banheiro · ' + RESILIENT_FACE_LABELS[dock.face],
+        reason, choose: () => apply(next, reason),
+      };
+    }));
+  }
+
+  function flipSlope() {
+    if (slopeLocked) return;
+    const roofSlope = definition.roofSlope === 'left' ? 'right' : 'left';
+    setFreeSlope(roofSlope);
+    apply({...definition, roofSlope}, null);
+  }
+
+  const instructions = {
+    door: 'Selecione no desenho o painel da porta.',
+    windows: definition.windows.length === 3
+      ? 'Selecione uma janela para liberar outra posição.'
+      : 'Selecione no desenho os painéis para as janelas.',
+    adjustment: 'Selecione o painel de ajuste em uma parede curta.',
+    bathroom: 'Selecione nos painéis onde encaixar o banheiro.',
+    slope: slopeLocked ? 'Caimento fixo para o lado oposto ao banheiro.' : 'Clique no telhado para definir o lado do caimento.',
+    review: 'Confira a configuração e clique em Revisar seleção.',
+  };
 
   return (
-    <ConfirmDialogModal
-      isOpen
-      isMobile={isMobile}
-      title='Configurar Resiliente'
-      dialogContentClassName='sm:max-w-lg'
-      confirmLabel='Continuar'
-      isConfirmDisabled={!canConfirm}
-      handleConfirm={() => {if (canConfirm) onConfirm(definition);}}
-      handleCancel={onClose}
-      content={
-        <div className='space-y-4'>
-          <fieldset className='space-y-2'>
-            <legend className='text-sm font-semibold'>Posição do banheiro</legend>
-            <div className='flex flex-wrap gap-2'>
-              {DOCKS.map(({id, label}) => (
-                <label key={id} className='inline-flex min-h-10 cursor-pointer items-center gap-2 rounded-md border px-2.5 text-sm has-[:checked]:border-primary has-[:checked]:bg-primary/10'>
-                  <input type='radio' name='resilient-bathroom-dock' checked={definition.bathroomDock === id} onChange={() => chooseDock(id)}/>
-                  {label}
-                </label>
-              ))}
-            </div>
-            <ResilientFootprint definition={definition}/>
-          </fieldset>
-
-          <fieldset className='space-y-2'>
-            <legend className='text-sm font-semibold'>Aberturas</legend>
-            <div className='flex flex-wrap gap-2'>
-              <Button type='button' size='sm' variant={openingMode === 'door' ? 'default' : 'outline'}
-                aria-pressed={openingMode === 'door'} onClick={() => setOpeningMode('door')}>Porta de entrada</Button>
-              <Button ref={windowsModeButton} type='button' size='sm' variant={openingMode === 'windows' ? 'default' : 'outline'}
-                aria-pressed={openingMode === 'windows'} onClick={() => setOpeningMode('windows')}>Janelas</Button>
-            </div>
-            <div className='text-sm text-muted-foreground' role='status'>
-              {entry && <p>Entrada na {FACE_LABELS[entry.face].toLowerCase()}, painel {entry.index}</p>}
-              <p>{definition.windows.length} de 3 janelas selecionadas</p>
-              {openingNotice && <p>{openingNotice}</p>}
-            </div>
-            {openingMode === 'windows' && definition.windows.length === 3 && (
-              <p className='text-xs text-muted-foreground'>Para mover uma janela, desmarque seu painel e escolha outro.</p>
-            )}
-            {Object.entries(FACE_LABELS).map(([face, label]) => (
-              <div key={face} className='flex flex-wrap items-center gap-1.5'>
-                <span className='w-full text-xs font-medium sm:w-28'>{label}</span>
-                {panels.filter((panel) => panel.face === face && panel.index > 0).map((panel) => {
-                  const editingDoor = openingMode === 'door';
-                  const pressed = editingDoor ? panel.id === doorPanel : definition.windows.includes(panel.id);
-                  const occupied = editingDoor ? !panel.canHostOpening : !panel.available;
-                  const panelLabel = `${label}, painel ${panel.index}`;
-                  const openingLabel = editingDoor ? `Porta de entrada, ${panelLabel}` : panelLabel;
-                  return (
-                    <Button
-                      key={panel.id}
-                      type='button'
-                      size='sm'
-                      className='h-9 min-w-9'
-                      variant={pressed ? 'default' : 'outline'}
-                      aria-label={occupied ? `${openingLabel}, ocupado` : openingLabel}
-                      aria-pressed={pressed}
-                      disabled={occupied || (!editingDoor && !pressed && definition.windows.length === 3)}
-                      onClick={() => editingDoor ? chooseDoor(panel.id) : toggleWindow(panel.id)}>
-                      {panel.index}
-                    </Button>
-                  );
-                })}
-              </div>
-            ))}
-          </fieldset>
-        </div>
-      }
-    />
+    <SelectorModal isMobile={isMobile} onClose={onClose}>
+      <nav className='resilient-setup__steps' aria-label='Etapas da configuração'>
+        <ol>
+          {STEPS.map(([key, label], index) => {
+            const active = step === key;
+            const visibleLabel = key === 'windows' ? label + ' ' + definition.windows.length + '/3' : label;
+            return (
+              <li key={key}>
+                <button
+                  type='button'
+                  aria-label={'Etapa ' + (index + 1) + ' de 6, ' + visibleLabel}
+                  aria-current={active ? 'step' : undefined}
+                  aria-controls={drawingId}
+                  disabled={key === 'review' && !canReview}
+                  onClick={() => {setStep(key); setConflict('');}}>
+                  <span aria-hidden='true'>{index + 1}</span>
+                  <span className='resilient-setup__step-label' aria-hidden='true'>{visibleLabel}</span>
+                </button>
+              </li>
+            );
+          })}
+        </ol>
+        <Button type='button' className='resilient-setup__review' disabled={!canReview || step !== 'review'}
+          onClick={() => {if (canReview && step === 'review') onConfirm(definition);}}>
+          Revisar seleção
+        </Button>
+        <p className='resilient-setup__step-caption' aria-hidden='true'>
+          {STEPS.find(([key]) => key === step)?.[1]}{step === 'windows' ? ' ' + definition.windows.length + '/3' : ''}
+        </p>
+      </nav>
+      <ResilientSelectorDrawing
+        id={drawingId} step={step} view={view} setView={setView}
+        definition={definition} targets={targets} instruction={instructions[step]}
+        conflict={conflict} clearConflict={() => setConflict('')} slopeLocked={slopeLocked} flipSlope={flipSlope}
+        stairDepth={stairDepth}
+      />
+    </SelectorModal>
   );
 }

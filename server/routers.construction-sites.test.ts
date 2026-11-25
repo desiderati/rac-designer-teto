@@ -23,7 +23,7 @@ vi.mock('./_core/imageGeneration.ts', () => imageGeneration);
 import { appRouter } from './routers.ts';
 import {UnsupportedHouseModelError} from './db.ts';
 import type {ConstructionSiteState} from '../client/src/shared/types/construction-site.ts';
-import {DEFAULT_RESILIENT_DEFINITION} from '../client/src/shared/types/resilient-house.ts';
+import {DEFAULT_RESILIENT_DEFINITION, DEFAULT_RESILIENT_LAYOUT} from '../client/src/shared/types/resilient-house.ts';
 
 function createContext(): TrpcContext {
   return {
@@ -119,6 +119,7 @@ describe('constructionSites procedures', () => {
   });
 
   it('salva as janelas, o encaixe e os apoios do banheiro somente com definição coerente', async () => {
+    const legacyDefinition = {...DEFAULT_RESILIENT_DEFINITION, bathroomDock: 'left' as const, windows: ['front-2', 'right-2', 'right-4']};
     const state: ConstructionSiteState = {...constructionSiteState(), houses: [{
       id: 'h', familyId: 'f', constructionSiteId: 'construction-1',
       status: 'draft', houseType: 'resiliente18', terrainType: 1,
@@ -126,25 +127,38 @@ describe('constructionSites procedures', () => {
       designSettings: {selectedPilotiHeights: []}, siteAssessment: {},
       pilotiLayout: {points: [{id: 'bathroom_1', code: 'wc1', height: 1, nivel: 0, isMaster: false}]},
       drawingDocument: {schemaVersion: 1, canvas: {schemaVersion: 1, objects: []}, house: {
-        id: 'h', houseType: 'resiliente18', houseDefinition: structuredClone(DEFAULT_RESILIENT_DEFINITION),
+        id: 'h', houseType: 'resiliente18', houseDefinition: legacyDefinition,
         terrainType: 1, pilotis: {}, views: {front: [], side1: [], side2: [], back: [], top: []},
         sideMappings: {left: null, right: null, top: null, bottom: null}, preAssignedSides: {},
       }},
     }]};
     const caller = appRouter.createCaller(createContext());
     const save = () => caller.constructionSites.save({state, expectedDocumentVersion: 3, supportsResilientHouse: true});
+    await expect(save()).rejects.toMatchObject({code: 'BAD_REQUEST'});
+
+    const newLayout = structuredClone(DEFAULT_RESILIENT_LAYOUT);
+    const drawing = state.houses[0].drawingDocument.house!;
+    for (const incompleteOrInvalid of [
+      {...newLayout, doorPanel: undefined},
+      {...newLayout, bathroomSlot: undefined},
+      {...newLayout, adjustments: undefined},
+      {...newLayout, roofSlope: undefined},
+      {...newLayout, windows: ['left-1', 'left-1', 'left-2']},
+      {...newLayout, doorPanel: 'front-2'},
+      {...newLayout, doorPanel: 'right-5'},
+      {...newLayout, roofSlope: 'right' as const},
+      {...newLayout, bathroomSlot: 4},
+    ]) {
+      drawing.houseDefinition = incompleteOrInvalid;
+      await expect(save()).rejects.toMatchObject({code: 'BAD_REQUEST'});
+    }
+    expect(db.saveConstructionSiteDocument).not.toHaveBeenCalled();
+
+    drawing.houseDefinition = newLayout;
     db.saveConstructionSiteDocument.mockResolvedValueOnce({documentVersion: 4});
     await expect(save()).resolves.toEqual({documentVersion: 4});
     expect(db.saveConstructionSiteDocument).toHaveBeenCalledWith(state, 3, true);
-    const definition = state.houses[0].drawingDocument.house!.houseDefinition!;
-    definition.windows = ['front-1', 'front-1', 'left-1'];
-    await expect(save()).rejects.toMatchObject({code: 'BAD_REQUEST'});
-    definition.windows = [...DEFAULT_RESILIENT_DEFINITION.windows];
-    definition.doorPanel = 'front-2';
-    await expect(save()).rejects.toMatchObject({code: 'BAD_REQUEST'});
-    definition.doorPanel = 'rear-2';
-    await expect(save()).rejects.toMatchObject({code: 'BAD_REQUEST'});
-    definition.doorPanel = 'right-5';
+    expect(db.saveConstructionSiteDocument).toHaveBeenCalledTimes(1);
     state.houses[0].houseType = 'tipo3';
     await expect(save()).rejects.toMatchObject({code: 'BAD_REQUEST'});
     expect(db.saveConstructionSiteDocument).toHaveBeenCalledTimes(1);

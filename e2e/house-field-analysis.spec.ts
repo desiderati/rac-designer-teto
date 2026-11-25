@@ -138,19 +138,31 @@ for (const scenario of [
 test.describe('Rascunho da Análise de Campo em 420px', () => {
   test.use({viewport: {width: 420, height: 844}});
 
-  test('prepara a Resiliente com banheiro traseiro e edita um dos seus apoios após reabrir', async ({page}) => {
+  test('prepara a Resiliente em paisagem compacta e edita um dos apoios após reabrir', async ({page}, testInfo) => {
     await setupMobileFirstRacEditorPage(page, {houseType: null, selectedPilotiHeights}, {
       allowPilotiHeightDefinitionOnHouseInsert: false,
       configureCornerPilotiNiveisOnHouseInsert: false,
     });
     await openFieldAnalysis(page);
     await page.getByRole('button', {name: /Resiliente/}).tap();
-    await expect(page.getByRole('radio', {name: 'Traseira', exact: true})).toBeChecked();
+    await expect(page.getByRole('button', {name: /Etapa 1 de 6/})).toHaveAttribute('aria-current', 'step');
     await page.getByRole('button', {name: 'Cancelar', exact: true}).tap();
     expect((await readHouse(page))?.houseType).toBeNull();
     await page.getByRole('button', {name: 'Pilotis da casa Família E2E', exact: true}).tap();
     await page.getByRole('button', {name: /Resiliente/}).tap();
-    await page.getByRole('button', {name: 'Continuar', exact: true}).tap();
+    await page.setViewportSize({width: 956, height: 440});
+    await page.getByRole('button', {name: /Etapa 4 de 6/}).tap();
+    await page.getByRole('button', {name: /^Encaixe 2 para o banheiro/}).tap();
+    await page.getByRole('button', {name: /Etapa 5 de 6/}).tap();
+    await expect(page.getByText('Clique no telhado para definir o lado do caimento.', {exact: true})).toBeHidden();
+    await expect(page.getByRole('img', {name: /Topo do canvas/})).toBeVisible();
+    await page.getByRole('button', {name: /Inverter caimento/}).tap();
+    await page.getByRole('button', {name: /Girar vista/}).tap();
+    await expect(page.getByRole('button', {name: /Etapa 5 de 6/})).toHaveAttribute('aria-current', 'step');
+    await page.screenshot({path: testInfo.outputPath('seletor-resiliente-956x440.png'), animations: 'disabled'});
+    await page.getByRole('button', {name: /Etapa 6 de 6/}).tap();
+    await page.getByRole('button', {name: 'Revisar seleção', exact: true}).tap();
+    await page.setViewportSize({width: 420, height: 844});
     await page.getByRole('button', {name: 'Esquerdo', exact: true}).tap();
     await page.getByRole('switch', {name: 'Definir como Mestre?'}).setChecked(true);
     for (let index = 1; index < 8; index++) {
@@ -166,9 +178,21 @@ test.describe('Rascunho da Análise de Campo em 420px', () => {
     await nivel.fill('0,40');
     await nivel.press('Enter');
     await expect.poll(async () => (await readHouse(page))?.drawingDocument.house?.pilotis.bathroom_2.nivel).toBe(0.4);
-    expect((await readHouse(page))?.drawingDocument.house?.houseDefinition).toMatchObject({
-      bathroomDock: 'rear', windows: ['front-2', 'left-2', 'right-4'],
-    });
+    const definition = {
+      bathroomDock: 'rear', bathroomSlot: 0, doorPanel: 'right-1', windows: ['front-2', 'left-2', 'left-4'],
+      adjustments: {front: 0, rear: 0}, roofSlope: 'right',
+    };
+    expect((await readHouse(page))?.drawingDocument.house?.houseDefinition).toMatchObject(definition);
+
+    await page.getByRole('button', {name: 'Abrir Canvas da casa', exact: true}).tap();
+    await page.setViewportSize({width: 740, height: 420});
+    await expect(page.locator('canvas.upper-canvas')).toBeVisible();
+    await page.getByRole('button', {name: 'Ferramentas do Canvas', exact: true}).tap();
+    await page.getByRole('button', {name: 'Casa TETO (Opções)', exact: true}).tap();
+    await page.getByRole('button', {name: 'Frontal', exact: true}).tap();
+    await expect.poll(async () => (await readHouse(page))?.fieldAnalysis?.status).toBe('inserted');
+    await expectNoSetupModals(page);
+    expect((await getHouseSnapshot(page))?.houseDefinition).toMatchObject(definition);
   });
 
   test('cancelar os níveis descarta as etapas anteriores e permite recomeçar', async ({page}) => {

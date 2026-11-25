@@ -14,6 +14,7 @@ import type {
 } from '@/components/rac-editor/@canvas/ports/CanvasSelectionPort.ts';
 import type {HousePiloti, HouseSide, HouseViewInstanceId, HouseType, HouseViewType} from '@/shared/types/house.ts';
 import type {ResilientDefinition} from '@/shared/types/resilient-house.ts';
+import type {CanvasObjectCreationHandle} from '../../ports/CanvasObjectCreationHandle.ts';
 import {CANVAS_STYLE} from '@/shared/config.ts';
 import {createConfiguredHouseViewGroup} from '@/components/rac-editor/@canvas/lib/house-view-groups.ts';
 import {
@@ -26,6 +27,7 @@ import {
 } from '@/components/rac-editor/@canvas/lib/piloti-screen-position.ts';
 
 export interface FabricCanvasCommandPort {
+  removeHouseViews: CanvasObjectCreationHandle['removeHouseViews'];
   createElementObject: (kind: ElementStrategyKey) => CanvasObject | null;
   createHouseViewGroup: (payload: {
     viewType: HouseViewType;
@@ -160,6 +162,14 @@ export function createFabricCanvasCommandPort({
     createElementObject: (kind) => getElementStrategy(kind).create(canvas),
 
     createHouseViewGroup: (payload) => createConfiguredHouseViewGroup({canvas, ...payload}),
+
+    removeHouseViews: () => {
+      const views = canvas.getObjects().filter(object => {
+        const item = toCanvasObject(object);
+        return item.myType === 'house' || Boolean(item.houseInstanceId);
+      });
+      if (views.length) canvas.remove(...views);
+    },
 
     addObjectAtVisibleCenter: (object) => {
       const center = getVisibleCenter();

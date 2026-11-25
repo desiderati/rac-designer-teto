@@ -38,6 +38,7 @@ import {
   type JsonObject,
   type JsonValue,
 } from '@/shared/types/house-drawing-document.ts';
+import {getBathroomPilotiPlanLabel} from '@/shared/lib/resilient-plan.ts';
 
 const geometryKeys = [
   'left',
@@ -484,6 +485,38 @@ async function sanitizeElementStyleForSafeExport(
   return nextStyle;
 }
 
+function resolvePlanChildren(document: HouseDrawingElementDocument): HouseDrawingElementDocument[] | undefined {
+  const {children, metadata} = document;
+  if (!children || document.kind !== 'house' || (metadata?.houseViewType !== 'top' && metadata?.houseView !== 'top')) {
+    return children;
+  }
+  if (!children.some(({metadata}) => metadata?.isPilotiNameLabel === true
+    && typeof metadata.pilotiId === 'string' && getBathroomPilotiPlanLabel(metadata.pilotiId))) {
+    return children;
+  }
+
+  // Plantas antigas já trazem o desenho estático serializado dentro do grupo da casa.
+  return children.flatMap((child) => {
+    const {kind, shape, style, text, metadata} = child;
+    if (metadata?.isPilotiNameLabel === true && typeof metadata.pilotiId === 'string') {
+      const label = getBathroomPilotiPlanLabel(metadata.pilotiId);
+      if (label && text !== label) return [{...child, text: label}];
+    }
+    if (kind !== shape || style?.selectable !== false || style.evented !== false) return [child];
+    if ((shape === 'rect' && style.fill === '#eff9fc')
+      || (shape === 'text' && (text === 'Vaso' || text === 'Pia' || text === 'Box'))) {
+      return [];
+    }
+    if (shape === 'line' && style.stroke === '#1587ab') {
+      return [{
+        ...child,
+        style: {...style, stroke: HOUSE_2D_STYLE.outlineStrokeColor, strokeWidth: HOUSE_2D_STYLE.outlineStrokeWidth},
+      }];
+    }
+    return [child];
+  });
+}
+
 function toRuntimePayload(document: HouseDrawingElementDocument): Record<string, unknown> {
   const text = document.text !== undefined
     ? document.text
@@ -491,6 +524,7 @@ function toRuntimePayload(document: HouseDrawingElementDocument): Record<string,
       ? ''
       : undefined;
 
+  const children = resolvePlanChildren(document);
   const payload: Record<string, unknown> = {
     type: document.shape,
     ...document.geometry,
@@ -500,7 +534,7 @@ function toRuntimePayload(document: HouseDrawingElementDocument): Record<string,
     myType: document.kind,
     editorObjectId: document.id,
     ...(text !== undefined ? {text} : {}),
-    ...(document.children ? {objects: document.children.map(toRuntimePayload)} : {}),
+    ...(children ? {objects: children.map(toRuntimePayload)} : {}),
   };
 
   if (document.shape === 'image') {

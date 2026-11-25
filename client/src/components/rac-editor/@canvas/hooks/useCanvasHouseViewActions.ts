@@ -30,14 +30,27 @@ import {
   RAC_HOUSE_INITIAL_VIEWS_ELEVATION_INSERTED_EVENT,
 } from '@/components/rac-editor/@canvas/lib/canvas-object-dom-events.ts';
 import type {ResilientDefinition} from '@/shared/types/resilient-house.ts';
+import {getResilientLevelLayoutIssue} from '@/domain/house/use-cases/resilient-entry-access.ts';
 import {useHouseStoreEmitter} from '@/components/rac-editor/lib/house-store.ts';
 import type {HouseFieldAnalysisDraft} from '@/shared/types/house-field-analysis.ts';
+import type {HouseDrawingSaveIntent} from '@/components/rac-editor/lib/construction-site-session.ts';
 import {applyFieldAnalysisContraventamentos} from '../lib/field-analysis-contraventamentos.ts';
+
+interface HouseReplacement {
+  intent: HouseDrawingSaveIntent;
+  prepare(): void;
+}
+
+interface PendingHouseSetup {
+  type: NonNullable<HouseType>;
+  definition?: ResilientDefinition;
+  replacement?: HouseReplacement;
+}
 
 interface UseCanvasHouseViewActionsArgs {
   selectedSetupPilotiHeights?: readonly number[];
   getPreparedHouse?: () => HouseFieldAnalysisDraft | null;
-  runHouseInsertion?: (insert: () => void) => Promise<void>;
+  runHouseInsertion?: (insert: () => void, intent?: HouseDrawingSaveIntent) => Promise<void>;
   canvasRef: RefObject<(
     CanvasObjectCreationHandle
     & CanvasRenderHandle
@@ -244,7 +257,7 @@ export function useCanvasHouseViewActions({
   const emitHouseStoreChange = useHouseStoreEmitter();
   const hasDispatchedFirstElevationViewRef = useRef(false);
   const preparedInsertionPendingRef = useRef(false);
-  const [pendingResilientSetup, setPendingResilientSetup] = useState<ResilientDefinition | null>(null);
+  const [pendingHouseSetup, setPendingHouseSetup] = useState<PendingHouseSetup | null>(null);
 
   const addViewToCanvas =
     (viewType: HouseViewType, side?: HouseSide, prepared?: HouseFieldAnalysisDraft): CanvasGroup | null => {
@@ -372,12 +385,66 @@ export function useCanvasHouseViewActions({
       setNivelDefinitionOpen(false);
     };
 
+  const applyPendingHouseSetup = (
+    setup: PendingHouseSetup,
+    side: HouseSide,
+    niveis: Record<string, NivelDefinition>,
+    onFailure?: () => void,
+  ) => {
+    if (preparedInsertionPendingRef.current) return;
+    if (setup.replacement && !runHouseInsertion) {
+      toast.error('Não foi possível iniciar a redefinição da casa.');
+      onFailure?.();
+      return;
+    }
+
+    preparedInsertionPendingRef.current = true;
+    let insertedGroup: CanvasGroup | undefined;
+    const insert = () => {
+      setup.replacement?.prepare();
+      if (selectedSetupPilotiHeights) {
+        houseWritePort.applyPilotisSetup({selectedPilotiHeights: selectedSetupPilotiHeights, deferSave: true});
+      }
+      if (setup.definition) houseWritePort.setHouseType(setup.type, setup.definition);
+      else houseWritePort.setHouseType(setup.type);
+      houseWritePort.autoAssignAllSides(setup.type === 'tipo3' ? 'side2' : 'front', side);
+      houseWritePort.applyInitialPilotiNiveis(niveis);
+      if (setup.definition) {
+        const issue = getResilientLevelLayoutIssue(setup.definition, houseReadPort.getPilotis() ?? {}, side);
+        if (issue) throw new Error(issue);
+      }
+      const group = addViewToCanvas('top');
+      if (!group) throw new Error('Não foi possível inserir a planta da casa.');
+      insertedGroup = group;
+    };
+    const operation = runHouseInsertion
+      ? runHouseInsertion(insert, setup.replacement?.intent)
+      : Promise.resolve().then(insert);
+    void operation.then(() => {
+      if (insertedGroup) dispatchInitialHouseViewsInsertedEvent(canvasRef, insertedGroup);
+      setPendingHouseSetup(null);
+      setPendingViewType(null);
+      setPendingNivelSide(null);
+      setNivelDefinitionOpen(false);
+    }).catch((error: unknown) => {
+      if (!runHouseInsertion) houseWritePort.resetHouse();
+      toast.error(error instanceof Error ? error.message : 'Não foi possível salvar a casa. Confira a configuração e tente novamente.');
+      onFailure?.();
+    }).finally(() => {
+      preparedInsertionPendingRef.current = false;
+    });
+  };
+
   const handleSideSelected = (side: HouseSide) => {
-    if (pendingResilientSetup && pendingViewType) {
+    if (pendingHouseSetup) {
       setPendingNivelSide(side);
       transitionToNivelRef.current = true;
       setSideSelectorOpen(false);
-      setNivelDefinitionOpen(true);
+      if (pendingHouseSetup.type === 'resiliente18' || (shouldConfigureCornerPilotiNiveisOnHouseInsert?.() ?? true)) {
+        setNivelDefinitionOpen(true);
+      } else {
+        applyPendingHouseSetup(pendingHouseSetup, side, DEFAULT_INITIAL_CORNER_NIVEIS, () => setSideSelectorOpen(true));
+      }
       return;
     }
 
@@ -419,41 +486,17 @@ export function useCanvasHouseViewActions({
 
   const handleNiveisApplied =
     (niveis: Record<string, NivelDefinition>) => {
-      if (!pendingResilientSetup || !pendingNivelSide) {
+      if (!pendingHouseSetup) {
         applyInitialNiveis(niveis);
-        return;
+      } else if (pendingNivelSide) {
+        applyPendingHouseSetup(pendingHouseSetup, pendingNivelSide, niveis);
       }
-      if (preparedInsertionPendingRef.current) return;
-      preparedInsertionPendingRef.current = true;
-      const insert = () => {
-        if (selectedSetupPilotiHeights) {
-          houseWritePort.applyPilotisSetup({selectedPilotiHeights: selectedSetupPilotiHeights, deferSave: true});
-        }
-        houseWritePort.setHouseType('resiliente18', pendingResilientSetup);
-        houseWritePort.autoAssignAllSides('front', pendingNivelSide);
-        houseWritePort.applyInitialPilotiNiveis(niveis);
-        const group = addViewToCanvas('top');
-        if (!group) throw new Error('Não foi possível inserir a planta da Resiliente.');
-        dispatchInitialHouseViewsInsertedEvent(canvasRef, group);
-      };
-      const operation = runHouseInsertion ? runHouseInsertion(insert) : Promise.resolve().then(insert);
-      void operation.then(() => {
-        setPendingResilientSetup(null);
-        setPendingViewType(null);
-        setPendingNivelSide(null);
-        setNivelDefinitionOpen(false);
-      }).catch(() => {
-        if (!runHouseInsertion) houseWritePort.resetHouse();
-        toast.error('Não foi possível inserir a Resiliente. Confira a configuração e tente novamente.');
-      }).finally(() => {
-        preparedInsertionPendingRef.current = false;
-      });
     };
 
   const handleNivelDefinitionClose = () => {
-    if (pendingResilientSetup) {
+    if (pendingHouseSetup) {
       if (preparedInsertionPendingRef.current) return;
-      setPendingResilientSetup(null);
+      setPendingHouseSetup(null);
       setPendingViewType(null);
       setPendingNivelSide(null);
       setNivelDefinitionOpen(false);
@@ -480,9 +523,11 @@ export function useCanvasHouseViewActions({
       setSideSelectorOpen(false);
       return;
     }
-    if (pendingResilientSetup) {
-      setPendingResilientSetup(null);
+    if (pendingHouseSetup) {
+      if (preparedInsertionPendingRef.current) return;
+      setPendingHouseSetup(null);
       setPendingViewType(null);
+      setPendingNivelSide(null);
       setSideSelectorOpen(false);
       return;
     }
@@ -519,13 +564,13 @@ export function useCanvasHouseViewActions({
     };
 
   const handleHouseTypeSelected =
-    (type: HouseType, definition?: ResilientDefinition) => {
+    (type: HouseType, definition?: ResilientDefinition, replacement?: HouseReplacement) => {
       if (!type) return;
-      if (type === 'resiliente18') {
-        if (!definition) return;
-        setPendingResilientSetup(definition);
+      if (type === 'resiliente18' || replacement) {
+        if (type === 'resiliente18' && !definition) return;
+        setPendingHouseSetup({type, definition, replacement});
       } else {
-        setPendingResilientSetup(null);
+        setPendingHouseSetup(null);
         if (selectedSetupPilotiHeights) houseWritePort.applyPilotisSetup({selectedPilotiHeights: selectedSetupPilotiHeights});
         houseWritePort.setHouseType(type);
       }
@@ -548,7 +593,7 @@ export function useCanvasHouseViewActions({
     handleSideSelectorClose,
     handleAddHouseView,
     handleHouseTypeSelected,
-    pendingResilientSetup,
+    pendingResilientSetup: pendingHouseSetup?.definition ?? null,
   };
 }
 

@@ -316,6 +316,7 @@ export const Canvas =
         paste,
         createElementObject: (kind) => createCommandPort()?.createElementObject(kind) ?? null,
         createHouseViewGroup: (payload) => createCommandPort()?.createHouseViewGroup(payload) ?? null,
+        removeHouseViews: () => createCommandPort()?.removeHouseViews(),
         addObjectAtVisibleCenter: (object) => createCommandPort()?.addObjectAtVisibleCenter(object) ?? false,
         setDrawingModeEnabled: (enabled) => createCommandPort()?.setDrawingModeEnabled(enabled) ?? false,
         resetSurface: () => createCommandPort()?.resetSurface(),

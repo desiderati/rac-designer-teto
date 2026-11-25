@@ -193,13 +193,20 @@ describe('HouseFieldAnalysisScreen', () => {
     renderScreen({prepared: false, onSave, settings: {...APP_SETTINGS_DEFAULTS, autoAdjustPilotiHeightsFromNivel: autoMode}});
 
     fireEvent.click(screen.getByRole('button', {name: /Resiliente/}));
-    fireEvent.click(screen.getByRole('radio', {name: 'Lateral esquerda'}));
-    expect(screen.getByRole('button', {name: 'Continuar'})).toBeDisabled();
-    expect(screen.getByRole('status')).toHaveTextContent('2 de 3 janelas selecionadas');
-    fireEvent.click(screen.getByRole('button', {name: 'Lateral esquerda, painel 1'}));
-    fireEvent.click(screen.getByRole('button', {name: 'Porta de entrada'}));
-    fireEvent.click(screen.getByRole('button', {name: 'Porta de entrada, Traseira, painel 1'}));
-    fireEvent.click(screen.getByRole('button', {name: 'Continuar'}));
+    const step = (id: number) => screen.getByRole('button', {name: new RegExp(`^Etapa ${id} de 6,`)});
+    fireEvent.click(step(2));
+    fireEvent.click(screen.getByRole('button', {name: 'Janela · Frente · Painel 2'}));
+    expect(step(6)).toBeDisabled();
+    expect(step(2)).toHaveAccessibleName(/2\/3/);
+    fireEvent.click(screen.getByRole('button', {name: 'Janela · Lateral direita · Painel 2'}));
+    fireEvent.click(step(1));
+    fireEvent.click(screen.getByRole('button', {name: 'Porta de entrada · Frente · Painel 1'}));
+    fireEvent.click(step(4));
+    fireEvent.click(screen.getByRole('button', {name: /^Encaixe 2 para o banheiro/}));
+    fireEvent.click(step(5));
+    fireEvent.click(screen.getByRole('button', {name: /Inverter caimento/}));
+    fireEvent.click(step(6));
+    fireEvent.click(screen.getByRole('button', {name: 'Revisar seleção'}));
     fireEvent.click(screen.getByRole('button', {name: 'Direito'}));
     expect(onSave).not.toHaveBeenCalled();
 
@@ -218,7 +225,8 @@ describe('HouseFieldAnalysisScreen', () => {
     const saved = onSave.mock.calls[0][0];
     expect(saved.house.preAssignedSides.front).toBe('right');
     expect(saved.house.houseDefinition).toEqual({
-      model: 'resiliente18', bathroomDock: 'left', doorPanel: 'rear-1', windows: ['front-2', 'right-4', 'left-1'],
+      model: 'resiliente18', bathroomDock: 'rear', bathroomSlot: 0, doorPanel: 'front-1',
+      windows: ['left-2', 'left-4', 'right-2'], adjustments: {front: 0, rear: 0}, roofSlope: 'right',
     });
     expect(Object.keys(saved.house.pilotis)).toHaveLength(16);
     expect(saved.house.pilotis.piloti_0_0.nivel).toBe(0.4);

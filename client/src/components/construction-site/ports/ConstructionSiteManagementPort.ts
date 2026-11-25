@@ -2,6 +2,7 @@ import type {
   CreateMonitorInput,
   CreateHouseInput,
   CreateConstructionSiteInput,
+  HouseDrawingSaveIntent,
   UpdateMonitorInput,
   UpdateFamilyInput,
   UpdateHouseExtraMaterialsInput,
@@ -56,6 +57,6 @@ export interface ConstructionSiteManagementPort {
   updateActiveHouseSiteAssessment(input: Partial<SiteAssessment>): void;
   updateActiveHouseConfiguration(input: UpdateHouseConfigurationInput): void;
   updateActiveHouseExtraMaterials(input: UpdateHouseExtraMaterialsInput): void;
-  saveActiveHouseDrawingDocument(document: HouseDrawingDocument): void;
+  saveActiveHouseDrawingDocument(document: HouseDrawingDocument, intent?: HouseDrawingSaveIntent): void;
   getActiveHouseDrawingDocument(): HouseDrawingDocument | null;
 }

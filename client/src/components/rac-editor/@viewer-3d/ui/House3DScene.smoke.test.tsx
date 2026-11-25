@@ -9,6 +9,34 @@ import {
   CONTRAVENTAMENTO_TOP_WIDTH,
 } from '@/components/rac-editor/@viewer-3d/lib/constants.ts';
 
+type HorizontalAxis = 0 | 2;
+
+function readMeshVector(element: Element, attribute: 'args' | 'position' | 'rotation') {
+  return element.getAttribute(attribute)!.split(',').map(Number);
+}
+
+function readFloorBeams(container: HTMLElement, zone: 'body' | 'bathroom', axis: HorizontalAxis) {
+  const house = container.querySelector('group[name="resilient-house"]')!;
+  const scale = Number(house.getAttribute('scale'));
+  const rotationY = readMeshVector(house, 'rotation')[1];
+  // A casa gira em 180° e troca o sinal das duas coordenadas horizontais.
+  const direction = Math.cos(rotationY);
+  return Array.from(house.querySelectorAll(`group[name="${zone}-floor"] > mesh`))
+    .map((mesh) => {
+      const dimensions = readMeshVector(mesh.querySelector('boxgeometry')!, 'args');
+      const center = readMeshVector(mesh, 'position')[axis] * scale * direction;
+      return {height: dimensions[1], thickness: dimensions[axis] * scale, center};
+    })
+    .filter(({height}) => height === 20)
+    .sort((a, b) => a.center - b.center);
+}
+
+function readPilotiAlong(piloti: Element, axis: HorizontalAxis) {
+  const center = readMeshVector(piloti, 'position')[axis];
+  const [radius] = readMeshVector(piloti.querySelector('cylindergeometry')!, 'args');
+  return {center, radius};
+}
+
 describe('House3DScene.tsx', () => {
   let consoleErrorSpy: ReturnType<typeof vi.spyOn>;
 
@@ -57,6 +85,93 @@ describe('House3DScene.tsx', () => {
     expect(meshZ('left-3') - meshZ('bathroom-right')).toBeGreaterThan(4);
     expect(meshZ('body-left-band') - meshZ('bathroom-right-band')).toBeGreaterThan(4);
     expect(scene.container.querySelector('group[name="resilient-bathroom-accordion-door"]')).not.toBeNull();
+  });
+
+  it('alinha a face externa das vigas laterais com a tangente dos pilotis da Resiliente', () => {
+    const {container} = render(<House3DScene
+      houseType='resiliente18'
+      houseDefinition={DEFAULT_RESILIENT_DEFINITION}
+      pilotis={{}}
+    />);
+    const beams = readFloorBeams(container, 'body', 2);
+
+    expect(beams).toHaveLength(3);
+    expect(beams[1].center).toBe(0);
+    for (const [beamIndex, row, outward] of [[0, 0, -1], [2, 2, 1]]) {
+      const piloti = readPilotiAlong(container.querySelector(`group[name="piloti_0_${row}"]`)!, 2);
+      const beam = beams[beamIndex];
+      expect(beam.center + outward * beam.thickness / 2).toBeCloseTo(piloti.center + outward * piloti.radius);
+      expect(outward * beam.center).toBeGreaterThan(outward * piloti.center);
+    }
+  });
+
+  it.each([
+    {bathroomDock: 'rear', mirrored: false},
+    {bathroomDock: 'rear', mirrored: true},
+    {bathroomDock: 'left', mirrored: false},
+    {bathroomDock: 'left', mirrored: true},
+    {bathroomDock: 'right', mirrored: false},
+    {bathroomDock: 'right', mirrored: true},
+  ] as const)('alinha as vigas do banheiro em $bathroomDock (giro de 180°: $mirrored)', ({bathroomDock, mirrored}) => {
+    const {container} = render(<House3DScene
+      houseType='resiliente18'
+      houseDefinition={{
+        ...DEFAULT_RESILIENT_DEFINITION,
+        bathroomDock,
+        windows: ['front-2', 'left-5', 'right-5'],
+      }}
+      resilientMirrored={mirrored}
+      pilotis={{}}
+    />);
+    const axis = bathroomDock === 'rear' ? 0 : 2;
+    const beams = readFloorBeams(container, 'bathroom', axis);
+    const supports = Array.from(container.querySelectorAll('group[name^="bathroom_"]'))
+      .map((piloti) => readPilotiAlong(piloti, axis)).sort((a, b) => a.center - b.center);
+
+    expect(beams).toHaveLength(2);
+    expect(supports).toHaveLength(4);
+    for (const piloti of supports.slice(0, 2)) {
+      expect(beams[0].center - beams[0].thickness / 2).toBeCloseTo(piloti.center - piloti.radius);
+    }
+    for (const piloti of supports.slice(2)) {
+      expect(beams[1].center + beams[1].thickness / 2).toBeCloseTo(piloti.center + piloti.radius);
+    }
+  });
+
+  it('projeta o banheiro frontal deslocado com vigas tangentes e caimento junto à casa', () => {
+    const houseDefinition = {
+      ...DEFAULT_RESILIENT_DEFINITION,
+      bathroomDock: 'front' as const,
+      bathroomSlot: 0,
+      adjustments: {front: 0, rear: 2} as const,
+      doorPanel: 'rear-1',
+      windows: ['left-1', 'right-2', 'right-5'],
+      roofSlope: 'left' as const,
+    };
+    const props = {houseType: 'resiliente18' as const, houseDefinition, pilotis: {}};
+    const {container, rerender} = render(<House3DScene {...props}/>);
+    const beams = readFloorBeams(container, 'bathroom', 0);
+    const piloti = readPilotiAlong(container.querySelector('group[name="bathroom_3"]')!, 0);
+    expect(beams).toHaveLength(2);
+    expect(beams[0].center - beams[0].thickness / 2).toBeCloseTo(piloti.center - piloti.radius);
+    expect(container.querySelector('group[name="bathroom-front-frame"]')).not.toBeNull();
+    expect(container.querySelector('group[name="bathroom-rear"] > group[name="resilient-bathroom-accordion-door"]')).not.toBeNull();
+    expect(readMeshVector(container.querySelector('group[name="bathroom-front-band"]')!, 'position')[2]).toBe(-28);
+
+    const edgePostHeights = (name: string) => {
+      const posts = Array.from(container.querySelectorAll(`group[name="${name}"] > mesh > boxgeometry`));
+      return [posts[0], posts.at(-1)!].map((post) => readMeshVector(post, 'args')[1]);
+    };
+    for (const name of ['body-front-band', 'bathroom-front-band']) {
+      const [left, right] = edgePostHeights(name);
+      expect(right).toBeGreaterThan(left);
+    }
+
+    rerender(<House3DScene {...props} houseDefinition={{...houseDefinition, roofSlope: 'right'}}/>);
+    for (const name of ['body-front-band', 'bathroom-front-band']) {
+      const [left, right] = edgePostHeights(name);
+      expect(left).toBeGreaterThan(right);
+    }
   });
 
   it('renderiza contraventamento mesmo quando origem < metade do destino', () => {

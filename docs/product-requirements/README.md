@@ -57,5 +57,9 @@ Este diretório reúne os PRDs canônicos do `RAC Designer TETO`.
 - [PRD-005 checklist de validação
   manual](./PRD-005-rodada-pos-release-rac.prd.assets/manual-validation-checklist.md)
 
-- PRD-006 — [Desenho da solução](./PRD-006-moradia-resiliente-18m2.prd.assets/solution-design.md)
-  e [plano de implementação e execução](./PRD-006-moradia-resiliente-18m2.prd.assets/implementation-plan.md).
+- PRD-006 — [Desenho da solução](./PRD-006-moradia-resiliente-18m2.prd.assets/solution-design.md) e
+  [plano de implementação e
+  execução](./PRD-006-moradia-resiliente-18m2.prd.assets/implementation-plan.md). A [especificação
+  do seletor visual](./PRD-006-moradia-resiliente-18m2.prd.assets/visual-selector-spec.md) registra
+  a evolução aprovada para integração, incluindo encaixes do banheiro, ajustes e caimento da
+  cobertura. O anexo dá acesso ao mockup publicado.

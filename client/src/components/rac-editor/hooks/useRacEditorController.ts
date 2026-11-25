@@ -21,7 +21,7 @@ import {
   useRacEditorDocumentHotkeysController
 } from '@/components/rac-editor/hooks/useRacEditorDocumentHotkeysController.ts';
 import {useRacEditorModalEditorController} from '@/components/rac-editor/hooks/useRacEditorModalEditorController.ts';
-import {TOAST_MESSAGES} from '@/shared/config.ts';
+import {DEFAULT_HOUSE_3D_VIEWER_PREFERENCES, TOAST_MESSAGES} from '@/shared/config.ts';
 import {
   useConstructionSiteManagementController,
 } from '@/components/construction-site/hooks/useConstructionSiteManagementController.ts';
@@ -56,9 +56,21 @@ export function useRacEditorController({onExit}: {onExit: () => void | Promise<v
 
   const houseVersion = useHouseStoreVersion();
   const [selectedSetupPilotiHeights, setSelectedSetupPilotiHeights] = useState<readonly number[]>(DEFAULT_HOUSE_PILOTI_HEIGHTS);
+  const [resilientRedefinition, setResilientRedefinition] = useState<{definition: ResilientDefinition; houseId: string}>();
 
   const handleHouseTypeSelected = (type: HouseType, definition?: ResilientDefinition) => {
-    handleHouseTypeSelectedFromFlow(type, definition);
+    const replacement = resilientRedefinition ? {
+      intent: {kind: 'redefine' as const, houseId: resilientRedefinition.houseId},
+      prepare: () => {
+        const canvas = canvasRef.current;
+        if (!canvas) throw new Error('Não foi possível carregar o desenho para redefinir a casa.');
+        const viewer = houseDrawingDocumentPort.getViewer3D?.() ?? DEFAULT_HOUSE_3D_VIEWER_PREFERENCES;
+        canvas.removeHouseViews();
+        houseWritePort.resetHouse(resilientRedefinition.houseId);
+        houseDrawingDocumentPort.setViewer3D?.({...viewer, cameraPose: null});
+      },
+    } : undefined;
+    handleHouseTypeSelectedFromFlow(type, definition, replacement);
   };
 
 
@@ -289,14 +301,7 @@ export function useRacEditorController({onExit}: {onExit: () => void | Promise<v
     runHouseInsertion: runCanvasDocumentTransaction,
   });
 
-  const handleOpenHouseTypeSelector = useCallback(() => {
-    closeAllMenus();
-
-    if (shouldAutoInsertConfiguredHouse()) {
-      handleAddHouseView('top');
-      return;
-    }
-
+  const openInitialHouseSetup = useCallback(() => {
     if (settingsPort.getSettings().allowPilotiHeightDefinitionOnHouseInsert) {
       setPilotisSetupOpen(true);
       return;
@@ -304,7 +309,21 @@ export function useRacEditorController({onExit}: {onExit: () => void | Promise<v
 
     setSelectedSetupPilotiHeights(DEFAULT_HOUSE_PILOTI_HEIGHTS);
     setHouseTypeSelectorOpen(true);
-  }, [shouldAutoInsertConfiguredHouse, handleAddHouseView, closeAllMenus, settingsPort, setHouseTypeSelectorOpen, setPilotisSetupOpen]);
+  }, [settingsPort, setHouseTypeSelectorOpen, setPilotisSetupOpen]);
+
+  const handleOpenHouseTypeSelector = useCallback(() => {
+    closeAllMenus();
+    if (shouldAutoInsertConfiguredHouse()) {
+      handleAddHouseView('top');
+      return;
+    }
+    openInitialHouseSetup();
+  }, [shouldAutoInsertConfiguredHouse, handleAddHouseView, closeAllMenus, openInitialHouseSetup]);
+
+  const handlePilotisSetupClose = () => {
+    setResilientRedefinition(undefined);
+    setPilotisSetupOpen(false);
+  };
 
   const handlePilotisSetupConfirm = ({selectedHeights}: PilotisSetupResult) => {
     setSelectedSetupPilotiHeights(selectedHeights);
@@ -339,6 +358,7 @@ export function useRacEditorController({onExit}: {onExit: () => void | Promise<v
   }, [canvasRef]);
 
   const handleHouseTypeSelectorClose = useCallback(() => {
+    setResilientRedefinition(undefined);
     setHouseTypeSelectorOpen(false);
   }, [setHouseTypeSelectorOpen]);
 
@@ -515,6 +535,13 @@ export function useRacEditorController({onExit}: {onExit: () => void | Promise<v
       handleRestartDrawing,
       handleRedefineHouse: async () => {
         if (isEditorReadOnly || !activeHouse) return;
+        const definition = activeHouse.drawingDocument.house?.houseDefinition;
+        if (activeHouse.houseType === 'resiliente18' && definition) {
+          closeAllMenus();
+          setResilientRedefinition({definition, houseId: activeHouse.id});
+          openInitialHouseSetup();
+          return;
+        }
         await constructionSiteManagement.actions.resetHouseDefinition(activeHouse.id);
         handleOpenHouseTypeSelector();
       },
@@ -614,11 +641,12 @@ export function useRacEditorController({onExit}: {onExit: () => void | Promise<v
     handleFreeDrawPathCreated,
     onCanvasDocumentChange: handleCanvasDocumentChange,
     pilotisSetupOpen,
-    setPilotisSetupOpen,
+    handlePilotisSetupClose,
     handlePilotisSetupConfirm,
     houseTypeSelectorOpen,
     handleHouseTypeSelectorClose,
     handleHouseTypeSelected,
+    resilientToRedefine: resilientRedefinition?.definition,
     isResilientSetup: Boolean(pendingResilientSetup),
     selectedSetupPilotiHeights,
     nivelDefinitionOpen,

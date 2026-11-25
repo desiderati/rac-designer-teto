@@ -89,7 +89,7 @@ export class HouseAggregate {
       if (!isResilientDefinition(nextDefinition)) {
         throw new Error('Selecione um encaixe do banheiro e três janelas válidas para a Resiliente.');
       }
-      this.state.houseDefinition = {...nextDefinition, windows: [...nextDefinition.windows]};
+      this.state.houseDefinition = structuredClone(nextDefinition);
       for (const id of BATHROOM_PILOTI_IDS) {
         this.state.pilotis[id] ??= {...DEFAULT_HOUSE_PILOTI, isMaster: false};
       }

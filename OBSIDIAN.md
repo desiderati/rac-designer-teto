@@ -68,6 +68,10 @@ claramente estabelecida.
 - [docs/product-requirements/PRD-005-rodada-pos-release-rac.prd.assets/manual-validation-checklist.md](docs/product-requirements/PRD-005-rodada-pos-release-rac.prd.assets/manual-validation-checklist.md),
   para o checklist manual da rodada pós-release RAC
 
+- [PRD-006 — Moradia Resiliente de 18
+  m²](docs/product-requirements/PRD-006-moradia-resiliente-18m2.prd.md), para a entrega inicial e o
+  acesso à especificação aprovada do seletor visual
+
 - [docs/business-rules/README.md](docs/business-rules/README.md), para o índice de regras de negócio
   duráveis do editor RAC
 

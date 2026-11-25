@@ -158,6 +158,45 @@ describe('useCanvasHouseViewActions house insertion events', () => {
     }));
   });
 
+  it('confirma a redefinição para Emergencial pela orientação quando os níveis estão desativados', async () => {
+    const read = createHouseReadPort();
+    const write = createHouseWritePort();
+    const group = createGroup({height: 100, bounds: {left: 0, top: 0, width: 300, height: 100}, objects: []});
+    const createHouseViewGroup = vi.fn(() => group);
+    const runHouseInsertion = vi.fn(async (insert: () => void) => insert());
+    const prepare = vi.fn();
+    const intent = {kind: 'redefine', houseId: 'house-1'} as const;
+    const setNivelDefinitionOpen = vi.fn();
+    const {result} = renderHook(() => {
+      const [pendingViewType, setPendingViewType] = useState<HouseViewType | null>(null);
+      const [pendingNivelSide, setPendingNivelSide] = useState<HouseSide | null>(null);
+      const transitionToNivelRef = useRef(false);
+      return useCanvasHouseViewActions({
+        canvasRef: {current: {createHouseViewGroup}} as any,
+        getVisibleCenter: () => ({x: 0, y: 0}), closeAllMenus: vi.fn(), addObjectToCanvas: vi.fn(() => true),
+        onHouseDrawingChange: vi.fn(), houseReadPort: read, houseWritePort: write,
+        pendingViewType, setPendingViewType, sideSelectorMode: 'position',
+        setSideSelectorMode: vi.fn(), setHouseSideSlots: vi.fn(), pendingNivelSide, setPendingNivelSide,
+        niveisAppliedRef: {current: false}, transitionToNivelRef,
+        setSideSelectorOpen: vi.fn(), setNivelDefinitionOpen, runHouseInsertion,
+        shouldConfigureCornerPilotiNiveisOnHouseInsert: () => false,
+      });
+    });
+    act(() => result.current.handleHouseTypeSelected('tipo6', undefined, {intent, prepare}));
+    expect(write.setHouseType).not.toHaveBeenCalled();
+    expect(prepare).not.toHaveBeenCalled();
+    await act(async () => {
+      result.current.handleSideSelected('top');
+      result.current.handleSideSelectorClose();
+    });
+    expect(runHouseInsertion).toHaveBeenCalledExactlyOnceWith(expect.any(Function), intent);
+    expect(prepare).toHaveBeenCalledOnce();
+    expect(write.setHouseType).toHaveBeenCalledExactlyOnceWith('tipo6');
+    expect(write.autoAssignAllSides).toHaveBeenCalledExactlyOnceWith('front', 'top');
+    expect(write.applyInitialPilotiNiveis).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({piloti_0_0: {nivel: 0.2, isMaster: true}}));
+    expect(setNivelDefinitionOpen).not.toHaveBeenCalledWith(true);
+  });
+
   it('insere a planta preparada uma só vez sem reaplicar defaults ou reforços removidos', async () => {
     const read = createHouseReadPort();
     const write = createHouseWritePort();

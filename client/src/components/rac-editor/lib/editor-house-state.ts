@@ -30,9 +30,9 @@ export class EditorHouseState {
     this.persistence.save(this.houseAggregate?.toState() ?? null);
   }
 
-  reset(): void {
+  reset(houseId = createHouseId()): void {
     this.house = HouseAggregate.createInitialHouseState({
-      id: createHouseId(),
+      id: houseId,
       pilotiIds: getAllPilotiIds(),
       defaultPiloti: DEFAULT_HOUSE_PILOTI,
       defaultTerrainType: this.getDefaultTerrainType(),

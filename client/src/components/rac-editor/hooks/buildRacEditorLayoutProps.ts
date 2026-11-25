@@ -47,11 +47,12 @@ interface BuildRacEditorLayoutPropsArgs {
   handleFreeDrawPathCreated: LayoutProps['canvas']['onFreeDrawPathCreated'];
   onCanvasDocumentChange: LayoutProps['canvas']['onCanvasDocumentChange'];
   pilotisSetupOpen: LayoutProps['houseTypeSelector']['pilotisSetupOpen'];
-  setPilotisSetupOpen: (open: boolean) => void;
+  handlePilotisSetupClose: LayoutProps['houseTypeSelector']['onPilotisSetupClose'];
   handlePilotisSetupConfirm: LayoutProps['houseTypeSelector']['onPilotisSetupConfirm'];
   houseTypeSelectorOpen: LayoutProps['houseTypeSelector']['houseTypeSelectorOpen'];
   handleHouseTypeSelectorClose: LayoutProps['houseTypeSelector']['onHouseTypeSelectorClose'];
   handleHouseTypeSelected: LayoutProps['houseTypeSelector']['onHouseTypeSelected'];
+  resilientToRedefine?: LayoutProps['houseTypeSelector']['resilientToRedefine'];
   nivelDefinitionOpen: LayoutProps['houseTypeSelector']['nivelDefinitionOpen'];
   isResilientSetup: boolean;
   selectedSetupPilotiHeights: readonly number[];
@@ -181,11 +182,12 @@ export function buildRacEditorLayoutProps(args: BuildRacEditorLayoutPropsArgs): 
     },
     houseTypeSelector: {
       pilotisSetupOpen: args.pilotisSetupOpen,
-      onPilotisSetupClose: () => args.setPilotisSetupOpen(false),
+      onPilotisSetupClose: args.handlePilotisSetupClose,
       onPilotisSetupConfirm: args.handlePilotisSetupConfirm,
       houseTypeSelectorOpen: args.houseTypeSelectorOpen,
       onHouseTypeSelectorClose: args.handleHouseTypeSelectorClose,
       onHouseTypeSelected: args.handleHouseTypeSelected,
+      resilientToRedefine: args.resilientToRedefine,
       nivelDefinitionOpen: args.nivelDefinitionOpen,
       selectedSetupPilotiHeights: args.selectedSetupPilotiHeights,
       isResilientSetup: args.isResilientSetup,

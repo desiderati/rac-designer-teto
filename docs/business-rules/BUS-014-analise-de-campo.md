@@ -57,14 +57,16 @@ definição e a preparação da Análise de Campo para começar uma nova configu
 
 ## Configuração e retomada
 
-1. Na primeira definição, a pessoa escolhe as alturas disponíveis, se essa etapa estiver
-   habilitada, e o modelo da casa. Na Emergencial, escolhe o Tipo 3 ou 6 e a orientação. Na
-   Resiliente, escolhe a posição do banheiro, os painéis da porta e das três janelas e, em
-   seguida, a orientação da fachada frontal. Veja as [regras de vistas por modelo](BUS-003-vistas-por-tipo.md).
+1. Na primeira definição, a pessoa escolhe as alturas disponíveis, se essa etapa estiver habilitada,
+   e o modelo da casa. Na Emergencial, escolhe o Tipo 3 ou 6 e a orientação. Na Resiliente, escolhe
+   a porta, as três janelas, os ajustes, o banheiro e o caimento no [seletor em seis
+   etapas](../product-requirements/PRD-006-moradia-resiliente-18m2.prd.assets/visual-selector-spec.md)
+   compartilhado com o Canvas. Em seguida, escolhe a orientação da fachada frontal. [Regras de
+   vistas por modelo](BUS-003-vistas-por-tipo.md)
 
 2. O setup permanece em rascunho até concluir todas as etapas aplicáveis. Cancelar antes disso não
-   grava uma preparação parcial. Na Emergencial, a preferência de níveis permite pular a etapa
-   dos cantos. Na Resiliente, o assistente sempre percorre os quatro cantos e os quatro apoios do
+   grava uma preparação parcial. Na Emergencial, a preferência de níveis permite pular a etapa dos
+   cantos. Na Resiliente, o assistente sempre percorre os quatro cantos e os quatro apoios do
    banheiro antes de salvar. A [regra de níveis](BUS-004-piloti-nivel.md#inserção-inicial-da-casa)
    detalha a escolha do mestre e o cálculo dos demais níveis.
 
@@ -87,8 +89,9 @@ definição e a preparação da Análise de Campo para começar uma nova configu
 
 A casa preparada é inserida sem repetir modais, defaults ou cálculos iniciais. A planta deve
 reproduzir orientação, mestre, níveis, alturas e contraventamentos confirmados, inclusive remoções
-explícitas de reforços automáticos. Na Resiliente, a planta também recupera o lado do banheiro e
-os painéis escolhidos para a porta e as janelas.
+explícitas de reforços automáticos. Na Resiliente, a planta também reproduz o lado do banheiro, a
+passagem interna e o painel escolhido para a porta. Os apoios do banheiro aparecem como **BA1–BA4**
+na planta. A configuração salva das janelas é usada nas elevações e no 3D.
 
 O estado `fieldAnalysis.prepared` e as definições pendentes são consumidos somente quando a inclusão
 é salva com sucesso. A casa passa a `inserted`, sem pendências. Falha de gravação restaura o

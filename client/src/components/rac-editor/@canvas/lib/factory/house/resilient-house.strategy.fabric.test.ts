@@ -1,5 +1,5 @@
 import {describe, expect, it} from 'vitest';
-import {Polyline, util, type Canvas} from 'fabric';
+import {Line, Polyline, Text, util, type Canvas} from 'fabric';
 import {
   BATHROOM_PILOTI_IDS, DEFAULT_RESILIENT_DEFINITION, getResilientGeometry, getResilientPanels, type ResilientDefinition,
 } from '@/shared/types/resilient-house.ts';
@@ -19,6 +19,34 @@ const pilotis = Object.fromEntries(geometry.supports.map(({id}) => [id, DEFAULT_
 const initial = {canvas, houseType: 'resiliente18', houseDefinition: DEFAULT_RESILIENT_DEFINITION, pilotis, terrainType: 1} as const;
 
 describe('vistas Fabric da Casa Resiliente', () => {
+  it('mostra somente a porta e a passagem na planta com os pilotis do banheiro rotulados BA1 a BA4', () => {
+    const params = {...initial, frontSide: 'left', instanceId: 'top', viewType: 'top'} as const;
+    const group = createConfiguredHouseViewGroup(params);
+    const alternate = createConfiguredHouseViewGroup({
+      ...params, houseDefinition: {...DEFAULT_RESILIENT_DEFINITION, windows: ['left-1', 'left-3', 'right-5']},
+    });
+    const parts = getCanvasGroupObjects(group);
+    expect(group.toObject()).toEqual(alternate.toObject());
+    expect(parts.some((part) => part.stroke === '#1587ab' || part.fill === '#eff9fc')).toBe(false);
+    expect(parts.filter((part) => part instanceof Text && ['Pia', 'Vaso', 'Box'].includes(part.text))).toHaveLength(0);
+    expect(parts.filter((part) => part.isTopDoorMarker)).toHaveLength(1);
+
+    const bodyCenter = parts.find((part) => part.isHouseBody)!.getRelativeCenterPoint();
+    const dockingWallX = bodyCenter.x + geometry.body.width * HOUSE_DEFAULTS.viewScale / 2;
+    const dockingWallParts = parts.filter((part) => part instanceof Line && Math.abs(part.getRelativeCenterPoint().x - dockingWallX) < 0.01);
+    expect(dockingWallParts.length).toBeGreaterThan(0);
+    expect(dockingWallParts.every((part) => {
+      const distanceFromPassageCenter = Math.abs(part.getRelativeCenterPoint().y - bodyCenter.y);
+      return distanceFromPassageCenter - part.height / 2 >= 40 * HOUSE_DEFAULTS.viewScale - 0.01;
+    })).toBe(true);
+
+    expect(parts.filter((part) => part.isPilotiNameLabel).map((part) => [part.pilotiId, part instanceof Text ? part.text : null]))
+      .toEqual(expect.arrayContaining([
+        ['piloti_0_0', 'A1'],
+        ['bathroom_1', 'BA1'], ['bathroom_2', 'BA2'], ['bathroom_3', 'BA3'], ['bathroom_4', 'BA4'],
+      ]));
+  });
+
   it.each(['left', 'right'] as const)('orienta entrada e banheiro para %s sem mover IDs do terreno', (frontSide) => {
     const group = createConfiguredHouseViewGroup({...initial, frontSide, instanceId: 't-1', viewType: 'top'});
     const parts = getCanvasGroupObjects(group);
@@ -37,6 +65,35 @@ describe('vistas Fabric da Casa Resiliente', () => {
     expect(Math.sign(bathroom.left - bodyCenter.x)).toBe(sign);
     expect(soil.left - bodyCenter.x).toBeCloseTo(-125);
     expect(soil.top - bodyCenter.y).toBeCloseTo(-67.5);
+  });
+
+  it('mantém a passagem frontal na posição escolhida e representa o caimento nas elevações', () => {
+    const houseDefinition: ResilientDefinition = {
+      ...DEFAULT_RESILIENT_DEFINITION,
+      bathroomDock: 'front', bathroomSlot: 0, adjustments: {front: 0, rear: 2},
+      doorPanel: 'rear-1', windows: ['left-1', 'right-2', 'right-5'], roofSlope: 'right',
+    };
+    const params = {...initial, frontSide: 'left', houseDefinition} as const;
+    const top = createConfiguredHouseViewGroup({...params, instanceId: 'top', viewType: 'top'});
+    const parts = getCanvasGroupObjects(top);
+    const body = parts.find((part) => part.isHouseBody)!.getRelativeCenterPoint();
+    const scale = HOUSE_DEFAULTS.viewScale;
+    const wallX = body.x - 305 * scale;
+    const passageY = body.y - 28 * scale;
+    const dockingWall = parts.filter((part) => part instanceof Line && Math.abs(part.getRelativeCenterPoint().x - wallX) < 0.01);
+    expect(dockingWall.length).toBeGreaterThan(0);
+    for (const part of dockingWall) {
+      const center = part.getRelativeCenterPoint();
+      expect(Math.abs(center.y - passageY) - part.height / 2).toBeGreaterThanOrEqual(40 * scale - 0.01);
+    }
+
+    const elevationParams = {...params, instanceId: 'side2', viewType: 'side2'} as const;
+    const lowSide = createConfiguredHouseViewGroup(elevationParams);
+    const highSide = createConfiguredHouseViewGroup({...elevationParams, houseDefinition: {...houseDefinition, roofSlope: 'left'}});
+    const eaves = (group: CanvasGroup) => getCanvasGroupObjects(group).filter((part) => part instanceof Line && part.width > 100);
+    expect(eaves(highSide)).toHaveLength(0);
+    expect(eaves(lowSide)).toHaveLength(1);
+    expect(eaves(lowSide)[0].width).toBeCloseTo(610 * scale);
   });
 
   it('gera a escada na entrada com apenas a planta e restaura o desenho completo', async () => {

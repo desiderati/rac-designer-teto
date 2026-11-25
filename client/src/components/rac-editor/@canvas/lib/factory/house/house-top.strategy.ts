@@ -156,7 +156,7 @@ export function createHouseTop(canvas: FabricCanvas): CanvasGroup {
 }
 
 export function createHouseTopPilotis(
-  supports: readonly {id: string; x: number; y: number; labelAbove: boolean}[],
+  supports: readonly {id: string; x: number; y: number; labelAbove: boolean; label?: string}[],
   s: number,
   rad: number,
 ): CanvasObject[] {
@@ -165,7 +165,7 @@ export function createHouseTopPilotis(
   const defaultIsMaster = DEFAULT_HOUSE_PILOTI.isMaster;
   const defaultNivel = DEFAULT_HOUSE_PILOTI.nivel;
 
-  for (const {id: pilotiId, x, y, labelAbove} of supports) {
+  for (const {id: pilotiId, x, y, labelAbove, label} of supports) {
     // Invisible hit area for mobile (larger touch target)
     const hitArea = new Circle({
       radius: rad * 2,
@@ -245,7 +245,7 @@ export function createHouseTopPilotis(
     nivelTextObj.isPilotiNivelText = true;
 
     const nameLabelOffset = rad + PILOTI_STYLE.nameLabelOffsetTopView * s;
-    const nameLabel = new Text(getPilotiName(pilotiId), {
+    const nameLabel = new Text(label ?? getPilotiName(pilotiId), {
       fontSize: PILOTI_STYLE.nameFontSizeTopView * s,
       fontFamily: CANVAS_STYLE.fontFamily,
       fontWeight: 'bold',

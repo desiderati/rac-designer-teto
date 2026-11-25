@@ -1,4 +1,5 @@
 import {HouseAggregate} from '@/domain/house/house.aggregate.ts';
+import {getResilientLevelLayoutIssue} from '@/domain/house/use-cases/resilient-entry-access.ts';
 import {applyPilotiPatch, recalculateRecommendedPilotiData} from '@/domain/house/use-cases/house-piloti.use-case.ts';
 import {
   collectAutoContraventamentoRowsByColumn,
@@ -89,6 +90,9 @@ export function configureHouseFieldAnalysis(draft: HouseFieldAnalysisDraft, inpu
   next.house.pilotis = recalculateRecommendedPilotiData({
     pilotis: next.house.pilotis, defaultPiloti: DEFAULT_HOUSE_PILOTI, availableHeights: next.selectedPilotiHeights,
   });
+  const definition = next.house.houseDefinition;
+  const issue = definition && getResilientLevelLayoutIssue(definition, next.house.pilotis, input.initialSide);
+  if (issue) throw new Error(issue);
   next.contraventamentos = reconcileFieldAnalysisContraventamentos(next.house.pilotis, []);
   return next;
 }
@@ -214,4 +218,7 @@ export function validateHouseFieldAnalysisDraft(draft: HouseFieldAnalysisDraft):
     || !normalizeHouseFieldAnalysis({status: 'prepared', contraventamentos: draft.contraventamentos})) {
     throw new Error('A configuração da Análise de Campo é inválida. Revise os dados antes de salvar.');
   }
+  const definition = draft.house.houseDefinition;
+  const issue = definition && getResilientLevelLayoutIssue(definition, draft.house.pilotis, side);
+  if (issue) throw new Error(issue);
 }

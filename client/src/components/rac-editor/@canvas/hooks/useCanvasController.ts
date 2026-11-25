@@ -9,6 +9,7 @@ import {useCanvasTools} from '@/components/rac-editor/@canvas/hooks/useCanvasToo
 import type {useHouseTypeFlow} from '@/components/rac-editor/@modals/hooks/useHouseTypeFlow.ts';
 import type {CanvasHouseRuntimeHandle} from '@/components/rac-editor/@canvas/ports/CanvasHouseRuntimeHandle.ts';
 import {createHouseFieldAnalysisDraft} from '@/components/construction-site/lib/house-field-analysis.ts';
+import type {HouseDrawingSaveIntent} from '@/components/rac-editor/lib/construction-site-session.ts';
 
 type HouseTypeFlowState = Pick<
   ReturnType<typeof useHouseTypeFlow>,
@@ -60,7 +61,7 @@ interface UseRacEditorCanvasControllerArgs extends HouseTypeFlowState {
   setNivelDefinitionOpen: Dispatch<SetStateAction<boolean>>;
   onHouseDrawingChange: () => void;
   selectedSetupPilotiHeights?: readonly number[];
-  runHouseInsertion?: (insert: () => void) => Promise<void>;
+  runHouseInsertion?: (insert: () => void, intent?: HouseDrawingSaveIntent) => Promise<void>;
 }
 
 /**

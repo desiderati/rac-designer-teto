@@ -58,6 +58,52 @@ describe('Análise de Campo: preparação persistida e domínio', () => {
     expect(getHousePresentationStatus(createConstructionSiteSession(storage).getActiveHouse())).toBe('initial');
   });
 
+  it.each(['resiliente18', 'tipo6'] as const)('substitui a Resiliente por %s e limpa o histórico na mesma gravação', (houseType) => {
+    const {session, storage, site, house, draft} = setup();
+    const siteId = site.constructionSite.id;
+    const resilient = configureHouseFieldAnalysis(draft, {
+      houseType: 'resiliente18', houseDefinition: DEFAULT_RESILIENT_DEFINITION,
+      initialSide: 'left', selectedPilotiHeights: [...DEFAULT_HOUSE_PILOTI_HEIGHTS],
+    });
+    session.saveHouseFieldAnalysis(siteId, house.id, resilient);
+    const originalDocument = session.getActiveHouseDrawingDocument()!;
+    originalDocument.house.views.top.push({instanceId: 'top_original'});
+    originalDocument.canvas.objects.push({id: 'top_original', kind: 'house', shape: 'group'},
+      {id: 'tree', kind: 'element', shape: 'circle', geometry: {left: 31, top: 42}});
+    session.saveActiveHouseDrawingDocument(originalDocument);
+    session.markHouseRacPrinted(house.id);
+    const before = structuredClone(house);
+    expect(before).toMatchObject({status: 'rac_printed', hasRacBeenPrinted: true, fieldAnalysis: {status: 'inserted'}});
+    expect(before.lastRacExportedAt).toBeDefined();
+
+    const newDocument = session.getActiveHouseDrawingDocument()!;
+    const newSetup = houseType === 'tipo6' ? configureHouseFieldAnalysis(draft, {
+      houseType, initialSide: 'top', selectedPilotiHeights: [...DEFAULT_HOUSE_PILOTI_HEIGHTS],
+    }) : resilient;
+    newDocument.house = {...newSetup.house, id: house.id,
+      views: {...newSetup.house.views, top: [{instanceId: 'top_new'}]}};
+    newDocument.canvas.objects[0] = {id: 'top_new', kind: 'house', shape: 'group'};
+    const intent = {kind: 'redefine', houseId: house.id} as const;
+
+    const writesBefore = storage.write.mock.calls.length;
+    expect(() => session.saveActiveHouseDrawingDocument(newDocument, {...intent, houseId: 'outra-casa'})).toThrow('ativa');
+    expect(storage.write).toHaveBeenCalledTimes(writesBefore);
+    storage.write.mockImplementationOnce(() => {throw new Error('falha');});
+    expect(() => session.saveActiveHouseDrawingDocument(newDocument, intent)).toThrow('falha');
+    expect(house).toEqual(before);
+    expect(createConstructionSiteSession(storage).getActiveHouse()).toEqual(before);
+
+    session.saveActiveHouseDrawingDocument(newDocument, intent);
+    expect(storage.write).toHaveBeenCalledTimes(writesBefore + 2);
+    const saved = createConstructionSiteSession(storage).getActiveHouse();
+    expect(saved).toMatchObject({id: house.id, houseType, status: 'draft', hasRacBeenPrinted: false,
+      hasHouseBeenDefined: true, version: before.version + 1});
+    expect(saved.lastRacExportedAt).toBeUndefined();
+    expect(saved.fieldAnalysis).toBeUndefined();
+    expect(saved.drawingDocument.canvas.objects).toEqual([newDocument.canvas.objects[0], before.drawingDocument.canvas.objects[1]]);
+    expect(saved.drawingDocument.house?.views.top).toEqual([{instanceId: 'top_new'}]);
+  });
+
   it('conserva a pose ao reabrir a mesma casa e restaura o enquadramento padrão ao redefini-la', () => {
     const {session, storage, site, house, draft} = setup();
     const siteId = site.constructionSite.id;

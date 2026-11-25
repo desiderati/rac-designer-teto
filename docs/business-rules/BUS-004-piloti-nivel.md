@@ -51,10 +51,10 @@ alturas dos pilotis. Essa preferência pertence ao editor/usuário e não ao reg
 
 ## Inserção inicial da casa
 
-1. Na primeira definição da casa, os níveis dos quatro cantos determinam por interpolação os
-   níveis dos oito apoios intermediários do corpo principal. Na Resiliente, cada um dos quatro
-   apoios adicionais do banheiro tem nível próprio. A altura inicial de cada piloti é calculada
-   a partir do seu nível e das alturas disponíveis.
+1. Na primeira definição da casa, os níveis dos quatro cantos determinam por interpolação os níveis
+   dos oito apoios intermediários do corpo principal. Na Resiliente, cada um dos quatro apoios
+   adicionais do banheiro tem nível próprio. A altura inicial de cada piloti é calculada a partir do
+   seu nível e das alturas disponíveis.
 
 2. Essa regra independe da preferência global de edição manual/automática do editor.
 
@@ -66,11 +66,11 @@ alturas dos pilotis. Essa preferência pertence ao editor/usuário e não ao reg
 5. A configuração `Configurar o nível dos pilotis dos cantos ao inserir uma casa` vem ativada por
    padrão. Na Emergencial, ela controla a exibição da etapa de níveis dos quatro cantos. Na
    Resiliente, o assistente sempre percorre `A1`, `A4`, `C1`, `C4` e, em seguida, `Banheiro 1` a
-   `Banheiro 4`. Para concluir, é preciso visitar os oito apoios e escolher o mestre entre os
-   quatro cantos do corpo principal.
+   `Banheiro 4`. Na planta, esses quatro apoios aparecem como `BA1` a `BA4`. Para concluir, é
+   preciso visitar os oito apoios e escolher o mestre entre os quatro cantos do corpo principal.
 
-6. Quando essa configuração está desativada, a Emergencial é inserida com o piloti mestre `A1` e os cantos
-   `A1`, `A4`, `C1` e `C4` com nível `0.20 m`.
+6. Quando essa configuração está desativada, a Emergencial é inserida com o piloti mestre `A1` e os
+   cantos `A1`, `A4`, `C1` e `C4` com nível `0.20 m`.
 
 7. A configuração `Permitir a definição das alturas dos pilotis ao inserir uma casa` vem desativada
    por padrão.
@@ -105,9 +105,9 @@ alturas dos pilotis. Essa preferência pertence ao editor/usuário e não ao reg
 
 2. Ao confirmar alteração, o valor deve ser aplicado imediatamente.
 
-3. No modo automático, os controles de nível ficam desabilitados nos apoios intermediários do
-   corpo principal. Os botões de tamanho continuam habilitados. A redução da altura escolhida
-   respeita o limite `nível <= altura / 2`.
+3. No modo automático, os controles de nível ficam desabilitados nos apoios intermediários do corpo
+   principal. Os botões de tamanho continuam habilitados. A redução da altura escolhida respeita o
+   limite `nível <= altura / 2`.
 
 4. Ao alterar o nível pelo slider ou pela digitação no modo manual:
     - a altura atual do piloti é preservada;
@@ -122,8 +122,8 @@ alturas dos pilotis. Essa preferência pertence ao editor/usuário e não ao reg
 
 6. A modal de edição de piloti exibe as 8 alturas habilitadas para a casa em 2 linhas de 4 opções.
 
-7. Tipo, mestre, altura, nível e contraventamento ficam visíveis nos dois modos. A escolha do
-   mestre é restrita aos quatro cantos do corpo principal.
+7. Tipo, mestre, altura, nível e contraventamento ficam visíveis nos dois modos. A escolha do mestre
+   é restrita aos quatro cantos do corpo principal.
 
 8. Ao abrir a modal em modo manual e ao navegar entre pilotis, o campo de nível recebe foco. Em modo
    automático, o foco respeita o bloqueio do campo. Na definição inicial da casa, o nível é editável

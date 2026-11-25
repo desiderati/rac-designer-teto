@@ -1,8 +1,11 @@
-import type {HouseSide} from '@/shared/types/house.ts';
-import type {ResilientFace, ResilientPanel} from '@/shared/types/resilient-house.ts';
+import type {HouseSide} from '../types/house.ts';
+import {BATHROOM_PILOTI_IDS, isResilientShortFace, type ResilientFace, type ResilientPanel} from '../types/resilient-house.ts';
 
-export function isResilientShortFace(face: ResilientFace): boolean {
-  return face === 'front' || face === 'rear';
+export {isResilientShortFace};
+
+export function getBathroomPilotiPlanLabel(id: string): string | undefined {
+  const index = BATHROOM_PILOTI_IDS.findIndex((bathroomId) => bathroomId === id);
+  return index >= 0 ? `BA${index + 1}` : undefined;
 }
 
 export function getResilientPlanSide(face: ResilientFace, frontSide?: HouseSide): HouseSide {

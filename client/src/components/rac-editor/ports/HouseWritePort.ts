@@ -49,7 +49,7 @@ export interface HouseLifecycleWritePort {
   refreshElevationNivelLabelsForCurrentSettings(): void;
 
   /** Reinicia o estado lógico da casa e suas projeções de runtime conhecidas. */
-  resetHouse(): void;
+  resetHouse(houseId?: string): void;
 }
 
 /**

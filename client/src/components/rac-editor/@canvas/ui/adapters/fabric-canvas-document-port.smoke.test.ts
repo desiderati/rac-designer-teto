@@ -45,6 +45,59 @@ function createCanvasObject(props: Record<string, unknown>): TestCanvasObject {
 }
 
 describe('fabric-canvas-document-port.ts', () => {
+  it('atualiza os detalhes de uma planta Resiliente salva sem mover o grupo nem apagar anotações', async () => {
+    const canvas = {
+      clear: vi.fn(),
+      loadFromJSON: vi.fn().mockResolvedValue(undefined),
+      getObjects: vi.fn(() => []),
+      renderAll: vi.fn(),
+      requestRenderAll: vi.fn(),
+    };
+    const staticDetail = {selectable: false, evented: false};
+    const window = {
+      id: 'window', kind: 'line', shape: 'line', geometry: {x1: 0, x2: 8},
+      style: {...staticDetail, stroke: '#1587ab', strokeWidth: HOUSE_2D_STYLE.outlineStrokeWidth + 1},
+    };
+    const userText = {id: 'annotation', kind: 'text', shape: 'text', text: 'Pia', style: staticDetail};
+    const document = {
+      schemaVersion: HOUSE_DRAWING_CANVAS_SCHEMA_VERSION,
+      objects: [{
+        id: 'plan', kind: 'house', shape: 'group', geometry: {left: 169, top: 87, angle: 11, scaleX: 1.4},
+        metadata: {houseViewType: 'top', houseInstanceId: 'existing-top'},
+        children: [
+          ...[1, 2, 3, 4].map((index) => ({
+            id: `label-${index}`, kind: 'pilotiNameLabel', shape: 'text', text: `Banheiro ${index}`,
+            metadata: {isPilotiNameLabel: true, pilotiId: `bathroom_${index}`},
+          })),
+          window,
+          {id: 'fixture', kind: 'rect', shape: 'rect', style: {...staticDetail, fill: '#eff9fc'}},
+          {id: 'fixture-label', kind: 'text', shape: 'text', text: 'Pia', style: staticDetail},
+          {id: 'door', kind: 'group', shape: 'group', metadata: {isTopDoorMarker: true}},
+        ],
+      }, userText],
+    } satisfies HouseDrawingCanvasDocument;
+
+    await expect(createFabricCanvasDocumentPort(canvas as never).loadCanvasDocument(document)).resolves.toBe(true);
+
+    expect(canvas.loadFromJSON).toHaveBeenCalledWith({objects: [
+      expect.objectContaining({
+        editorObjectId: 'plan', left: 169, top: 87, angle: 11, scaleX: 1.4, houseInstanceId: 'existing-top',
+        objects: [
+          ...[1, 2, 3, 4].map((index) => expect.objectContaining({
+            editorObjectId: `label-${index}`, text: `BA${index}`, pilotiId: `bathroom_${index}`,
+          })),
+          expect.objectContaining({
+            editorObjectId: 'window', x1: 0, x2: 8,
+            stroke: HOUSE_2D_STYLE.outlineStrokeColor, strokeWidth: HOUSE_2D_STYLE.outlineStrokeWidth,
+          }),
+          expect.objectContaining({editorObjectId: 'door', isTopDoorMarker: true}),
+        ],
+      }),
+      expect.objectContaining({editorObjectId: 'annotation', text: 'Pia'}),
+    ]});
+    expect(window.style.stroke).toBe('#1587ab');
+  });
+
   it('sinaliza omissão de imagem externa para evitar cache de captura incompleta', async () => {
     vi.spyOn(FabricImage, 'fromURL').mockRejectedValueOnce(new Error('imagem temporariamente indisponível'));
     const source = {

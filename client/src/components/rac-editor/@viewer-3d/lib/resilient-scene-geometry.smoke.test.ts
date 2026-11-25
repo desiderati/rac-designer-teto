@@ -1,7 +1,26 @@
 import {describe, expect, it} from 'vitest';
 import {DEFAULT_HOUSE_PILOTI} from '@/shared/types/house.ts';
-import {DEFAULT_RESILIENT_DEFINITION, type ResilientDefinition} from '@/shared/types/resilient-house.ts';
-import {buildResilientScenePlan, buildResilientStairs, placeResilientStairs} from './resilient-scene-geometry.ts';
+import {BATHROOM_PILOTI_IDS, DEFAULT_RESILIENT_DEFINITION, DEFAULT_RESILIENT_LAYOUT, type ResilientDefinition} from '@/shared/types/resilient-house.ts';
+import {PILOTI_BASE_HEIGHT_PX, PILOTI_TOP_Y} from './constants.ts';
+import {buildResilientScenePlan, buildResilientStairs, createResilientTerrainHeight, placeResilientStairs} from './resilient-scene-geometry.ts';
+
+describe('Terreno 3D da Resiliente', () => {
+  it('estende o terreno até o anexo deslocado e mantém seus níveis depois de girar', () => {
+    const plan = buildResilientScenePlan(DEFAULT_RESILIENT_LAYOUT, true);
+    expect(plan.bathroomCenter).toEqual([-45.75, -52.75]);
+    expect(plan.bounds).toEqual({x: 0, z: -15.25, width: 152.5, depth: 105.5});
+    const pilotis = Object.fromEntries(BATHROOM_PILOTI_IDS.map((id, index) =>
+      [id, {...DEFAULT_HOUSE_PILOTI, nivel: 0.2 + index * 0.1}],
+    ));
+    const heightAt = createResilientTerrainHeight(plan.supports, pilotis);
+    for (const id of BATHROOM_PILOTI_IDS) {
+      const [x, z] = plan.supportXYZ.get(id)!;
+      expect(Math.abs(x - plan.bounds.x)).toBeLessThan(plan.bounds.width / 2);
+      expect(Math.abs(z - plan.bounds.z)).toBeLessThan(plan.bounds.depth / 2);
+      expect(heightAt(x, z)).toBeCloseTo(PILOTI_TOP_Y - pilotis[id].nivel * PILOTI_BASE_HEIGHT_PX);
+    }
+  });
+});
 
 describe('Escada 3D da Resiliente', () => {
   it('ancora no painel da lateral longa e usa o nível do lado físico após girar', () => {

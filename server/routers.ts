@@ -1,4 +1,6 @@
 import {isResilientDefinition} from '../client/src/shared/types/resilient-house.ts';
+import {getResilientLevelLayoutIssue} from '../client/src/domain/house/use-cases/resilient-entry-access.ts';
+import type {HouseState} from '../client/src/shared/types/house.ts';
 import { TRPCError } from '@trpc/server';
 import { z } from 'zod';
 import { COOKIE_NAME } from '@shared/const';
@@ -81,9 +83,13 @@ const CONSTRUCTION_SITE_STATE_SHAPE = z.object({
     }),
     version: z.number(), createdAt: z.string(), updatedAt: z.string(),
   }).refine(record => {
-    const house = record.drawingDocument.house as {houseType?: unknown; houseDefinition?: unknown} | null;
+    const house = record.drawingDocument.house as Partial<HouseState> | null;
     if (record.houseType === 'resiliente18') {
-      return house?.houseType === record.houseType && isResilientDefinition(house.houseDefinition);
+      const definition = house?.houseDefinition;
+      return house?.houseType === record.houseType && isResilientDefinition(definition)
+        // O slot seleciona o catálogo atual, que exige também os ajustes e o caimento.
+        && definition.bathroomSlot !== undefined && typeof definition.doorPanel === 'string'
+        && !getResilientLevelLayoutIssue(definition, house.pilotis ?? {}, house.preAssignedSides?.front);
     }
     return house?.houseType !== 'resiliente18' && house?.houseDefinition === undefined;
   }, 'Definição da Moradia Resiliente inválida.')),

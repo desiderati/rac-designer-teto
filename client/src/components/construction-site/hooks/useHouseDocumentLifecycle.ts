@@ -4,6 +4,7 @@ import type {CanvasDocumentHandle} from '@/components/rac-editor/@canvas/ports/C
 import type {CanvasHistoryHandle} from '@/components/rac-editor/@canvas/ports/CanvasHistoryHandle.ts';
 import type {HouseDocumentSaveStatus} from '@/components/rac-editor/ports/HouseDocumentSaveStatus.ts';
 import type {HouseDrawingDocument} from '@/shared/types/house-drawing-document.ts';
+import type {HouseDrawingSaveIntent} from '@/components/rac-editor/lib/construction-site-session.ts';
 
 const DOCUMENT_SAVE_DEBOUNCE_MS = 400;
 const DOCUMENT_SAVE_SPINNER_MIN_MS = 300;
@@ -376,7 +377,7 @@ export function useHouseDocumentLifecycle({
     runDocumentMutation(select, {forceSave: false})
   ), [runDocumentMutation]);
 
-  const runCanvasDocumentTransaction = useCallback((mutate: () => void) => {
+  const runCanvasDocumentTransaction = useCallback((mutate: () => void, intent?: HouseDrawingSaveIntent) => {
     const startedWithActiveLoad = activeDocumentLoadRef.current;
     return runDocumentTransition(async () => {
       // A casa preparada pode aparecer antes de uma hidratação Fabric lenta
@@ -408,13 +409,20 @@ export function useHouseDocumentLifecycle({
       await waitForDocumentLoads();
       await flushActiveHouseDocumentSave();
       const previous = constructionSiteManagementPort.getActiveHouseDrawingDocument();
+      if (intent && previous?.house.id !== intent.houseId) {
+        throw new Error('A casa a redefinir não está mais ativa.');
+      }
       fieldAnalysisOpenRef.current = true;
       try {
         mutate();
         const canvasDocument = canvasRef?.current?.createDocumentPort()?.exportCanvasDocument();
         const document = canvasDocument && houseDrawingDocumentPort.exportHouseDrawingDocument(canvasDocument);
         if (!document) throw new Error('Não foi possível salvar o desenho da casa.');
-        constructionSiteManagementPort.saveActiveHouseDrawingDocument(document);
+        if (intent) {
+          constructionSiteManagementPort.saveActiveHouseDrawingDocument(document, intent);
+        } else {
+          constructionSiteManagementPort.saveActiveHouseDrawingDocument(document);
+        }
         acknowledgeActiveHouseDocumentSaved();
         canvasRef?.current?.saveHistory({notifyDocumentChange: false});
       } catch (error) {

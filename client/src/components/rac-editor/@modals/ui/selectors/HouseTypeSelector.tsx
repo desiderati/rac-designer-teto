@@ -10,13 +10,14 @@ interface HouseTypeSelectorProps {
   isOpen: boolean;
   onClose: () => void;
   onSelectType: (type: HouseType, definition?: ResilientDefinition) => void;
+  resilientToRedefine?: ResilientDefinition;
 }
 
 export function HouseTypeSelector({isOpen, ...props}: HouseTypeSelectorProps) {
   return isOpen ? <OpenHouseTypeSelector {...props}/> : null;
 }
 
-function OpenHouseTypeSelector({onClose, onSelectType}: Omit<HouseTypeSelectorProps, 'isOpen'>) {
+function OpenHouseTypeSelector({onClose, onSelectType, resilientToRedefine}: Omit<HouseTypeSelectorProps, 'isOpen'>) {
   const [step, setStep] = useState<'model' | 'emergency' | 'resilient'>('model');
   const handleSelect = (type: HouseType, definition?: ResilientDefinition) => {
     onSelectType(type, definition);
@@ -24,7 +25,8 @@ function OpenHouseTypeSelector({onClose, onSelectType}: Omit<HouseTypeSelectorPr
   };
 
   if (step === 'resilient') {
-    return <ResilientHouseSetup onClose={onClose} onConfirm={(definition) => handleSelect('resiliente18', definition)}/>;
+    return <ResilientHouseSetup onClose={onClose} initialDefinition={resilientToRedefine}
+      onConfirm={(definition) => handleSelect('resiliente18', definition)}/>;
   }
 
   if (step === 'emergency') {

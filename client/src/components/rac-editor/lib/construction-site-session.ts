@@ -1,4 +1,5 @@
 import {HouseAggregate} from '@/domain/house/house.aggregate.ts';
+import {getResilientLevelLayoutIssue} from '@/domain/house/use-cases/resilient-entry-access.ts';
 import {DEFAULT_HOUSE_3D_VIEWER_PREFERENCES} from '@/shared/config.ts';
 import type {HouseFieldAnalysisDraft} from '@/shared/types/house-field-analysis.ts';
 import {createHouseFieldAnalysisDraft, getHouseFieldAnalysisDisabledReason, hasPersistedHouseView, normalizeHouseFieldAnalysis, validateHouseFieldAnalysisDraft} from '@/components/construction-site/lib/house-field-analysis.ts';
@@ -77,6 +78,11 @@ export interface ConstructionSiteSessionStoragePort {
   resume?(): void;
 }
 
+export interface HouseDrawingSaveIntent {
+  kind: 'redefine';
+  houseId: string;
+}
+
 export interface ConstructionSiteSessionPort {
   resetHouseDefinition(houseId: string): void;
   getHouseFieldAnalysis(constructionSiteId: string, houseId: string): HouseFieldAnalysisDraft;
@@ -117,7 +123,7 @@ export interface ConstructionSiteSessionPort {
   updateActiveHouseSiteAssessment(input: Partial<SiteAssessment>): void;
   updateActiveHouseConfiguration(input: UpdateHouseConfigurationInput): void;
   updateActiveHouseExtraMaterials(input: UpdateHouseExtraMaterialsInput): void;
-  saveActiveHouseDrawingDocument(document: HouseDrawingDocument): void;
+  saveActiveHouseDrawingDocument(document: HouseDrawingDocument, intent?: HouseDrawingSaveIntent): void;
   getActiveHouseDrawingDocument(): HouseDrawingDocument | null;
   setActiveFamilyName(name: string): void;
   setActiveHouseSelectedPilotiHeights(heights: number[]): void;
@@ -937,11 +943,17 @@ class ConstructionSiteSession implements ConstructionSiteSessionPort {
     this.touchActiveHouse();
   }
 
-  saveActiveHouseDrawingDocument(document: HouseDrawingDocument): void {
+  saveActiveHouseDrawingDocument(document: HouseDrawingDocument, intent?: HouseDrawingSaveIntent): void {
     const house = this.getEditableActiveHouseOrNull();
+    if (intent?.kind === 'redefine' && house?.id !== intent.houseId) {
+      throw new Error('A casa está bloqueada para redefinição ou não está mais ativa.');
+    }
     if (!house) return;
     const family = this.getActiveFamily();
-    if (this.isActiveHouseDrawingDocumentUnchanged(house, family, document)) return;
+    if (!intent && this.isActiveHouseDrawingDocumentUnchanged(house, family, document)) return;
+    const definition = document.house.houseDefinition;
+    const issue = definition && getResilientLevelLayoutIssue(definition, document.house.pilotis, document.house.preAssignedSides.front);
+    if (issue) throw new Error(issue);
     const now = new Date().toISOString();
     const previousHouse = cloneConstructionSiteValue(house);
     const previousFamilyName = family.name;
@@ -967,7 +979,12 @@ class ConstructionSiteSession implements ConstructionSiteSessionPort {
     house.version += 1;
     family.name = document.setup.familyName || family.name;
     this.state.constructionSite.updatedAt = now;
-    if (house.fieldAnalysis?.status === 'prepared' && hasPersistedHouseView(house)) {
+    if (intent?.kind === 'redefine') {
+      house.status = 'draft';
+      house.hasRacBeenPrinted = false;
+      delete house.lastRacExportedAt;
+      delete house.fieldAnalysis;
+    } else if (house.fieldAnalysis?.status === 'prepared' && hasPersistedHouseView(house)) {
       house.fieldAnalysis = {status: 'inserted', contraventamentos: []};
     }
     if (previousHouse.houseType || house.houseType || hasPersistedHouseView(house)) house.hasHouseBeenDefined = true;
@@ -977,6 +994,7 @@ class ConstructionSiteSession implements ConstructionSiteSessionPort {
     } catch (error) {
       delete house.fieldAnalysis;
       delete house.hasHouseBeenDefined;
+      if (intent?.kind === 'redefine') delete house.hasRacBeenPrinted;
       Object.assign(house, previousHouse);
       family.name = previousFamilyName;
       this.state.constructionSite.updatedAt = previousSiteUpdatedAt;

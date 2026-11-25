@@ -3,6 +3,7 @@ import type {
   CreateHouseInput,
   CreateMonitorInput,
   ConstructionSiteSessionPort,
+  HouseDrawingSaveIntent,
   UpdateConstructionSiteInput,
   UpdateFamilyInput,
   UpdateHouseConfigurationInput,
@@ -197,8 +198,8 @@ export class EditorHouseConstructionSiteBridge {
     this.args.notify();
   }
 
-  saveActiveHouseDrawingDocument(document: HouseDrawingDocument): void {
-    this.session.saveActiveHouseDrawingDocument(document);
+  saveActiveHouseDrawingDocument(document: HouseDrawingDocument, intent?: HouseDrawingSaveIntent): void {
+    this.session.saveActiveHouseDrawingDocument(document, intent);
     this.args.notify();
   }
 

@@ -23,6 +23,7 @@ import type {
   CreateHouseInput,
   CreateConstructionSiteInput,
   CreateMonitorInput,
+  HouseDrawingSaveIntent,
   UpdateFamilyInput,
   UpdateHouseExtraMaterialsInput,
   UpdateHouseConfigurationInput,
@@ -82,7 +83,7 @@ export interface EditorHouseWriteSource {
   refreshPilotiNameLabelsForCurrentSettings(): void;
   refreshElevationNivelLabelsForCurrentSettings(): void;
   setHouseType(type: HouseType, definition?: ResilientDefinition): void;
-  reset(): void;
+  reset(houseId?: string): void;
   setTerrainType(terrainType: number): number;
   removeView(instanceId: HouseViewInstanceId): void;
   registerView(request: HouseViewRegistrationRequest): HouseViewRegistration | null;
@@ -151,7 +152,7 @@ export interface EditorConstructionSiteManagementSource {
   updateActiveHouseSiteAssessment(input: Partial<SiteAssessment>): void;
   updateActiveHouseConfiguration(input: UpdateHouseConfigurationInput): void;
   updateActiveHouseExtraMaterials(input: UpdateHouseExtraMaterialsInput): void;
-  saveActiveHouseDrawingDocument(document: HouseDrawingDocument): void;
+  saveActiveHouseDrawingDocument(document: HouseDrawingDocument, intent?: HouseDrawingSaveIntent): void;
   getActiveHouseDrawingDocument(): HouseDrawingDocument | null;
 }
 
@@ -192,7 +193,7 @@ export function createEditorHouseWritePort(source: EditorHouseWriteSource): Hous
     refreshPilotiNameLabelsForCurrentSettings: () => source.refreshPilotiNameLabelsForCurrentSettings(),
     refreshElevationNivelLabelsForCurrentSettings: () => source.refreshElevationNivelLabelsForCurrentSettings(),
     setHouseType: (type, definition) => source.setHouseType(type, definition),
-    resetHouse: () => source.reset(),
+    resetHouse: (houseId) => houseId === undefined ? source.reset() : source.reset(houseId),
     setTerrainType: (terrainType) => source.setTerrainType(terrainType),
     removeView: (instanceId) => source.removeView(instanceId),
     registerView: (request) => source.registerView(request),
@@ -310,7 +311,7 @@ export function createEditorConstructionSiteManagementPort(
     updateActiveHouseSiteAssessment: (input) => source.updateActiveHouseSiteAssessment(input),
     updateActiveHouseConfiguration: (input) => source.updateActiveHouseConfiguration(input),
     updateActiveHouseExtraMaterials: (input) => source.updateActiveHouseExtraMaterials(input),
-    saveActiveHouseDrawingDocument: (document) => source.saveActiveHouseDrawingDocument(document),
+    saveActiveHouseDrawingDocument: (document, intent) => source.saveActiveHouseDrawingDocument(document, intent),
     getHouseFieldAnalysis: (siteId, houseId) => source.getHouseFieldAnalysis(siteId, houseId),
     resetHouseDefinition: (houseId) => source.resetHouseDefinition(houseId),
     saveHouseFieldAnalysis: (siteId, houseId, draft) => source.saveHouseFieldAnalysis(siteId, houseId, draft),
