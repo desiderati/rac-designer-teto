@@ -25,6 +25,7 @@ import {
   PILOTI_DEFAULT_NIVEL
 } from '@/shared/constants.ts';
 import {formatNivel} from '@/shared/types/piloti.ts';
+import {getBathroomPilotiPlanLabel} from '@/shared/lib/resilient-plan.ts';
 import {resolveHouseElevationCornerPilotiIds} from '@/domain/house/use-cases/house-view-orientation.use-case.ts';
 import {createRachaoStoneLayout} from '@/components/rac-editor/@canvas/lib/factory/elements/vector-textures.ts';
 
@@ -749,5 +750,12 @@ function getPilotiRectVisualBounds(
 
 // Get corner piloti IDs for a given elevation view
 function getViewCornerPilotiIds(group: CanvasGroup): { leftId: string; rightId: string } | null {
-  return resolveHouseElevationCornerPilotiIds(group);
+  if (group.houseViewPart !== 'bathroom') return resolveHouseElevationCornerPilotiIds(group);
+
+  const supports = group.getCanvasObjects()
+    .filter((object) => object.isPilotiRect && object.pilotiId && getBathroomPilotiPlanLabel(object.pilotiId))
+    .sort((left, right) => left.left - right.left);
+  const leftId = supports[0]?.pilotiId;
+  const rightId = supports.at(-1)?.pilotiId;
+  return leftId && rightId && leftId !== rightId ? {leftId, rightId} : null;
 }

@@ -42,6 +42,7 @@ interface PilotiEditorProps {
   currentIsMaster?: boolean;
   currentNivel?: number;
   pilotiIds: readonly string[];
+  bathroomLabels?: ReadonlyMap<string, string>;
   selectedPilotiHeights: readonly number[];
   isMobile: boolean;
   anchorPosition?: { x: number; y: number; };
@@ -75,6 +76,7 @@ export function PilotiEditor({
   currentIsMaster = false,
   currentNivel = PILOTI_DEFAULT_NIVEL,
   pilotiIds,
+  bathroomLabels,
   selectedPilotiHeights,
   isMobile,
   anchorPosition,
@@ -127,6 +129,7 @@ export function PilotiEditor({
     currentIsMaster,
     currentNivel,
     pilotiIds,
+    bathroomLabels,
     onHeightChange,
     onNavigate,
     pilotiReadPort,

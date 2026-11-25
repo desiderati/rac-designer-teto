@@ -12,7 +12,9 @@ import {
   HouseViews,
   HouseViewInstanceId,
   HouseViewType,
+  ResilientElevationPart,
 } from '@/shared/types/house.ts';
+import {getResilientElevationViewType, hasResilientElevation, isResilientContactSide} from '@/shared/lib/resilient-plan.ts';
 import {
   cleanupStaleViewInstances,
   rebuildSideMappingsFromViews,
@@ -112,10 +114,16 @@ export class HouseAggregate {
   }
 
   canDeletePlant(): boolean {
+    if (this.state.houseType === 'resiliente18') return !this.hasOtherViews();
     return canDeletePlantInViews(this.state.views);
   }
 
   hasOtherViews(): boolean {
+    if (this.state.houseType === 'resiliente18') {
+      return ALL_HOUSE_VIEW_TYPES.some((viewType) => viewType !== 'top' && this.state.views[viewType].some(
+        ({part, side}) => !part || !side || !isResilientContactSide(this.state, part, side),
+      ));
+    }
     return hasOtherViewsInViews(this.state.views);
   }
 
@@ -150,8 +158,15 @@ export class HouseAggregate {
   registerView(params: {
     instanceId: HouseViewInstanceId;
     side?: HouseSide;
+    part?: ResilientElevationPart;
     viewType: HouseViewType;
-  }): void {
+  }): boolean {
+    const {part, side, viewType} = params;
+    if (part && (this.state.houseType !== 'resiliente18' || !side
+      || getResilientElevationViewType(this.state, side) !== viewType
+      || isResilientContactSide(this.state, part, side)
+      || hasResilientElevation(this.state, part, side))) return false;
+
     const result = registerViewInstance({
       views: this.state.views,
       sideMappings: this.state.sideMappings,
@@ -160,6 +175,7 @@ export class HouseAggregate {
 
     this.state.views = result.views;
     this.state.sideMappings = result.sideMappings;
+    return true;
   }
 
   removeView(params: {

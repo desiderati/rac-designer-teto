@@ -34,6 +34,7 @@ export function useCanvasHistory({
 }: UseCanvasHistoryArgs) {
 
   const historyRef = useRef<CanvasHistoryEntry[]>([]);
+  const historyIndexRef = useRef(-1);
   const historyProcessingRef = useRef(false);
 
   const saveHistory = (options: SaveCanvasHistoryOptions = {}) => {
@@ -46,11 +47,13 @@ export function useCanvasHistory({
     const houseDocument =
       houseDrawingDocumentPort.exportHouseDrawingDocument(canvasDocument);
 
+    historyRef.current.length = historyIndexRef.current + 1;
     if (historyRef.current.length > 50) historyRef.current.shift();
     historyRef.current.push({
       canvasDocument,
       houseDocument,
     });
+    historyIndexRef.current = historyRef.current.length - 1;
     updateMinimapObjects();
     if (options.notifyDocumentChange !== false) {
       onHistorySave();
@@ -59,34 +62,33 @@ export function useCanvasHistory({
 
   const clearHistory = () => {
     historyRef.current = [];
+    historyIndexRef.current = -1;
     updateMinimapObjects();
   };
 
-  const undo = () => {
+  const restoreHistory = (offset: -1 | 1) => {
+    if (historyProcessingRef.current) return;
+    const targetIndex = historyIndexRef.current + offset;
+    const entries = historyRef.current;
+    const entry = entries[targetIndex];
     const canvasDocumentPort = createCanvasDocumentPort();
-    if (historyRef.current.length <= 1 || !canvasDocumentPort) return;
+    if (!entry || !canvasDocumentPort) return;
 
     historyProcessingRef.current = true;
-    historyRef.current.pop();
-
-    const previousEntry = historyRef.current[historyRef.current.length - 1];
-    canvasDocumentPort.loadCanvasDocument(previousEntry.canvasDocument).then((loaded) => {
-      if (!loaded) {
-        historyProcessingRef.current = false;
-        return;
-      }
+    canvasDocumentPort.loadCanvasDocument(entry.canvasDocument).then((loaded) => {
+      if (!loaded || historyRef.current !== entries) return;
+      historyIndexRef.current = targetIndex;
 
       onCanvasDocumentLoaded();
 
-      if (previousEntry.houseDocument) {
-        houseDrawingDocumentPort.importHouseDrawingDocument(previousEntry.houseDocument);
+      if (entry.houseDocument) {
+        houseDrawingDocumentPort.importHouseDrawingDocument(entry.houseDocument);
       }
 
       updateMinimapObjects();
       onHistorySave();
-      historyProcessingRef.current = false;
-      onSelectionChange('Desfazer realizado.');
-    }).catch(() => {
+      onSelectionChange(offset === -1 ? 'Desfazer realizado.' : 'Refazer realizado.');
+    }).catch(() => undefined).finally(() => {
       historyProcessingRef.current = false;
     });
   };
@@ -96,6 +98,7 @@ export function useCanvasHistory({
     historyProcessingRef,
     saveHistory,
     clearHistory,
-    undo,
+    undo: () => restoreHistory(-1),
+    redo: () => restoreHistory(1),
   };
 }

@@ -98,6 +98,45 @@ describe('fabric-canvas-document-port.ts', () => {
     expect(window.style.stroke).toBe('#1587ab');
   });
 
+  it('reabre a numeração dos BA pela geometria dos círculos e preserva seus IDs e níveis', async () => {
+    const canvas = {
+      clear: vi.fn(),
+      loadFromJSON: vi.fn().mockResolvedValue(undefined),
+      getObjects: vi.fn(() => []),
+      renderAll: vi.fn(),
+      requestRenderAll: vi.fn(),
+    };
+    const positions = [
+      {left: 20, top: 30}, {left: 20, top: 10}, {left: -60, top: 30}, {left: -60, top: 10},
+    ];
+    const document = {
+      schemaVersion: HOUSE_DRAWING_CANVAS_SCHEMA_VERSION,
+      objects: [{
+        id: 'plan', kind: 'house', shape: 'group', metadata: {houseViewType: 'top'},
+        children: positions.flatMap((geometry, index) => {
+          const pilotiId = `bathroom_${index + 1}`;
+          return [
+            {id: pilotiId, kind: 'piloti', shape: 'circle', geometry, metadata: {pilotiId, isPilotiCircle: true, pilotiNivel: index / 10}},
+            {id: `label-${pilotiId}`, kind: 'pilotiNameLabel', shape: 'text', text: `BA${index + 1}`, metadata: {pilotiId, isPilotiNameLabel: true}},
+          ];
+        }),
+      }],
+    } satisfies HouseDrawingCanvasDocument;
+
+    await expect(createFabricCanvasDocumentPort(canvas as never).loadCanvasDocument(document)).resolves.toBe(true);
+    expect(canvas.loadFromJSON).toHaveBeenCalledWith({objects: [
+      expect.objectContaining({
+        objects: positions.flatMap((geometry, index) => {
+          const pilotiId = `bathroom_${index + 1}`;
+          return [
+            expect.objectContaining({...geometry, pilotiId, pilotiNivel: index / 10}),
+            expect.objectContaining({pilotiId, isPilotiNameLabel: true, text: `BA${4 - index}`}),
+          ];
+        }),
+      }),
+    ]});
+  });
+
   it('sinaliza omissão de imagem externa para evitar cache de captura incompleta', async () => {
     vi.spyOn(FabricImage, 'fromURL').mockRejectedValueOnce(new Error('imagem temporariamente indisponível'));
     const source = {

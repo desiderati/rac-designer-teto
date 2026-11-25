@@ -1,6 +1,7 @@
 import {Canvas as FabricCanvas, FabricImage, FabricObject, util} from 'fabric';
 import {isCanvasGroup} from '../../lib/canvas.ts';
 import {applyCurrentHouseDataToGroups} from '../../lib/house-visual-runtime.ts';
+import {refreshResilientElevationDetails, restoreResilientElevationGroups} from '../../lib/house-view-groups.ts';
 import {applyFieldAnalysisContraventamentos} from '../../lib/field-analysis-contraventamentos.ts';
 import {canonicalizeProtectedImageSource, isProtectedImageSource, resolveProtectedImageSource} from '@/shared/lib/protected-image.ts';
 import {refreshHouseGroupsOnCanvas} from '@/components/rac-editor/@canvas/lib';
@@ -38,7 +39,7 @@ import {
   type JsonObject,
   type JsonValue,
 } from '@/shared/types/house-drawing-document.ts';
-import {getBathroomPilotiPlanLabel} from '@/shared/lib/resilient-plan.ts';
+import {getBathroomPilotiPlanLabel, getBathroomPilotiPlanLabels} from '@/shared/lib/resilient-plan.ts';
 
 const geometryKeys = [
   'left',
@@ -495,11 +496,20 @@ function resolvePlanChildren(document: HouseDrawingElementDocument): HouseDrawin
     return children;
   }
 
+  const supportPositions = children.flatMap(({geometry, metadata}) => {
+    if (metadata?.isPilotiCircle !== true || typeof metadata.pilotiId !== 'string'
+      || typeof geometry?.left !== 'number' || typeof geometry.top !== 'number') {
+      return [];
+    }
+    return [{id: metadata.pilotiId, x: geometry.left, z: geometry.top}];
+  });
+  const labels = getBathroomPilotiPlanLabels(supportPositions);
+
   // Plantas antigas já trazem o desenho estático serializado dentro do grupo da casa.
   return children.flatMap((child) => {
     const {kind, shape, style, text, metadata} = child;
     if (metadata?.isPilotiNameLabel === true && typeof metadata.pilotiId === 'string') {
-      const label = getBathroomPilotiPlanLabel(metadata.pilotiId);
+      const label = labels.get(metadata.pilotiId);
       if (label && text !== label) return [{...child, text: label}];
     }
     if (kind !== shape || style?.selectable !== false || style.evented !== false) return [child];
@@ -1149,13 +1159,15 @@ async function exportSafeImageDataUrlWithStatus(canvas: FabricCanvas): Promise<{
 export function createFabricCanvasDocumentPort(canvas: FabricCanvas): CanvasDocumentPort {
   return {
     applyHouseDefinition: (house, pendingBraces) => {
-      const groups = canvas.getObjects().filter((object) => isCanvasGroup(object) && (object as CanvasObject).myType === 'house')
+      const savedGroups = canvas.getObjects().filter((object) => isCanvasGroup(object) && (object as CanvasObject).myType === 'house')
         .map((object) => toCanvasGroup(object)).filter((group): group is NonNullable<typeof group> => group !== null);
+      const groups = restoreResilientElevationGroups(canvas, house, savedGroups);
       applyCurrentHouseDataToGroups({groups, pilotis: house.pilotis, terrainType: house.terrainType});
       if (pendingBraces) groups.filter((group) => group.houseViewType === 'top' || group.houseView === 'top').forEach((group) => {
         group.remove(...group.getObjects().filter((object) => (object as CanvasObject).isContraventamento));
         applyFieldAnalysisContraventamentos(group, pendingBraces);
       });
+      refreshResilientElevationDetails(house, groups, groups.filter((group, index) => group !== savedGroups[index]));
       canvas.requestRenderAll();
     },
     exportCanvasDocument: () => {

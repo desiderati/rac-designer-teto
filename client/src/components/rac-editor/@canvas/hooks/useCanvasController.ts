@@ -162,6 +162,7 @@ export function useCanvasController({
     handleNivelDefinitionClose,
     handleSideSelectorClose,
     handleAddHouseView,
+    handleAddResilientElevation,
     handleHouseTypeSelected: handleHouseTypeSelectedFromFlow,
     pendingResilientSetup,
   } = useCanvasHouseViewActions({
@@ -241,6 +242,7 @@ export function useCanvasController({
     handleNivelDefinitionClose,
     handleSideSelectorClose,
     handleAddHouseView,
+    handleAddResilientElevation,
     shouldAutoInsertConfiguredHouse,
     handleHouseTypeSelectedFromFlow,
     pendingResilientSetup,

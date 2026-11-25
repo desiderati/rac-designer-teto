@@ -184,7 +184,7 @@ export async function createHouse(page: Page, houseType: 'tipo3' | 'tipo6', opti
     await pilotisConfirmButton.click();
   }
 
-  await page.getByRole('button', {name: 'Emergencial', exact: true}).click();
+  await page.getByRole('button', {name: 'Emergencial 18 m² sem banheiro', exact: true}).click();
   await page.getByRole('button', {name: houseType === 'tipo6' ? 'Casa Tipo 6' : 'Casa Tipo 3'}).click();
   await page.getByRole('button', {name: houseType === 'tipo6' ? 'Superior' : 'Esquerdo'}).click();
   await completeNivelDefinition(page);

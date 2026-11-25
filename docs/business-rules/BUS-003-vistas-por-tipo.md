@@ -43,17 +43,33 @@ remoção.
 
 ### Resiliente de 18 m²
 
-A Resiliente admite uma planta e quatro elevações, uma por fachada. Na inserção pelo Canvas ou pela
-Análise de Campo, escolhem-se a posição do banheiro, um painel para a porta de entrada e três
-painéis para as janelas do corpo principal. A porta e as janelas podem ocupar qualquer fachada em
-painéis distintos. As faixas de ajuste e os painéis cobertos pelo banheiro ficam indisponíveis. A
-orientação da fachada frontal é escolhida à parte. A escada acompanha a porta.
+A Resiliente admite uma planta conjunta e até seis elevações independentes. No menu **Casa TETO**,
+escolha **Casa principal** ou **Banheiro** e depois **Lateral esquerda**, **Superior**, **Lateral
+direita** ou **Inferior**. As direções seguem as bordas da planta conforme a orientação salva. Cada
+peça admite uma elevação por direção exposta. A face da casa que recebe o banheiro e a face do
+banheiro voltada para a casa ficam ocultas no menu, no Canvas e na RAC. Remover uma vista libera
+somente a sua vaga.
+
+Na inserção pelo Canvas ou pela Análise de Campo, escolhem-se a posição do banheiro, um painel para
+a porta de entrada e três painéis para as janelas do corpo principal. A porta e as janelas podem
+ocupar qualquer fachada em painéis distintos. As faixas de ajuste e os painéis cobertos pelo
+banheiro ficam indisponíveis. A lateral indicada pela agulha ao confirmar a revisão define o topo da
+planta. A escada acompanha a porta.
 
 O banheiro pode ser acoplado em um dos dez encaixes do seletor. Sua passagem abre para o interior da
 casa. A planta mostra o contorno, a porta, a passagem e os pilotis, com os quatro apoios do banheiro
-identificados de `BA1` a `BA4`. As janelas configuradas podem ser conferidas nas elevações e no 3D.
-Pia, vaso e box podem ser conferidos na vista interna do 3D. Para trocar a posição do banheiro, da
-porta ou das janelas depois da inserção, use `Redefinir Casa`.
+identificados conforme a orientação da planta. `BA1` e `BA2` ficam na coluna esquerda, de cima para
+baixo, e `BA3` e `BA4` seguem a mesma ordem na coluna direita. As janelas configuradas podem ser
+conferidas nas elevações e no 3D. Pia, vaso e box podem ser conferidos na vista interna do 3D. Para
+trocar a posição do banheiro, da porta ou das janelas depois da inserção, use `Redefinir Casa`.
+
+Cada elevação individual mostra o terreno pelos níveis dos pilotis visíveis, piso e viga em faixas
+separadas e a altura da cobertura na fachada observada. A planta ancora as referências nas bordas da
+própria peça. As elevações combinadas já salvas permanecem no documento e ocupam a vaga da casa
+principal naquela direção. Reinserir uma vista após removê-la cria uma elevação individual.
+
+A exportação em PDF inclui as vistas desenhadas. Na Resiliente, a recomendação de ter uma elevação
+na RAC é atendida por uma vista da casa principal ou por uma elevação combinada salva.
 
 Os dez encaixes, os ajustes móveis e o caimento configurável seguem o [seletor visual da
 Resiliente](../product-requirements/PRD-006-moradia-resiliente-18m2.prd.assets/visual-selector-spec.md).

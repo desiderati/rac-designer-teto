@@ -57,7 +57,7 @@ describe('NivelDefinitionEditor.tsx', () => {
     for (let index = 0; index < 7; index++) {
       fireEvent.click(screen.getByRole('button', {name: 'Próximo piloti'}));
     }
-    expect(screen.getByText('Piloti Banheiro 4')).toBeVisible();
+    expect(screen.getByText('Piloti BA4')).toBeVisible();
     fireEvent.click(screen.getByRole('button', {name: 'Cancelar'}));
     expect(onClose).toHaveBeenCalledOnce();
 

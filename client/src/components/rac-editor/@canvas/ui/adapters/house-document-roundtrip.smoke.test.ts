@@ -1,14 +1,65 @@
 import {describe, expect, it, vi} from 'vitest';
-import {FabricImage, util} from 'fabric';
+import {Canvas, FabricImage, util} from 'fabric';
 import {createHouseTop} from '@/components/rac-editor/@canvas/lib/factory/house/house-top.strategy.ts';
-import {toCanvasObject, type CanvasGroup} from '@/components/rac-editor/@canvas/lib/canvas.ts';
+import {getCanvasGroupObjects, toCanvasGroup, toCanvasObject, type CanvasGroup} from '@/components/rac-editor/@canvas/lib/canvas.ts';
+import {createConfiguredHouseViewGroup} from '@/components/rac-editor/@canvas/lib/house-view-groups.ts';
 import {createFabricCanvasDocumentPort} from './fabric-canvas-document-port.ts';
 import {EditorHouseVisualRuntime} from '@/components/rac-editor/lib/editor-house-visual-runtime.ts';
 import {createHouse3DProjectionFromCanvasHouse} from '@/components/rac-editor/@canvas/lib/house-3d-projection.ts';
 import {normalizeHouseDrawingViewer3D} from '@/shared/types/house-drawing-document.ts';
 import type {HouseState} from '@/shared/types/house.ts';
+import {DEFAULT_RESILIENT_DEFINITION, getResilientGeometry} from '@/shared/types/resilient-house.ts';
+import {DEFAULT_HOUSE_PILOTI} from '@/shared/types/house.ts';
 
 const PIXEL = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVQIHWP4z8DwHwAFgAI/ScL/nwAAAABJRU5ErkJggg==';
+
+it('corrige a elevação independente salva e preserva o piso no mesmo ponto do Canvas', async () => {
+  const canvas = new Canvas(document.createElement('canvas'), {width: 1000, height: 700});
+  const houseDefinition = DEFAULT_RESILIENT_DEFINITION;
+  const pilotis = Object.fromEntries(getResilientGeometry(houseDefinition).supports.map(({id}) => [id, DEFAULT_HOUSE_PILOTI]));
+  const house: HouseState = {
+    id: 'qa-resiliente', houseType: 'resiliente18', houseDefinition, pilotis, terrainType: 1,
+    preAssignedSides: {front: 'left'}, sideMappings: {left: null, right: 'back', top: null, bottom: null},
+    views: {
+      top: [], front: [], back: [{instanceId: 'contact', side: 'right', part: 'main'}],
+      side1: [{instanceId: 'bathroom', side: 'top', part: 'bathroom'}], side2: [],
+    },
+  };
+  const elevation = (viewType: 'side1' | 'back') => {
+    const {instanceId, part, side} = house.views[viewType][0];
+    return createConfiguredHouseViewGroup({
+      canvas, houseType: house.houseType, houseDefinition, pilotis, frontSide: 'left',
+      terrainType: house.terrainType, viewType, instanceId, part, side,
+    });
+  };
+  const floors = (group: CanvasGroup) => getCanvasGroupObjects(group).filter((object) => object.isHouseFoundation);
+  const floorAnchor = (group: CanvasGroup) => {
+    const [left, right] = floors(group)[0].getCoords();
+    return left.midPointFrom(right);
+  };
+  const bathroom = elevation('side1');
+  const contact = elevation('back');
+  bathroom.set({left: 270, top: 500, scaleX: 1.2, scaleY: 0.9, angle: 15});
+  delete bathroom.resilientElevationGeometryVersion;
+  bathroom.remove(floors(bathroom)[1]);
+  canvas.add(bathroom, contact);
+  const anchor = floorAnchor(bathroom);
+  const port = createFabricCanvasDocumentPort(canvas);
+  try {
+    const saved = JSON.parse(JSON.stringify(port.exportCanvasDocument()));
+    expect(await port.loadCanvasDocument(saved)).toBe(true);
+    port.applyHouseDefinition?.(house);
+    const [updated, hidden] = canvas.getObjects().map(toCanvasGroup);
+    expect(updated).toMatchObject({houseInstanceId: 'bathroom', scaleX: 1.2, scaleY: 0.9, angle: 15});
+    expect(hidden).toMatchObject({houseInstanceId: 'contact', visible: false, evented: false});
+    expect(floors(updated!)).toHaveLength(2);
+    expect(getCanvasGroupObjects(updated!).some((object) => object.isGroundLine)).toBe(true);
+    expect(floorAnchor(updated!).x).toBeCloseTo(anchor.x, 1);
+    expect(floorAnchor(updated!).y).toBeCloseTo(anchor.y, 1);
+  } finally {
+    await canvas.dispose();
+  }
+});
 
 describe('roundtrip de planta tipo 6 e snapshot 3D', () => {
   it('preserva o grupo da planta, o vínculo da vista e a configuração 3D após reidratação', async () => {

@@ -12,8 +12,7 @@ import type {
   GenericCanvasObjectEditorType,
   PilotiCanvasSelection,
 } from '@/components/rac-editor/@canvas/ports/CanvasSelectionPort.ts';
-import type {HousePiloti, HouseSide, HouseViewInstanceId, HouseType, HouseViewType} from '@/shared/types/house.ts';
-import type {ResilientDefinition} from '@/shared/types/resilient-house.ts';
+import type {HouseViewInstanceId, HouseViewType} from '@/shared/types/house.ts';
 import type {CanvasObjectCreationHandle} from '../../ports/CanvasObjectCreationHandle.ts';
 import {CANVAS_STYLE} from '@/shared/config.ts';
 import {createConfiguredHouseViewGroup} from '@/components/rac-editor/@canvas/lib/house-view-groups.ts';
@@ -29,17 +28,7 @@ import {
 export interface FabricCanvasCommandPort {
   removeHouseViews: CanvasObjectCreationHandle['removeHouseViews'];
   createElementObject: (kind: ElementStrategyKey) => CanvasObject | null;
-  createHouseViewGroup: (payload: {
-    viewType: HouseViewType;
-    instanceId: HouseViewInstanceId;
-    side?: HouseSide;
-    houseType?: HouseType;
-    houseDefinition?: ResilientDefinition;
-    frontSide?: HouseSide;
-    pilotis: Record<string, HousePiloti>;
-    terrainType: number;
-    showAllElevationNivelLabels?: boolean;
-  }) => CanvasGroup | null;
+  createHouseViewGroup: CanvasObjectCreationHandle['createHouseViewGroup'];
   addObjectAtVisibleCenter: (object: CanvasObject) => boolean;
   setDrawingModeEnabled: (enabled: boolean) => boolean;
   resetSurface: () => void;
@@ -68,6 +57,31 @@ export interface FabricCanvasCommandPort {
     pilotiId: string,
     houseView?: PilotiCanvasSelection['houseView'],
   ) => { x: number; y: number } | null;
+}
+
+function getElevationInsertPosition(
+  canvas: FabricCanvas,
+  elevation: CanvasObject,
+  center: {x: number; y: number},
+): {x: number; y: number} {
+  const gap = 60;
+  const halfWidth = elevation.getScaledWidth() / 2;
+  const halfHeight = elevation.getScaledHeight() / 2;
+  const bounds = canvas.getObjects()
+    .filter((object) => object.visible !== false && toCanvasObject(object).myType === 'house')
+    .map((object) => object.getBoundingRect());
+  const candidates = [center, ...bounds.flatMap(({left, top, width, height}) => [
+    {x: left + width + gap + halfWidth, y: top + height / 2},
+    {x: left - gap - halfWidth, y: top + height / 2},
+    {x: left + width / 2, y: top + height + gap + halfHeight},
+    {x: left + width / 2, y: top - gap - halfHeight},
+  ])];
+  const distance = (point: {x: number; y: number}) => Math.hypot(point.x - center.x, point.y - center.y);
+  const fits = ({x, y}: {x: number; y: number}) => bounds.every(({left, top, width, height}) =>
+    x + halfWidth + gap <= left || x - halfWidth - gap >= left + width
+    || y + halfHeight + gap <= top || y - halfHeight - gap >= top + height);
+  // A candidate beyond the rightmost group always fits.
+  return candidates.sort((a, b) => distance(a) - distance(b)).find(fits) ?? center;
 }
 
 interface FabricCanvasCommandPortArgs {
@@ -173,7 +187,8 @@ export function createFabricCanvasCommandPort({
 
     addObjectAtVisibleCenter: (object) => {
       const center = getVisibleCenter();
-      object.set({left: center.x, top: center.y});
+      const position = object.houseViewPart ? getElevationInsertPosition(canvas, object, center) : center;
+      object.set({left: position.x, top: position.y});
       canvas.add(object);
       canvas.setActiveObject(object);
       return true;
@@ -260,7 +275,8 @@ export function createFabricCanvasCommandPort({
       }
 
       canvas.requestRenderAll?.();
-      saveHistory();
+      // Uma elevação independente já é registrada no evento object:removed.
+      if (activeObjects.length !== 1 || !toCanvasObject(activeObjects[0]).houseViewPart) saveHistory();
       return 'deleted';
     },
 

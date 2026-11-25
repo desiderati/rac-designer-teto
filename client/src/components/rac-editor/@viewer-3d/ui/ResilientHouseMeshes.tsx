@@ -8,15 +8,14 @@ import {
   type ResilientPanel,
   type ResilientRect,
 } from '@/shared/types/resilient-house.ts';
-import {isResilientShortFace} from '@/shared/lib/resilient-plan.ts';
+import {isResilientShortFace, RESILIENT_ROOF_COLOR} from '@/shared/lib/resilient-plan.ts';
 import {COLORS, HOUSE_3D_FINAL_SCALE, WALL_BASE_Y} from '../lib/constants.ts';
 
-const FLOOR_COLOR = '#b79a80';
+const FLOOR_COLOR = '#c3bbb0';
 const DOOR_COLOR = '#826449';
 const FLOOR_BEAM_WIDTH = 12;
 const FRAME_COLOR = '#756f66';
 const GLAZING_COLOR = '#a4d5e1';
-const ROOF_COLOR = '#536970';
 const BATHROOM_WALL = '#ddd5c7';
 const MIN_PANEL_SIZE = 0.01;
 const MAIN_WALL_THICKNESS = 4;
@@ -166,7 +165,7 @@ function FloorPlatform({rect, zone, definition}: {rect: ResilientRect; zone: Zon
           key={index}
           position={[rect.x - rect.width / 2 + pieceWidth * (index + 0.5), -5, rect.z]}
           size={[pieceWidth - 0.35, 10, rect.depth]}
-          color={zone === 'body' ? FLOOR_COLOR : '#c3bbb0'}
+          color={FLOOR_COLOR}
         />
       ))}
       {rowPositions.map((row) => (
@@ -279,7 +278,7 @@ function CorrugatedRoof({definition, rect, zone}: {definition: ResilientDefiniti
   useEffect(() => () => geometry.dispose(), [geometry]);
   return (
     <mesh name={zone + '-eco-roof'} geometry={geometry} castShadow receiveShadow>
-      <meshStandardMaterial color={ROOF_COLOR} side={DoubleSide} roughness={0.73} metalness={0.08}/>
+      <meshStandardMaterial color={RESILIENT_ROOF_COLOR} side={DoubleSide} roughness={0.73} metalness={0.08}/>
     </mesh>
   );
 }

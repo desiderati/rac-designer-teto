@@ -4,7 +4,8 @@ import {
   HouseViewInstance,
   HouseViewInstanceId,
   HouseViews,
-  HouseViewType
+  HouseViewType,
+  ResilientElevationPart
 } from '@/shared/types/house.ts';
 
 export function cloneViews(
@@ -26,6 +27,7 @@ export function cloneMappings(
 export function registerViewInstance(params: {
   instanceId: HouseViewInstanceId;
   side?: HouseSide;
+  part?: ResilientElevationPart;
   sideMappings: HouseSideMapping;
   viewType: HouseViewType;
   views: HouseViews;
@@ -39,10 +41,11 @@ export function registerViewInstance(params: {
   const instance: HouseViewInstance = {
     side: params.side,
     instanceId: params.instanceId,
+    ...(params.part ? {part: params.part} : {}),
   };
 
   nextViews[params.viewType].push(instance);
-  if (params.side) {
+  if (params.side && params.part !== 'bathroom') {
     nextMappings[params.side] = params.viewType;
   }
 
@@ -71,7 +74,7 @@ export function removeAtIndex(params: {
   const nextViews = cloneViews(params.views);
   const nextMappings = cloneMappings(params.sideMappings);
   const [removed] = nextViews[params.viewType].splice(params.index, 1);
-  if (removed?.side) {
+  if (removed?.side && removed.part !== 'bathroom') {
     nextMappings[removed.side] = null;
   }
 
@@ -160,7 +163,7 @@ export function removeAllViewInstancesByType(params: {
   const nextViews = cloneViews(params.views);
   const nextMappings = cloneMappings(params.sideMappings);
   current.forEach((instance) => {
-    if (instance.side) {
+    if (instance.side && instance.part !== 'bathroom') {
       nextMappings[instance.side] = null;
     }
   });
@@ -201,7 +204,7 @@ export function cleanupStaleViewInstances(params: {
     }
 
     removedCount += 1;
-    if (instance.side) {
+    if (instance.side && instance.part !== 'bathroom') {
       nextMappings[instance.side] = null;
     }
   });
@@ -222,7 +225,7 @@ export function rebuildSideMappingsFromViews(params: {
 
   (Object.keys(params.views) as HouseViewType[]).forEach((viewType) => {
     params.views[viewType].forEach((instance) => {
-      if (!instance.side) return;
+      if (!instance.side || instance.part === 'bathroom') return;
       if (!nextMappings[instance.side]) {
         nextMappings[instance.side] = viewType;
       }

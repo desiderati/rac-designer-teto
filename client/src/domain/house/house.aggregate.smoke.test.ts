@@ -1,6 +1,7 @@
 import {describe, expect, it} from 'vitest';
 import {HouseAggregate} from '@/domain/house/house.aggregate.ts';
 import {HouseState, HouseViewType} from '@/shared/types/house.ts';
+import {DEFAULT_RESILIENT_DEFINITION} from '@/shared/types/resilient-house.ts';
 
 function createViewInstances(viewType: HouseViewType, count: number) {
   return Array.from({length: count}, (_, index) => ({
@@ -126,6 +127,24 @@ describe('house.aggregate.ts', () => {
     expect(removed.removedCount).toBe(1);
     expect(aggregate.toState().views.front).toHaveLength(0);
     expect(aggregate.toState().sideMappings.top).toBeNull();
+  });
+
+  it('reserva vagas independentes e mantém a orientação ao retirar a elevação do banheiro', () => {
+    const aggregate = HouseAggregate.fromState(createState());
+    aggregate.setHouseType('resiliente18', DEFAULT_RESILIENT_DEFINITION);
+    aggregate.autoAssignAllSides('right');
+    const position = {viewType: 'side2', side: 'top'} as const;
+    expect(aggregate.registerView({...position, instanceId: 'combined'})).toBe(true);
+    expect(aggregate.registerView({...position, instanceId: 'main', part: 'main'})).toBe(false);
+    expect(aggregate.registerView({...position, instanceId: 'bathroom', part: 'bathroom'})).toBe(true);
+    expect(aggregate.registerView({...position, instanceId: 'duplicate', part: 'bathroom'})).toBe(false);
+    expect(aggregate.registerView({...position, viewType: 'side1', instanceId: 'misoriented', part: 'bathroom'})).toBe(false);
+    aggregate.removeView({instanceId: 'bathroom'});
+    expect(aggregate.toState().sideMappings.top).toBe('side2');
+    expect(aggregate.toState().preAssignedSides.front).toBe('right');
+    expect(aggregate.toState().views.side2).toEqual([{side: 'top', instanceId: 'combined'}]);
+    aggregate.removeView({instanceId: 'combined'});
+    expect(aggregate.registerView({...position, instanceId: 'main', part: 'main'})).toBe(true);
   });
 
   it('cleans stale views and rebuilds side mappings from current views', () => {

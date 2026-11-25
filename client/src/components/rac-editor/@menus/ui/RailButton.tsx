@@ -13,6 +13,7 @@ interface RailButtonProps {
   isDisabled?: boolean;
   isDestructive?: boolean;
   isAtLimit?: boolean;
+  isUnavailable?: boolean;
   hideTooltip?: boolean;
   guidedTourId?: string;
   isExpanded?: boolean;
@@ -25,12 +26,13 @@ interface RailButtonProps {
 /** Botão compartilhado pela barra e suas cápsulas; rótulos são exclusivos do desktop. */
 export function RailButton({
   icon, children, title, onClick, isActive = false, isDisabled = false,
-  isDestructive = false, isAtLimit = false, hideTooltip = false, guidedTourId,
+  isDestructive = false, isAtLimit = false, isUnavailable = false, hideTooltip = false, guidedTourId,
   isExpanded, tooltipSide = 'right', showLabel = false, label, labelVariant = 'rail',
 }: RailButtonProps) {
   const button = (
-    <button type='button' onClick={isDisabled ? undefined : onClick}
+    <button type='button' onClick={isDisabled || isUnavailable ? undefined : onClick}
       aria-label={title} aria-expanded={isExpanded} disabled={isDisabled}
+      aria-disabled={isUnavailable || undefined}
       data-guided-tour-id={guidedTourId}
       className={cn(
         showLabel
@@ -39,11 +41,12 @@ export function RailButton({
           : 'relative flex shrink-0 items-center justify-center w-10 h-10 rounded-full',
         'transition-colors text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500',
         isDisabled && 'opacity-40 cursor-not-allowed text-slate-400',
-        !isDisabled && !isActive && !isDestructive
+        !isDisabled && !isUnavailable && !isActive && !isDestructive
           && 'text-slate-500 hover:text-slate-800 hover:bg-slate-100',
         !isDisabled && isActive && 'bg-blue-50 text-blue-600 hover:bg-blue-100',
         !isDisabled && isDestructive && 'text-red-500 hover:text-red-600 hover:bg-red-50',
         isAtLimit && !isDisabled && 'opacity-60',
+        isUnavailable && 'cursor-not-allowed text-slate-500',
       )}>
       {children ?? (icon && <FontAwesomeIcon icon={icon} className='h-4 w-4'/>)}
       {showLabel && <span aria-hidden='true' className='line-clamp-2 max-w-full text-center text-[12px] leading-[1.2]'>

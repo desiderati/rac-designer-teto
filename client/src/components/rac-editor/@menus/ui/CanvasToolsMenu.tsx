@@ -6,6 +6,7 @@ import {useCanvasMobileViewport} from '@/components/rac-editor/lib/use-canvas-mo
 import {PointerEvent, ReactElement, useEffect, useRef, useState} from 'react';
 import {IconDefinition} from '@fortawesome/fontawesome-svg-core';
 import {RailButton} from './RailButton.tsx';
+import {ResilientElevationIcon, ResilientElevationsMenu} from './ResilientElevationsMenu.tsx';
 import {cn} from '@/components/rac-editor/lib/utils.ts';
 import {
   GEOMETRY_MENU_CONFIG,
@@ -13,6 +14,8 @@ import {
   HouseMenuLimitKey,
   LINES_MENU_CONFIG,
   MAIN_MENU_ICONS,
+  getResilientElevationMenuItems,
+  type ResilientElevationAvailability,
 } from '../lib/menu-config.ts';
 import type {
   MenuActionMap,
@@ -30,6 +33,7 @@ interface CanvasToolsMenuProps {
   backViewCount: MenuViewCount;
   side1ViewCount: MenuViewCount;
   side2ViewCount: MenuViewCount;
+  resilientElevationAvailability?: ResilientElevationAvailability;
   isMobile: boolean;
   disabled?: boolean;
   showToolMenuLabels?: boolean;
@@ -44,13 +48,17 @@ export function CanvasToolsMenu({
   backViewCount,
   side1ViewCount,
   side2ViewCount,
+  resilientElevationAvailability,
   isMobile,
   disabled = false,
   showToolMenuLabels = false,
 }: CanvasToolsMenuProps) {
   const {compact} = useCanvasMobileViewport({showToolMenuLabels});
   const showLabels = showToolMenuLabels && !compact;
-  const houseMenuItems = houseType ? HOUSE_MENU_CONFIG[houseType] : [];
+  const houseMenuItems = houseType === 'tipo6' || houseType === 'tipo3' ? HOUSE_MENU_CONFIG[houseType] : [];
+  const resilientElevationItems = houseType === 'resiliente18'
+    ? getResilientElevationMenuItems(resilientElevationAvailability, actions.addResilientElevation, disabled)
+    : null;
   const isHouseMenuOpen = activeSubmenu === 'house' && !!houseType;
   const isToolbarCollapseViewport = useToolbarCollapseViewport();
   const shouldDefaultCollapse = usePhoneToolbarCollapseViewport();
@@ -59,14 +67,33 @@ export function CanvasToolsMenu({
   const isCollapsed = !compact && shouldShowMobileHandle && (collapsedOverride ?? shouldDefaultCollapse);
   const dragStartXRef = useRef<number | null>(null);
   const didDragRef = useRef(false);
+  const houseRadialChildren = resilientElevationItems
+    ? resilientElevationItems.map(part => ({
+      ...part,
+      children: part.children.map(view => ({
+        ...view,
+        disabled: view.disabled || view.atLimit,
+        content: <ResilientElevationIcon symbol={part.icon} arrow={view.arrow} horizontal={view.horizontal}/>,
+      })),
+    }))
+    : houseMenuItems.map(item => ({
+      id: item.title,
+      label: item.title,
+      icon: item.icon,
+      disabled,
+      atLimit: resolveLimitState(item.limitKey, {
+        frontViewCount, backViewCount, side1ViewCount, side2ViewCount,
+      }),
+      onSelect: actions[item.action],
+    }));
+  const houseRadialItem: RadialMenuItem = {
+    id: 'house', label: 'Casa TETO (Opções)', caption: 'Casa TETO', icon: MAIN_MENU_ICONS.house, disabled,
+    ...(houseType
+      ? {children: houseRadialChildren}
+      : {onSelect: actions.openHouseTypeSelector}),
+  };
   const radialItems: RadialMenuItem[] = [
-    {id: 'house', label: 'Casa TETO (Opções)', caption: 'Casa TETO', icon: MAIN_MENU_ICONS.house, disabled,
-      ...(houseType ? {children: houseMenuItems.map(item => ({
-        id: item.title, label: item.title, icon: item.icon, disabled,
-        atLimit: resolveLimitState(item.limitKey, {
-          frontViewCount, backViewCount, side1ViewCount, side2ViewCount,
-        }), onSelect: actions[item.action],
-      }))} : {onSelect: actions.openHouseTypeSelector})},
+    houseRadialItem,
     {id: 'elements', label: 'Elementos', icon: MAIN_MENU_ICONS.elements, disabled,
       children: getElementsRadialItems(actions, disabled)},
     {id: 'geometry', label: 'Objetos Geométricos', icon: MAIN_MENU_ICONS.geometry, disabled,
@@ -145,6 +172,20 @@ export function CanvasToolsMenu({
     return mobileHandle;
   }
 
+  const houseTrigger = (
+    <RailButton
+      icon={MAIN_MENU_ICONS.house}
+      title='Casa TETO (Opções)'
+      onClick={() => (houseType ? actions.toggleHouseMenu() : actions.openHouseTypeSelector())}
+      isActive={activeSubmenu === 'house'}
+      isExpanded={resilientElevationItems ? isHouseMenuOpen && !disabled : undefined}
+      isDisabled={disabled}
+      hideTooltip={activeSubmenu === 'house'}
+      showLabel={showLabels}
+      label='Casa TETO'
+    />
+  );
+
   return (
     <>
       {mobileHandle}
@@ -162,20 +203,15 @@ export function CanvasToolsMenu({
         data-guided-tour-id='rac-toolbar'
         aria-disabled={disabled}
       >
-        <RailItemWithSubmenu
+        {resilientElevationItems ? <ResilientElevationsMenu
+          open={!disabled && isHouseMenuOpen}
+          trigger={houseTrigger}
+          parts={resilientElevationItems}
+          onDismiss={actions.toggleHouseMenu}
+          showLabels={showLabels}
+        /> : <RailItemWithSubmenu
           anchorOpen={!disabled && isHouseMenuOpen}
-          anchor={(
-            <RailButton
-              icon={MAIN_MENU_ICONS.house}
-              title='Casa TETO (Opções)'
-              onClick={() => (houseType ? actions.toggleHouseMenu() : actions.openHouseTypeSelector())}
-              isActive={activeSubmenu === 'house'}
-              isDisabled={disabled}
-              hideTooltip={activeSubmenu === 'house'}
-              showLabel={showLabels}
-              label='Casa TETO'
-            />
-          )}
+          anchor={houseTrigger}
           items={houseMenuItems.map((item) => ({
             icon: item.icon,
             title: item.title,
@@ -189,7 +225,7 @@ export function CanvasToolsMenu({
             }),
           }))}
           showLabels={showLabels}
-        />
+        />}
 
         <div className='relative'>
           <RailButton

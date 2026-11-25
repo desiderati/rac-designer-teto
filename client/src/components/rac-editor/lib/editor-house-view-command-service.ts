@@ -32,11 +32,7 @@ export class EditorHouseViewCommandService<TGroup extends HouseRuntimeGroupRef> 
     const house = this.args.getHouse();
     if (!aggregate || !house) return null;
 
-    aggregate.registerView({
-      viewType: request.viewType,
-      instanceId: request.instanceId,
-      side: request.side,
-    });
+    if (!aggregate.registerView(request)) return null;
 
     this.args.persistHouse();
     if (request.viewType === 'top') {

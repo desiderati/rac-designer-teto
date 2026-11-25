@@ -6,6 +6,7 @@ import {Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle} fro
 import {Drawer, DrawerContent, DrawerDescription, DrawerHeader, DrawerTitle} from '@/components/ui/drawer.tsx';
 import {ModalFrame} from '@/components/ui/ModalFrame.tsx';
 import {useIsMobile} from '@/components/rac-editor/lib/use-mobile.tsx';
+import type {ResilientFrontSide} from '@/shared/lib/resilient-plan.ts';
 import {
   DEFAULT_RESILIENT_DOOR_PANEL,
   DEFAULT_RESILIENT_LAYOUT,
@@ -21,6 +22,7 @@ import {
 } from '@/shared/types/resilient-house.ts';
 import {ResilientSelectorDrawing} from './ResilientSelectorDrawing.tsx';
 import type {ResilientSelectorTarget} from './ResilientSelectorDrawing.tsx';
+import {getResilientCanvasTopFace} from './resilient-selector-perspective.ts';
 import './ResilientHouseSetup.css';
 
 const STEPS = [
@@ -46,8 +48,9 @@ const ADJUSTMENT_POSITIONS = [0, 1, 2] as const;
 
 interface ResilientHouseSetupProps {
   onClose: () => void;
-  onConfirm: (definition: ResilientDefinition) => void;
+  onConfirm: (definition: ResilientDefinition, frontSide: ResilientFrontSide) => void;
   initialDefinition?: ResilientDefinition;
+  initialFrontSide?: ResilientFrontSide;
   stairDepth?: number;
 }
 
@@ -103,13 +106,13 @@ function SelectorModal({isMobile, onClose, children}: {isMobile: boolean; onClos
   );
 }
 
-export function ResilientHouseSetup({onClose, onConfirm, initialDefinition, stairDepth}: ResilientHouseSetupProps) {
+export function ResilientHouseSetup({onClose, onConfirm, initialDefinition, initialFrontSide, stairDepth}: ResilientHouseSetupProps) {
   const isMobile = useIsMobile();
   const drawingId = useId();
   const [definition, setDefinition] = useState(() => initialLayout(initialDefinition));
   const [freeSlope, setFreeSlope] = useState<ResilientRoofSlope>(definition.roofSlope);
   const [step, setStep] = useState<ResilientSelectorStep>('door');
-  const [view, setView] = useState(0);
+  const [view, setView] = useState(initialFrontSide === 'right' ? 1 : 0);
   const [conflict, setConflict] = useState('');
   const slopeLocked = !isResilientShortFace(definition.bathroomDock);
   const door = definition.doorPanel ?? DEFAULT_RESILIENT_DOOR_PANEL;
@@ -229,7 +232,7 @@ export function ResilientHouseSetup({onClose, onConfirm, initialDefinition, stai
           })}
         </ol>
         <Button type='button' className='resilient-setup__review' disabled={!canReview || step !== 'review'}
-          onClick={() => {if (canReview && step === 'review') onConfirm(definition);}}>
+          onClick={() => {if (canReview && step === 'review') onConfirm(definition, getResilientCanvasTopFace(view));}}>
           Revisar seleção
         </Button>
         <p className='resilient-setup__step-caption' aria-hidden='true'>

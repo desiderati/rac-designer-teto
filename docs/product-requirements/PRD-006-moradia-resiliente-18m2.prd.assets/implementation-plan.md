@@ -94,7 +94,8 @@ ligado por passagem interna. A referência é o manual da versão RS de julho de
 - **Porta de entrada.** Durante a implementação foi solicitada a escolha do painel da porta. A
   fachada curta continua sendo a posição inicial sugerida. A porta pode ocupar um painel externo
   livre em qualquer das quatro fachadas. A escada e o enquadramento inicial do 3D acompanham essa
-  escolha. A orientação da casa continua sendo definida separadamente.
+  escolha. A primeira entrega definiu a orientação em uma modal própria. A versão atual adota a
+  orientação da revisão no [seletor visual](visual-selector-spec.md).
 
 - **Níveis.** A primeira definição da Resiliente percorre os quatro cantos do corpo e os quatro
   apoios do banheiro. A preferência que permite pular a etapa de níveis dos cantos aplica-se à

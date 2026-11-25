@@ -93,7 +93,7 @@ export async function expectPlantAnnotations(page: Page, side: HouseSide, expect
   }
 }
 
-async function viewBodyScreenPoint(page: Page, viewType: HouseViewType, side?: HouseSide) {
+export async function viewBodyScreenPoint(page: Page, viewType: HouseViewType, side?: HouseSide) {
   // A vista entra no estado antes de terminar a saída do diálogo de escolha do lado.
   // Mouse.down não tem a espera automática por overlays que Locator.click oferece.
   await expect(page.locator('[role="dialog"], [role="alertdialog"]')).toHaveCount(0);

@@ -1,5 +1,5 @@
 import type {CanvasGroup, CanvasObject, ElementStrategyKey} from '@/components/rac-editor/@canvas/lib';
-import type {HousePiloti, HouseSide, HouseViewInstanceId, HouseType, HouseViewType} from '@/shared/types/house.ts';
+import type {HousePiloti, HouseSide, HouseViewInstanceId, HouseType, HouseViewType, ResilientElevationPart} from '@/shared/types/house.ts';
 
 import type {ResilientDefinition} from '@/shared/types/resilient-house.ts';
 
@@ -15,6 +15,7 @@ export interface CanvasObjectCreationHandle {
     viewType: HouseViewType;
     instanceId: HouseViewInstanceId;
     side?: HouseSide;
+    part?: ResilientElevationPart;
     houseType?: HouseType;
     houseDefinition?: ResilientDefinition;
     frontSide?: HouseSide;

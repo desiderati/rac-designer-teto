@@ -13,6 +13,7 @@ import type {
 import {getConstructionSiteCommunityName} from '@/shared/types/construction-site.ts';
 import type {HousePiloti, HouseState, HouseType} from '@/shared/types/house.ts';
 import {formatNivel, formatPilotiHeight, getAllPilotiIds, getPilotiName} from '@/shared/types/piloti.ts';
+import {getResilientBathroomPlanLabels, getSavedResilientFrontSide} from '@/shared/lib/resilient-plan.ts';
 import {calculateTotalVolumes} from '@/components/rac-editor/lib/terrain-volume.ts';
 import {isSupportedPhotoDataUrl} from '@/shared/lib/photo-data-url.ts';
 import {EXTRA_MATERIAL_LABELS, STAIR_TYPE_LABELS} from '@/shared/lib/house-extra-materials.ts';
@@ -168,7 +169,10 @@ export function buildRacPdfReportModel({
   const constructionCodeDisplay = formatConstructionCodeDisplay(constructionCode);
   const houseState = activeHouse.drawingDocument.house;
   const pilotis = getReportPilotis(activeHouse);
-  const pilotiGrid = buildPilotiGrid(pilotis, activeHouse.houseType);
+  const bathroomLabels = houseState && activeHouse.houseType === 'resiliente18'
+    ? getResilientBathroomPlanLabels(houseState.houseDefinition, getSavedResilientFrontSide(houseState))
+    : undefined;
+  const pilotiGrid = buildPilotiGrid(pilotis, activeHouse.houseType, bathroomLabels);
   const pilotiTotals = buildPilotiTotals(
     pilotis,
     activeHouse.designSettings.selectedPilotiHeights,
@@ -256,12 +260,12 @@ function getReportHouse(constructionSite: ConstructionSiteState, houseId?: strin
     ?? null;
 }
 
-function buildPilotiGrid(pilotis: Record<string, HousePiloti>, houseType: HouseType): RacPdfReportPilotiCell[][] {
-  const ids = getAllPilotiIds(houseType);
+function buildPilotiGrid(pilotis: Record<string, HousePiloti>, houseType: HouseType, bathroomLabels?: ReadonlyMap<string, string>): RacPdfReportPilotiCell[][] {
+  const ids = getAllPilotiIds(houseType, bathroomLabels);
   const cells = ids.map((pilotiId) => {
     const piloti = pilotis[pilotiId];
     return {
-      code: getPilotiName(pilotiId),
+      code: getPilotiName(pilotiId, bathroomLabels),
       heightLabel: piloti ? `${formatPilotiHeight(piloti.height)} m` : NOT_INFORMED,
       nivelLabel: piloti ? `${formatNivel(piloti.nivel)} m` : NOT_INFORMED,
       isMaster: piloti?.isMaster ?? false,

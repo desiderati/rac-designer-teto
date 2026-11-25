@@ -22,6 +22,7 @@ export function RacEditorMenus({
   showToolMenuLabels = false,
   houseType,
   frontViewCount = {current: 0, max: 0},
+  resilientElevationAvailability,
   backViewCount = {current: 0, max: 0},
   side1ViewCount = {current: 0, max: 0},
   side2ViewCount = {current: 0, max: 0},
@@ -57,6 +58,7 @@ export function RacEditorMenus({
         activeSubmenu={activeSubmenu}
         houseType={houseType}
         frontViewCount={frontViewCount}
+        resilientElevationAvailability={resilientElevationAvailability}
         backViewCount={backViewCount}
         side1ViewCount={side1ViewCount}
         side2ViewCount={side2ViewCount}

@@ -93,6 +93,8 @@ longa. A definição gravada usa `bathroomDock` para a parede, `bathroomSlot` pa
 compartilhada alimenta a planta, as elevações, o 3D e o PDF. Canvas, Análise de Campo e API validam
 as escolhas e verificam o acesso à entrada com os níveis dos pilotis.
 
-A rotação da perspectiva é independente da orientação usada na implantação. A redefinição da
-Resiliente no Canvas reaproveita as escolhas salvas e substitui a implantação em uma única gravação
-depois da nova configuração. [Especificação e critérios de aceite](visual-selector-spec.md)
+A revisão adota como topo da planta a lateral longa indicada pela agulha na perspectiva. A
+orientação usa o mapeamento de fachadas existente e o assistente segue para os níveis. A redefinição
+no Canvas reaproveita as escolhas e a orientação salvas como ponto de partida. A nova implantação é
+gravada em uma única alteração depois de confirmar os níveis. [Especificação e critérios de
+aceite](visual-selector-spec.md)

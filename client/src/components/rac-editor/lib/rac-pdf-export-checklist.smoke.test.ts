@@ -53,6 +53,20 @@ describe('rac-pdf-export-checklist.ts', () => {
     expect(formatRacPdfExportChecklistSummary(checklist)).toBe('Checklist sem pendências.');
   });
 
+  it('considera uma elevação principal ou combinada para a recomendação da Resiliente', () => {
+    const site = createCompleteConstructionSite();
+    const house = site.houses[0];
+    house.houseType = 'resiliente18';
+    const elevations = house.drawingDocument.house!.views.front;
+    elevations[0].part = 'bathroom';
+    const status = () => buildRacPdfExportChecklist(site).items.find((item) => item.id === 'elevation-view')?.status;
+    expect(status()).toBe('missing');
+    elevations.push({instanceId: 'main', side: 'left', part: 'main'});
+    expect(status()).toBe('ok');
+    delete elevations[1].part;
+    expect(status()).toBe('ok');
+  });
+
   it.each(['tipo3', 'tipo6', 'resiliente18'] as const)('aceita %s como modelo selecionado', (houseType) => {
     const constructionSite = createCompleteConstructionSite();
     constructionSite.houses[0].houseType = houseType;

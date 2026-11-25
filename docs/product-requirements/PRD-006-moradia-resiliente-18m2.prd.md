@@ -63,9 +63,9 @@ identifique cada apoio na planta.
 
 Como líder de construção, quero reconhecer na RAC a mesma implantação que a equipe registrou.
 
-- [x] Com a planta inserida, é possível abrir o 3D e adicionar uma elevação por fachada. O comando
-  **Mostrar interior** permite conferir a passagem entre a casa e o banheiro, a pia, o vaso e o
-  chuveiro.
+- [x] Com a planta inserida, é possível abrir o 3D e adicionar até três elevações da casa principal
+  e três do banheiro, nas faces expostas. O comando **Mostrar interior** permite conferir a passagem
+  entre a casa e o banheiro, a pia, o vaso e o chuveiro.
 
 - A planta da RAC identifica a porta, a passagem interna e os quatro pilotis do banheiro como
   **BA1–BA4**. As elevações e o 3D mostram as janelas. A vista interna do 3D também mostra as louças

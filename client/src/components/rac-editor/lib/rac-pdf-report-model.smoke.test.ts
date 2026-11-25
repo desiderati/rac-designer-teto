@@ -31,13 +31,16 @@ describe('rac pdf report model', () => {
     const house = record.drawingDocument.house!;
     record.houseType = house.houseType = 'resiliente18';
     house.houseDefinition = DEFAULT_RESILIENT_DEFINITION;
+    house.preAssignedSides.front = 'right';
     BATHROOM_PILOTI_IDS.forEach((id, index) => {
       house.pilotis[id] = {height: 2.5, nivel: index / 10, isMaster: false};
     });
     const report = buildRacPdfReportModel({constructionSite, canvasImageDataUrl: TINY_PNG_DATA_URL})!;
     expect(report.house.selectedType).toBe('Resiliente 18 m²');
     expect(report.pilotis.grid.flat()).toHaveLength(16);
-    expect(report.pilotis.grid[3][3]).toMatchObject({code: 'Banheiro 4', nivelLabel: '0,30 m'});
+    expect(report.pilotis.grid[3].map(({code, nivelLabel}) => [code, nivelLabel])).toEqual([
+      ['BA1', '0,30 m'], ['BA2', '0,20 m'], ['BA3', '0,10 m'], ['BA4', '0,00 m'],
+    ]);
     expect(report.notes).toContain(RESILIENT_SCHEMATIC_NOTE);
   });
 

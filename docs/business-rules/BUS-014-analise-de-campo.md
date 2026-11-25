@@ -61,8 +61,8 @@ definição e a preparação da Análise de Campo para começar uma nova configu
    e o modelo da casa. Na Emergencial, escolhe o Tipo 3 ou 6 e a orientação. Na Resiliente, escolhe
    a porta, as três janelas, os ajustes, o banheiro e o caimento no [seletor em seis
    etapas](../product-requirements/PRD-006-moradia-resiliente-18m2.prd.assets/visual-selector-spec.md)
-   compartilhado com o Canvas. Em seguida, escolhe a orientação da fachada frontal. [Regras de
-   vistas por modelo](BUS-003-vistas-por-tipo.md)
+   compartilhado com o Canvas. A revisão usa a orientação indicada pela agulha e avança para os
+   níveis. [Regras de vistas por modelo](BUS-003-vistas-por-tipo.md)
 
 2. O setup permanece em rascunho até concluir todas as etapas aplicáveis. Cancelar antes disso não
    grava uma preparação parcial. Na Emergencial, a preferência de níveis permite pular a etapa dos

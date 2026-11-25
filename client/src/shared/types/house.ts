@@ -79,6 +79,7 @@ export function getHouseSideLabel(side: HouseSide): string {
 }
 
 export type HouseViewType = 'top' | 'front' | 'back' | 'side1' | 'side2';
+export type ResilientElevationPart = 'main' | 'bathroom';
 
 export const HOUSE_VIEW_LIMITS: Record<HouseTypeExcludeNull, Record<HouseViewType, number>> = {
   resiliente18: {top: 1, front: 1, back: 1, side1: 1, side2: 1},
@@ -111,6 +112,7 @@ export const ALL_HOUSE_VIEW_TYPES: HouseViewType[] = ['top', 'front', 'back', 's
 export interface HouseViewInstance {
   instanceId: HouseViewInstanceId;
   side?: HouseSide;
+  part?: ResilientElevationPart;
 }
 
 export interface HouseRuntimeViewInstance<TGroup> extends HouseViewInstance {

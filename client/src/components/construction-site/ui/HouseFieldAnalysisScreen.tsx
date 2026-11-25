@@ -20,7 +20,7 @@ import type {HousePilotiReadPort, HousePilotiWritePort} from '@/components/rac-e
 import type {ConstructionSiteState, PersistedHouseRecord} from '@/shared/types/construction-site.ts';
 import type {ContraventamentoSide} from '@/shared/types/contraventamento.ts';
 import type {HouseFieldAnalysisDraft} from '@/shared/types/house-field-analysis.ts';
-import type {ResilientDefinition} from '@/shared/types/resilient-house.ts';
+import {getResilientBathroomPlanLabels, getSavedResilientFrontSide} from '@/shared/lib/resilient-plan.ts';
 import {DEFAULT_HOUSE_PILOTI, DEFAULT_HOUSE_PILOTI_HEIGHTS, type HouseSide, type HouseType} from '@/shared/types/house.ts';
 import {getAllPilotiIds, getPilotiName} from '@/shared/types/piloti.ts';
 import {toast} from '@/components/ui/sonner.tsx';
@@ -35,6 +35,11 @@ function getPersistedSetupSelection(house: PersistedHouseRecord, draft: HouseFie
 } {
   const houseType = house.houseType ?? draft.house.houseType;
   if (!houseType) return {houseType: null, side: null};
+
+  if (houseType === 'resiliente18') {
+    if (!draft.house.houseDefinition) return {houseType: null, side: null};
+    return {houseType, side: getSavedResilientFrontSide(draft.house)};
+  }
 
   const sourceView = houseType === 'tipo3' ? 'side2' : 'front';
   const side = draft.house.preAssignedSides[sourceView];
@@ -92,10 +97,16 @@ export function HouseFieldAnalysisScreen({
   const [isLeaving, setIsLeaving] = useState(false);
   const familyName = getHouseFamilyName(constructionSite, house);
   const constructionSiteId = constructionSite.constructionSite.id;
+  const bathroomSide = getSavedResilientFrontSide(draft.house);
+  const bathroomLabels = useMemo(() => getResilientBathroomPlanLabels(draft.house.houseDefinition, bathroomSide),
+    [draft.house.houseDefinition, bathroomSide]);
+  const setupBathroomLabels = stage === 'nivel' && houseType === 'resiliente18'
+    ? getResilientBathroomPlanLabels(houseDefinition, selectedSide ?? undefined)
+    : undefined;
   const pilotiIds = useMemo(() => {
-    const ids = getAllPilotiIds(draft.house.houseType);
+    const ids = getAllPilotiIds(draft.house.houseType, bathroomLabels);
     return ids.filter((id) => Boolean(draft.house.pilotis[id]));
-  }, [draft.house.houseType, draft.house.pilotis]);
+  }, [draft.house.houseType, draft.house.pilotis, bathroomLabels]);
   const selectedPiloti = draft.house.pilotis[selectedPilotiId] ?? DEFAULT_HOUSE_PILOTI;
   const destinationPilotiIds = pendingBraceSide
     ? getFieldAnalysisDestinations(draft, selectedPilotiId, pendingBraceSide, settings.allowContraventamentoWithinProportion)
@@ -264,7 +275,7 @@ export function HouseFieldAnalysisScreen({
           <ArrowLeft className='h-5 w-5' aria-hidden='true'/>
         </button>
         <div className='min-w-0 flex-1'>
-          <h1 className='break-words text-xl font-semibold text-slate-950'>{stage === 'ready' ? `Piloti ${getPilotiName(selectedPilotiId)}` : familyName}</h1>
+          <h1 className='break-words text-xl font-semibold text-slate-950'>{stage === 'ready' ? `Piloti ${getPilotiName(selectedPilotiId, bathroomLabels)}` : familyName}</h1>
         </div>
         {onOpenCanvas ? <button type='button' aria-label='Abrir Canvas da casa' disabled={isSaving || Boolean(saveError)} onClick={() => void onOpenCanvas()} className='grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-blue-50 text-blue-700 focus-visible:ring-2 focus-visible:ring-blue-500'><PanelsTopLeft className='h-5 w-5'/></button> : null}
       </div>
@@ -305,6 +316,7 @@ export function HouseFieldAnalysisScreen({
               currentIsMaster={selectedPiloti.isMaster}
               currentNivel={selectedPiloti.nivel}
               pilotiIds={pilotiIds}
+              bathroomLabels={bathroomLabels}
               selectedPilotiHeights={draft.selectedPilotiHeights}
               houseView='top'
               pilotiReadPort={pilotiReadPort}
@@ -332,15 +344,20 @@ export function HouseFieldAnalysisScreen({
       {stage === 'type' ? <HouseTypeSelector isOpen onClose={() => {
         if (transitionRef.current) { transitionRef.current = false; return; }
         void leave();
-      }} onSelectType={(type, definition?: ResilientDefinition) => {
+      }} onSelectType={(type, definition, frontSide) => {
         if (!type) return;
         transitionRef.current = true;
         setHouseType(type);
         setHouseDefinition(definition);
-        setStage('side');
+        if (type === 'resiliente18') {
+          setSelectedSide(frontSide ?? 'left');
+          setStage('nivel');
+        } else {
+          setStage('side');
+        }
       }}/>
         : null}
-      {stage === 'side' ? <HouseSideSelector isOpen isResilientSetup={houseType === 'resiliente18'} houseViewType={houseType === 'tipo6' ? 'front' : 'side2'}
+      {stage === 'side' ? <HouseSideSelector isOpen houseViewType={houseType === 'tipo6' ? 'front' : 'side2'}
         onClose={() => {
           if (transitionRef.current) { transitionRef.current = false; return; }
           void leave();
@@ -349,11 +366,12 @@ export function HouseFieldAnalysisScreen({
           if (!houseType) return;
           transitionRef.current = true;
           setSelectedSide(side);
-          if (houseType === 'resiliente18' || settings.configureCornerPilotiNiveisOnHouseInsert) setStage('nivel');
+          if (settings.configureCornerPilotiNiveisOnHouseInsert) setStage('nivel');
           else void finishSetup(houseType, side);
         }}/>
         : null}
-      {stage === 'nivel' ? <NivelDefinitionEditor isOpen includeBathroom={houseType === 'resiliente18'} selectedPilotiHeights={selectedHeights}
+      {stage === 'nivel' ? <NivelDefinitionEditor isOpen includeBathroom={houseType === 'resiliente18'}
+        bathroomPilotiIds={setupBathroomLabels ? Array.from(setupBathroomLabels.keys()) : undefined} selectedPilotiHeights={selectedHeights}
         onClose={() => void leave()}
         onApply={(niveis) => {
           if (houseType && selectedSide) void finishSetup(houseType, selectedSide, niveis);

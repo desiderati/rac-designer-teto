@@ -23,7 +23,7 @@ const CORNER_ORDER = ['A1', 'A4', 'C1', 'C4'] as const;
 const DEFAULT_NIVEL = DEFAULT_HOUSE_PILOTI.nivel;
 type CornerName = typeof CORNER_ORDER[number];
 
-const BATHROOM_LABELS = BATHROOM_PILOTI_IDS.map((_, index) => `Banheiro ${index + 1}`);
+const BATHROOM_LABELS = BATHROOM_PILOTI_IDS.map((_, index) => `BA${index + 1}`);
 
 export interface NivelDefinition {
   nivel: number;
@@ -33,6 +33,7 @@ export interface NivelDefinition {
 interface NivelDefinitionProps {
   selectedPilotiHeights?: readonly number[];
   includeBathroom?: boolean;
+  bathroomPilotiIds?: readonly string[];
   isOpen: boolean;
   onClose: () => void;
   onApply: (niveis: Record<string, NivelDefinition>) => void;
@@ -45,7 +46,7 @@ function cornerToId(name: string): string {
 }
 
 export function NivelDefinitionEditor(
-  {isOpen, onClose, onApply, selectedPilotiHeights, includeBathroom = false}: NivelDefinitionProps
+  {isOpen, onClose, onApply, selectedPilotiHeights, includeBathroom = false, bathroomPilotiIds = BATHROOM_PILOTI_IDS}: NivelDefinitionProps
 ) {
   const {houseReadPort} = useEditorPorts();
   const isMobile = useIsMobile();
@@ -138,7 +139,7 @@ export function NivelDefinitionEditor(
 
     const result: Record<string, NivelDefinition> = {};
     steps.forEach((name, index) => {
-      const id = BATHROOM_PILOTI_IDS[index - CORNER_ORDER.length] ?? cornerToId(name);
+      const id = bathroomPilotiIds[index - CORNER_ORDER.length] ?? cornerToId(name);
       const entry = entries[name];
       result[id] = {nivel: entry.nivel, isMaster: entry.isMaster};
     });

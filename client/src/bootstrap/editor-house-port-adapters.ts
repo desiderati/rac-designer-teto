@@ -58,7 +58,7 @@ import type {
 
 export interface EditorHouseReadSource<TGroup extends HouseRuntimeGroupRef = HouseRuntimeGroupRef> {
   getHouseType(): HouseType;
-  getHouseState?(): {houseDefinition?: ResilientDefinition} | null;
+  getHouseState?(): HouseState | null;
   getFamilyName(): string;
   getSelectedPilotiHeights(): readonly number[];
   getTerrainType(): number;
@@ -162,6 +162,10 @@ export function createEditorHouseReadPort<TGroup extends HouseRuntimeGroupRef>(
   return {
     getCurrentHouseType: () => source.getHouseType(),
     getResilientDefinition: () => source.getHouseState?.()?.houseDefinition,
+    getResilientViewState: () => {
+      const house = source.getHouseState?.();
+      return house?.houseType === 'resiliente18' ? house : undefined;
+    },
     getFamilyName: () => source.getFamilyName(),
     getSelectedPilotiHeights: () => source.getSelectedPilotiHeights(),
     getTerrainType: () => source.getTerrainType(),

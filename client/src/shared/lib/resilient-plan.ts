@@ -1,11 +1,69 @@
-import type {HouseSide} from '../types/house.ts';
-import {BATHROOM_PILOTI_IDS, isResilientShortFace, type ResilientFace, type ResilientPanel} from '../types/resilient-house.ts';
+import {HOUSE_OPPOSITE_SIDE, type HouseSide, type HouseState, type HouseViewType, type ResilientElevationPart} from '../types/house.ts';
+import {
+  BATHROOM_PILOTI_IDS, getResilientGeometry, isResilientShortFace,
+  type ResilientDefinition, type ResilientFace, type ResilientPanel,
+} from '../types/resilient-house.ts';
 
 export {isResilientShortFace};
+
+export const RESILIENT_ROOF_COLOR = '#536970';
+
+export type ResilientFrontSide = Extract<HouseSide, 'left' | 'right'>;
+export type ResilientViewState = Pick<HouseState, 'houseDefinition' | 'preAssignedSides' | 'sideMappings' | 'views'>;
+
+const ELEVATION_BY_SIDE = {
+  left: {left: 'front', top: 'side1', right: 'back', bottom: 'side2'},
+  right: {left: 'back', top: 'side2', right: 'front', bottom: 'side1'},
+} as const;
+
+export function getSavedResilientFrontSide(house: Pick<HouseState, 'preAssignedSides' | 'sideMappings'>): ResilientFrontSide {
+  return house.preAssignedSides.front === 'right' || house.sideMappings.right === 'front' ? 'right' : 'left';
+}
+
+export function getResilientElevationViewType(
+  house: Pick<HouseState, 'preAssignedSides' | 'sideMappings'>,
+  side: HouseSide,
+): Exclude<HouseViewType, 'top'> {
+  return ELEVATION_BY_SIDE[getSavedResilientFrontSide(house)][side];
+}
+
+export function hasResilientElevation(house: ResilientViewState, part: ResilientElevationPart, side: HouseSide): boolean {
+  return house.views[getResilientElevationViewType(house, side)].some((view) => (view.part ?? 'main') === part);
+}
+
+export function isResilientContactSide(house: ResilientViewState, part: ResilientElevationPart, side: HouseSide): boolean {
+  if (!house.houseDefinition) return false;
+  const dockSide = getResilientPlanSide(house.houseDefinition.bathroomDock, getSavedResilientFrontSide(house));
+  return side === (part === 'main' ? dockSide : HOUSE_OPPOSITE_SIDE[dockSide]);
+}
 
 export function getBathroomPilotiPlanLabel(id: string): string | undefined {
   const index = BATHROOM_PILOTI_IDS.findIndex((bathroomId) => bathroomId === id);
   return index >= 0 ? `BA${index + 1}` : undefined;
+}
+
+/** Os rótulos seguem as colunas da planta, de cima para baixo em cada coluna. */
+export function getBathroomPilotiPlanLabels(
+  points: readonly {id: string; x: number; z: number}[],
+): ReadonlyMap<string, string> {
+  const projected = BATHROOM_PILOTI_IDS
+    .map((id) => points.find((point) => point.id === id && Number.isFinite(point.x) && Number.isFinite(point.z)))
+    .filter((point) => point !== undefined);
+  const ids: readonly string[] = projected.length === BATHROOM_PILOTI_IDS.length
+    ? projected.sort((a, b) => a.x - b.x || a.z - b.z).map(({id}) => id)
+    : BATHROOM_PILOTI_IDS;
+  return new Map(ids.map((id, index) => [id, `BA${index + 1}`] as const));
+}
+
+export function getResilientBathroomPlanLabels(
+  definition: ResilientDefinition | undefined,
+  frontSide: HouseSide | undefined,
+): ReadonlyMap<string, string> | undefined {
+  if (!definition) return undefined;
+  const projected = getResilientGeometry(definition).supports
+    .filter(({id}) => getBathroomPilotiPlanLabel(id))
+    .map((point) => orientResilientPlanPoint(point, frontSide));
+  return getBathroomPilotiPlanLabels(projected);
 }
 
 export function getResilientPlanSide(face: ResilientFace, frontSide?: HouseSide): HouseSide {

@@ -1,5 +1,6 @@
 import {describe, expect, it} from 'vitest';
 import type {HouseState} from '@/shared/types/house.ts';
+import {DEFAULT_RESILIENT_DEFINITION} from '@/shared/types/resilient-house.ts';
 import {
   HOUSE_DRAWING_CANVAS_SCHEMA_VERSION,
   HOUSE_DRAWING_DOCUMENT_SCHEMA_VERSION,
@@ -90,6 +91,21 @@ describe('house-drawing-document.ts', () => {
 
     expect(isHouseDrawingDocument(document)).toBe(true);
     expect(parseHouseDrawingDocument(JSON.stringify(document))).toEqual(document);
+  });
+
+  it('preserva uma elevação combinada e uma do banheiro na mesma direção ao reabrir', () => {
+    const document = createDocument();
+    document.house.houseType = 'resiliente18';
+    document.house.houseDefinition = DEFAULT_RESILIENT_DEFINITION;
+    document.house.sideMappings = {left: 'front', right: null, top: null, bottom: null};
+    document.house.preAssignedSides = {front: 'left'};
+    document.house.views.front = [
+      {instanceId: 'legacy', side: 'left'},
+      {instanceId: 'annex', side: 'left', part: 'bathroom'},
+    ];
+    expect(parseHouseDrawingDocument(JSON.stringify(document))).toEqual(document);
+    document.house.views.front.push({instanceId: 'duplicate-main', side: 'left', part: 'main'});
+    expect(isHouseDrawingDocument(document)).toBe(false);
   });
 
   it('rejeita JSON Fabric antigo como documento RAC', () => {

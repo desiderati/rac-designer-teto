@@ -233,6 +233,14 @@ export const Canvas =
         const documentPort = createFabricCanvasDocumentPort(canvas);
         return {
           ...documentPort,
+          applyHouseDefinition: (...args: Parameters<NonNullable<typeof documentPort.applyHouseDefinition>>) => {
+            documentRestoringRef.current = true;
+            try {
+              documentPort.applyHouseDefinition?.(...args);
+            } finally {
+              documentRestoringRef.current = false;
+            }
+          },
           loadCanvasDocument: async (...args: Parameters<typeof documentPort.loadCanvasDocument>) => {
             documentRestoringRef.current = true;
             try {
@@ -248,6 +256,7 @@ export const Canvas =
         saveHistory,
         clearHistory,
         undo,
+        redo,
       } = useCanvasHistory({
         createCanvasDocumentPort,
         houseDrawingDocumentPort,
@@ -340,7 +349,7 @@ export const Canvas =
         fitToView,
         fitContentInView: (force = false) => {
           const canvas = fabricCanvasRef.current;
-          const objects = canvas?.getObjects() ?? [];
+          const objects = canvas?.getObjects().filter((object) => object.visible !== false) ?? [];
           if (objects.length === 0) return;
 
           objects.forEach((object) => object.setCoords?.());
@@ -392,7 +401,7 @@ export const Canvas =
         },
         fitContent: () => {
           const canvas = fabricCanvasRef.current;
-          const objects = canvas?.getObjects() ?? [];
+          const objects = canvas?.getObjects().filter((object) => object.visible !== false) ?? [];
           if (objects.length === 0) return;
           const {canvasX, canvasY} = getCanvasOffsetFromState({
             zoom, viewportX, viewportY,
@@ -652,6 +661,7 @@ export const Canvas =
         copy,
         paste: readOnly ? noop : paste,
         undo: readOnly ? noop : undo,
+        redo: readOnly ? noop : redo,
         saveHistory,
         documentRestoringRef,
         getCurrentScreenPoint,

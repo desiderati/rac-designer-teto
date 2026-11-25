@@ -18,7 +18,7 @@ export function useCanvasMinimapObjects(fabricCanvasRef: RefObject<FabricCanvas 
   const updateMinimapObjects = useCallback((canvas: FabricCanvas | null) => {
     if (!canvas) return;
 
-    const objects = canvas.getObjects().map((obj) => {
+    const objects = canvas.getObjects().filter((object) => object.visible !== false).map((obj) => {
       // Durante ActiveSelection, left/top pertencem ao grupo temporário.
       const center = obj.getCenterPoint();
       const scale = obj.getObjectScaling();

@@ -12,6 +12,7 @@ const actions = {
   addHouseBack: vi.fn(),
   addHouseSide1: vi.fn(),
   addHouseSide2: vi.fn(),
+  addResilientElevation: vi.fn(),
   addWall: vi.fn(),
   addSiteElement: vi.fn(),
   addStreetStraight: vi.fn(),
@@ -51,10 +52,15 @@ const actions = {
   openSettings: vi.fn(),
 };
 
+const resilientElevationAvailability = {
+  main: {left: false, top: true, right: true, bottom: true},
+  bathroom: {left: true, top: true, right: true, bottom: false},
+};
+
 function renderCanvasToolsMenu({viewportWidth = 700, activeSubmenu = 'elements', houseType = 'tipo6', frontViewCount = {current: 0, max: 1}, showToolMenuLabels = false}: {
   viewportWidth?: number;
-  activeSubmenu?: 'elements' | 'geometry' | null;
-  houseType?: 'tipo6' | null;
+  activeSubmenu?: 'house' | 'elements' | 'geometry' | null;
+  houseType?: 'resiliente18' | 'tipo6' | null;
   frontViewCount?: {current: number; max: number};
   showToolMenuLabels?: boolean;
 } = {}) {
@@ -72,6 +78,7 @@ function renderCanvasToolsMenu({viewportWidth = 700, activeSubmenu = 'elements',
         backViewCount={{current: 0, max: 1}}
         side1ViewCount={{current: 0, max: 2}}
         side2ViewCount={{current: 0, max: 0}}
+        resilientElevationAvailability={resilientElevationAvailability}
         showToolMenuLabels={showToolMenuLabels}
       />
     </TooltipProvider>,
@@ -326,6 +333,71 @@ describe('CanvasToolsMenu.tsx', () => {
     await user.click(screen.getByRole('button', {name: 'Casa TETO (Opções)'}));
     expect(actions.openHouseTypeSelector).toHaveBeenCalledOnce();
   });
+
+  it('navega nas cápsulas da Resiliente por teclado e só aciona a vista disponível', async () => {
+    const user = userEvent.setup();
+    renderCanvasToolsMenu({viewportWidth: 1280, activeSubmenu: 'house', houseType: 'resiliente18'});
+    const trigger = screen.getByRole('button', {name: 'Casa TETO (Opções)'});
+    trigger.focus();
+    await user.tab();
+    const main = screen.getByRole('button', {name: 'Casa principal'});
+    expect(main).toHaveFocus();
+    await user.keyboard('{Enter}');
+    expect(main).toHaveAttribute('aria-expanded', 'true');
+    const mainViews = screen.getByRole('group', {name: 'Vistas da casa principal'});
+    const views = within(mainViews).getAllByRole('button');
+    expect(views.map(button => button.getAttribute('aria-label'))).toEqual([
+      'Casa principal · Lateral esquerda (já no Canvas)',
+      'Casa principal · Superior',
+      'Casa principal · Lateral direita',
+      'Casa principal · Inferior',
+    ]);
+    expect(views.map(button => button.querySelector('svg:nth-child(2)')?.getAttribute('data-icon')))
+      .toEqual(['arrow-left', 'arrow-up', 'arrow-right', 'arrow-down']);
+    expect(views[0]?.querySelector('svg')?.parentElement).toHaveClass('flex-col');
+    expect(views[1]?.querySelector('svg')?.parentElement).toHaveClass('flex-row-reverse');
+    expect(views[0]).toHaveAttribute('aria-disabled', 'true');
+    await user.click(views[0]!);
+    expect(actions.addResilientElevation).not.toHaveBeenCalled();
+    await user.keyboard('{Escape}');
+    expect(mainViews).not.toBeInTheDocument();
+    expect(main).toHaveFocus();
+
+    await user.tab();
+    await user.keyboard('{Enter}');
+    const bathroomViews = screen.getByRole('group', {name: 'Vistas do banheiro'});
+    expect(within(bathroomViews).getByRole('button', {name: 'Banheiro · Lateral esquerda'})).toHaveFocus();
+    await user.keyboard('{Enter}');
+    expect(actions.addResilientElevation).toHaveBeenCalledExactlyOnceWith('bathroom', 'left');
+    expect(trigger).toHaveFocus();
+  });
+
+  it.each([{width: 390, height: 844}, {width: 956, height: 440}])(
+    'oferece as duas peças no radial em $width × $height',
+    async ({width, height}) => {
+      const user = userEvent.setup();
+      setLandscapeViewport();
+      Object.defineProperty(window, 'innerHeight', {configurable: true, value: height});
+      renderCanvasToolsMenu({viewportWidth: width, activeSubmenu: null, houseType: 'resiliente18'});
+      await user.click(screen.getByRole('button', {name: 'Ferramentas do Canvas'}));
+      await user.click(screen.getByRole('button', {name: 'Casa TETO (Opções)'}));
+      await user.click(screen.getByRole('button', {name: 'Casa principal'}));
+      expect(screen.getByRole('button', {name: 'Casa principal · Lateral esquerda (já no Canvas)'})).toBeDisabled();
+      await user.click(screen.getByRole('button', {name: 'Voltar para Casa TETO (Opções)'}));
+      await user.click(screen.getByRole('button', {name: 'Banheiro'}));
+      const views = within(screen.getByRole('toolbar', {name: 'Opções de Banheiro'})).getAllByRole('button');
+      expect(views.map(button => button.getAttribute('aria-label'))).toEqual([
+        'Banheiro · Lateral esquerda',
+        'Banheiro · Superior',
+        'Banheiro · Lateral direita',
+        'Banheiro · Inferior (já no Canvas)',
+      ]);
+      expect(views[2]?.querySelector('svg')?.getAttribute('data-icon')).toBe('square-full');
+      await user.click(views[2]!);
+      expect(actions.addResilientElevation).toHaveBeenCalledExactlyOnceWith('bathroom', 'right');
+      expect(screen.getByRole('button', {name: 'Ferramentas do Canvas'})).toHaveFocus();
+    },
+  );
 
   it('cancela o ícone em trânsito quando Escape volta rapidamente de nível', async () => {
     const user = userEvent.setup();

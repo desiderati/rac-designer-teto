@@ -3,6 +3,7 @@ import type {Dispatch, SetStateAction} from 'react';
 import {EditorPortsContext} from '@/bootstrap/editor-bootstrap.ts';
 import {PILOTI_CORNER_IDS, TIMINGS} from '@/shared/config.ts';
 import {BATHROOM_PILOTI_IDS} from '@/shared/types/resilient-house.ts';
+import {getResilientBathroomPlanLabels, getSavedResilientFrontSide} from '@/shared/lib/resilient-plan.ts';
 import {PILOTI_DEFAULT_NIVEL} from '@/shared/constants.ts';
 import type {HousePilotiReadPort, HousePilotiWritePort} from '@/components/rac-editor/ports/HousePilotiPort.ts';
 import {
@@ -27,6 +28,7 @@ interface UsePilotiEditorArgs {
   currentIsMaster: boolean;
   currentNivel: number;
   pilotiIds: readonly string[];
+  bathroomLabels?: ReadonlyMap<string, string>;
   onHeightChange: (newHeight: number) => void;
   onNavigate?: (pilotiId: string, height: number, isMaster: boolean, nivel: number) => void;
   pilotiReadPort?: HousePilotiReadPort;
@@ -42,6 +44,7 @@ export function usePilotiEditor({
   currentIsMaster,
   currentNivel,
   pilotiIds,
+  bathroomLabels: fieldBathroomLabels,
   onHeightChange,
   onNavigate,
   pilotiReadPort,
@@ -53,6 +56,11 @@ export function usePilotiEditor({
   const resolvedPilotiReadPort = pilotiReadPort ?? editorPorts?.houseReadPort;
   const resolvedPilotiWritePort = pilotiWritePort ?? editorPorts?.houseWritePort;
   const resolvedSettingsPort = editorPorts?.settingsPort;
+  const resilientView = pilotiReadPort ? undefined : editorPorts?.houseReadPort?.getResilientViewState?.();
+  const definition = resilientView?.houseDefinition;
+  const frontSide = resilientView ? getSavedResilientFrontSide(resilientView) : undefined;
+  const bathroomLabels = useMemo(() => fieldBathroomLabels ?? getResilientBathroomPlanLabels(definition, frontSide),
+    [fieldBathroomLabels, definition, frontSide]);
   if (!resolvedPilotiReadPort || !resolvedPilotiWritePort || !resolvedSettingsPort) {
     throw new Error(
       'usePilotiEditor requires HousePilotiReadPort, HousePilotiWritePort, SettingsPort or RacEditorStoreProvider.'
@@ -73,9 +81,13 @@ export function usePilotiEditor({
 
 
   const allIds = useMemo(() => {
-    if (pilotiIds.length > 0) return [...pilotiIds];
+    if (pilotiIds.length > 0) {
+      if (!bathroomLabels) return [...pilotiIds];
+      return [...pilotiIds.filter((id) => !bathroomLabels.has(id)),
+        ...Array.from(bathroomLabels.keys()).filter((id) => pilotiIds.includes(id))];
+    }
     return getAllPilotiIds();
-  }, [pilotiIds]);
+  }, [bathroomLabels, pilotiIds]);
 
   const selectedHeights = resolvedPilotiReadPort.getSelectedPilotiHeights();
   const selectedHeightsRef = useRef(selectedHeights);
@@ -137,7 +149,7 @@ export function usePilotiEditor({
   const currentIndex = pilotiId ? allIds.indexOf(pilotiId) : -1;
   const hasPrev = currentIndex > 0;
   const hasNext = currentIndex < allIds.length - 1 && currentIndex >= 0;
-  const pilotiName = pilotiId ? getPilotiName(pilotiId) : '';
+  const pilotiName = pilotiId ? getPilotiName(pilotiId, bathroomLabels) : '';
   const isCornerPiloti = pilotiId ? PILOTI_CORNER_IDS.includes(pilotiId) : false;
   const hasIndependentNivel = isCornerPiloti || BATHROOM_PILOTI_IDS.some(id => id === pilotiId);
 

@@ -10,6 +10,7 @@ interface BindKeyboardShortcutsArgs {
   copy: () => void;
   paste: () => void;
   undo: () => void;
+  redo?: () => void;
 }
 
 export function useCanvasKeyboardShortcuts() {
@@ -22,6 +23,7 @@ export function useCanvasKeyboardShortcuts() {
     copy,
     paste,
     undo,
+    redo,
   }: BindKeyboardShortcutsArgs) => {
 
     const handleKeyDown = (event: KeyboardEvent) => {
@@ -62,7 +64,12 @@ export function useCanvasKeyboardShortcuts() {
         paste();
       }
 
-      if ((event.ctrlKey || event.metaKey) && event.key === 'z') {
+      if (!(event.ctrlKey || event.metaKey)) return;
+      const key = event.key.toLowerCase();
+      if (redo && (key === 'y' || (key === 'z' && event.shiftKey))) {
+        event.preventDefault();
+        redo();
+      } else if (key === 'z' && !event.shiftKey) {
         event.preventDefault();
         undo();
       }

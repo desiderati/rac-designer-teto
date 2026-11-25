@@ -38,6 +38,7 @@ interface UseCanvasFabricSetupArgs {
   copy: () => void;
   paste: () => void;
   undo: () => void;
+  redo: () => void;
   getCurrentScreenPoint: (canvasPoint: { x: number; y: number }) => { x: number; y: number } | null;
   isContraventamentoModeRef: MutableRefObject<boolean>;
   isPilotiEligibleForContraventamentoRef: MutableRefObject<((pilotiId: string) => boolean) | undefined>;
@@ -64,6 +65,7 @@ export function useCanvasFabricSetup({
   copy,
   paste,
   undo,
+  redo,
   getCurrentScreenPoint,
   isContraventamentoModeRef,
   isPilotiEligibleForContraventamentoRef,
@@ -91,6 +93,7 @@ export function useCanvasFabricSetup({
     copy,
     paste,
     undo,
+    redo,
     getCurrentScreenPoint,
     isContraventamentoModeRef,
     isPilotiEligibleForContraventamentoRef,
@@ -117,6 +120,7 @@ export function useCanvasFabricSetup({
     copy,
     paste,
     undo,
+    redo,
     getCurrentScreenPoint,
     isContraventamentoModeRef,
     isPilotiEligibleForContraventamentoRef,
@@ -269,6 +273,7 @@ export function useCanvasFabricSetup({
       copy: () => latestArgsRef.current.copy(),
       paste: () => latestArgsRef.current.paste(),
       undo: () => latestArgsRef.current.undo(),
+      redo: () => latestArgsRef.current.redo(),
     });
 
     const unbindInlineEditorEvents = bindInlineEditorEvents({

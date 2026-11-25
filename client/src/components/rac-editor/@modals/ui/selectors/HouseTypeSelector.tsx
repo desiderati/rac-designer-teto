@@ -5,12 +5,20 @@ import {TwoCardSelector} from './TwoCardSelector.tsx';
 import {ResilientHouseSetup} from './ResilientHouseSetup.tsx';
 import type {HouseType} from '@/shared/types/house.ts';
 import type {ResilientDefinition} from '@/shared/types/resilient-house.ts';
+import type {ResilientFrontSide} from '@/shared/lib/resilient-plan.ts';
+
+export interface ResilientSetupSelection {
+  definition: ResilientDefinition;
+  frontSide: ResilientFrontSide;
+}
+
+export type SelectHouseType = (type: HouseType, definition?: ResilientDefinition, frontSide?: ResilientFrontSide) => void;
 
 interface HouseTypeSelectorProps {
   isOpen: boolean;
   onClose: () => void;
-  onSelectType: (type: HouseType, definition?: ResilientDefinition) => void;
-  resilientToRedefine?: ResilientDefinition;
+  onSelectType: SelectHouseType;
+  resilientToRedefine?: ResilientSetupSelection;
 }
 
 export function HouseTypeSelector({isOpen, ...props}: HouseTypeSelectorProps) {
@@ -19,14 +27,15 @@ export function HouseTypeSelector({isOpen, ...props}: HouseTypeSelectorProps) {
 
 function OpenHouseTypeSelector({onClose, onSelectType, resilientToRedefine}: Omit<HouseTypeSelectorProps, 'isOpen'>) {
   const [step, setStep] = useState<'model' | 'emergency' | 'resilient'>('model');
-  const handleSelect = (type: HouseType, definition?: ResilientDefinition) => {
-    onSelectType(type, definition);
+  const handleSelect: SelectHouseType = (type, definition, frontSide) => {
+    onSelectType(type, definition, frontSide);
     onClose();
   };
 
   if (step === 'resilient') {
-    return <ResilientHouseSetup onClose={onClose} initialDefinition={resilientToRedefine}
-      onConfirm={(definition) => handleSelect('resiliente18', definition)}/>;
+    return <ResilientHouseSetup onClose={onClose} initialDefinition={resilientToRedefine?.definition}
+      initialFrontSide={resilientToRedefine?.frontSide}
+      onConfirm={(definition, frontSide) => handleSelect('resiliente18', definition, frontSide)}/>;
   }
 
   if (step === 'emergency') {
@@ -56,6 +65,7 @@ function OpenHouseTypeSelector({onClose, onSelectType, resilientToRedefine}: Omi
       title='Modelo da casa'
       left={{
         label: 'Emergencial',
+        subtext: '18 m² sem banheiro',
         icon: <FontAwesomeIcon icon={faHome} className='text-4xl text-primary'/>,
         onClick: () => setStep('emergency'),
       }}

@@ -5,7 +5,7 @@ doc_role: technical-spec
 doc_set: product-requirements
 parent_id: PRD-006
 status: approved
-version: "1.0.0"
+version: "1.1.0"
 lang: pt-BR
 created: 2026-11-25
 ---
@@ -30,8 +30,9 @@ as mesmas regras.
 
 ## Porta, janelas e ajuste
 
-- A porta ocupa um painel padrão livre em qualquer uma das quatro paredes. O desenho mostra o vão
-  até o piso e a faixa reservada à escada e à aproximação da entrada.
+- A porta ocupa um painel padrão livre em qualquer uma das quatro paredes. A projeção tracejada
+  começa na base do vão, ocupa a largura da porta e avança para fora. A projeção aparece nas vistas
+  que mostram a face externa da porta. A validação considera toda a área de escada e acesso.
 
 - As três janelas do corpo principal ocupam painéis padrão distintos e livres. O contador mostra a
   quantidade de janelas escolhidas até **3/3**. Com três selecionadas, é preciso desmarcar uma
@@ -92,10 +93,15 @@ O seletor oferece **dez posições candidatas** nas quatro paredes.
   controle de inversão fica indisponível. Ao voltar a anexar o banheiro a uma parede curta, o
   seletor retoma a última escolha livre da sessão.
 
-- Nas etapas de caimento e revisão, mostrar a cobertura como um volume inclinado com todas as
-  arestas tracejadas, inclusive as internas. A silhueta oculta os trechos de painel que ficariam
-  sobrepostos ao volume. Na etapa de caimento, destacar em azul as quatro arestas da face mais
-  baixa. Com o banheiro na parede curta, o desenho também mostra o volume da cobertura do anexo.
+- Nas etapas de caimento e revisão, mostrar as coberturas como volumes inclinados. As arestas
+  visíveis têm traço escuro contínuo. Os trechos encobertos pelo próprio volume têm traço escuro
+  tracejado, inclusive na face baixa. Onde as coberturas se sobrepõem, a da frente oculta por
+  completo os trechos da que está atrás. A silhueta oculta os trechos de painel que ficariam
+  sobrepostos ao volume.
+
+- Os telhados da casa e do banheiro usam o azul acinzentado `#496D7F` da referência. Nas etapas de
+  caimento e revisão, suas faces mais baixas recebem o azul-claro `#B6D7EC`. Com o banheiro na
+  parede curta, o desenho também mostra o volume da cobertura do anexo.
 
 - Manter o lado esquerdo do volume logo acima dos painéis, com folga pequena. Separar os traços do
   lado direito dos traços dos painéis nas quatro perspectivas, inclusive no modo compacto. Com a
@@ -131,28 +137,30 @@ etapa 6 com a configuração completa e válida.
   bloqueio devem ser identificáveis sem depender da cor.
 
 - **Destaque.** Usar o azul do design system para a seleção da etapa ativa e tons neutros para as
-  demais escolhas. Nas etapas 1 a 4, o contorno tracejado mostra a posição candidata nos próprios
-  painéis. O vermelho sinaliza conflito.
+  demais escolhas. Na etapa da porta, apenas o vão recebe o azul. Nas etapas 1 a 4, a posição
+  candidata usa contorno tracejado e preenchimento translúcido. O azul indica uma escolha válida e o
+  vermelho indica conflito. No tema claro, as faces externas visíveis são brancas. As internas usam
+  um cinza distinto do fundo pontilhado.
 
 - **Banheiro na perspectiva.** Identificar o encaixe atual por um traço contínuo e pelo texto
   **Banheiro**, paralelo ao traço. Quando a parede estiver ao fundo, posicionar o traço e o texto
   acima dos painéis. O indicador lateral é suficiente para representar o encaixe.
 
-- **Rotação.** **Girar vista** fica no canto inferior direito e gira a perspectiva para a direita. A
-  rotação da vista preserva as escolhas e a orientação gravada para a implantação. Alternar entre
-  quaisquer das seis etapas mantém a perspectiva atual.
+- **Rotação.** **Girar vista** fica no canto inferior direito e gira a perspectiva para a direita,
+  preservando as escolhas dos painéis, do banheiro e do caimento. Alternar entre as seis etapas
+  mantém a perspectiva atual. Ao confirmar **Revisar seleção**, a lateral indicada pela agulha
+  determina o topo da planta. O assistente segue diretamente para os níveis.
 
 - **Agulha de orientação.** No canto superior direito, usar a agulha com moldura circular externa e
   sem anel interno. Ela aponta para a parede longa voltada para o topo do canvas na vista atual. A
   referência acompanha a rotação e independe do painel da porta e do caimento.
 
-- **Mensagens.** No modo normal, ao passar o mouse pela agulha, o canto inferior esquerdo mostra “A
-  seta indica a lateral voltada para o topo do canvas.” A descrição também pode ser aberta pelo
-  teclado. Fora desse estado, a área mostra a instrução da etapa ou o motivo de um conflito ativo.
-  Em telas pequenas, a agulha funciona como indicador visual, sem texto ao passar o mouse ou ao
-  tocar. Em telas pequenas e em paisagem compacta, só erros e conflitos aparecem na área inferior. A
-  instrução permanente, a descrição da agulha e a mensagem informativa de caimento fixo ficam
-  ocultas. O viewport de referência em paisagem é **956 × 440 px**.
+- **Mensagens.** No modo normal, as dicas da agulha e do botão **Girar vista** aparecem no canto
+  inferior esquerdo com o mouse ou com o teclado. A dica da agulha diz “A seta indica a lateral
+  voltada para o topo do canvas.” A de rotação diz “Gire a vista para a direita e veja os outros
+  lados da casa.” Sem uma dica ativa, a área mostra a instrução da etapa. Um conflito ativo tem
+  prioridade sobre dicas e instruções. Em telas pequenas e em paisagem compacta, só erros e
+  conflitos aparecem na área inferior. O viewport de referência em paisagem é **956 × 440 px**.
 
 ## Persistência e critérios de aceite da integração
 
@@ -170,9 +178,10 @@ cada parede longa fica fora desse catálogo.
 - [ ] Persistir a porta, as três janelas, a posição dos dois ajustes, o encaixe exato do banheiro e
   o caimento efetivo. Rejeitar caimento em direção ao banheiro quando anexado a uma parede longa.
   Validar a definição no cliente e no servidor. Ao reabrir uma casa criada com o novo seletor,
-  reproduzir as escolhas e os níveis salvos. Cancelar preserva a configuração gravada. Após a
-  inserção, **Redefinir Casa** no Canvas abre a configuração com as escolhas salvas. A nova
-  implantação substitui a anterior em uma gravação depois de concluir a orientação e os níveis.
+  reproduzir as escolhas, a orientação da implantação e os níveis salvos. Cancelar preserva a
+  configuração gravada. Após a inserção, **Redefinir Casa** no Canvas abre o seletor com as escolhas
+  e uma vista que representa o topo salvo. A nova implantação substitui a anterior em uma gravação
+  após a confirmação da revisão e dos níveis.
 
 - [ ] Usar a definição persistida na planta, nas elevações, no 3D e no PDF. Conferir a passagem
   interna, a janela externa e os quatro pilotis do banheiro no encaixe selecionado. Na planta da

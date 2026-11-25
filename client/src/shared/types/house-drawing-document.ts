@@ -273,16 +273,21 @@ function isHousePiloti(value: unknown): value is HousePiloti {
 function isHouseViewInstance(value: unknown): value is HouseViewInstance {
   return isRecord(value)
     && isNonEmptyString(value.instanceId)
-    && (value.side === undefined || isHouseSide(value.side));
+    && (value.side === undefined || isHouseSide(value.side))
+    && (value.part === undefined
+      || (isHouseSide(value.side) && (value.part === 'main' || value.part === 'bathroom')));
 }
 
-function isHouseViews(value: unknown) {
+function isHouseViews(value: unknown, houseType: HouseType) {
   if (!isRecord(value)) return false;
   if (!hasOnlyKeys(value, ALL_HOUSE_VIEW_TYPES)) return false;
 
   return ALL_HOUSE_VIEW_TYPES.every((viewType) => {
     const instances = value[viewType];
-    return Array.isArray(instances) && instances.every(isHouseViewInstance);
+    if (!Array.isArray(instances) || !instances.every(isHouseViewInstance)) return false;
+    if (viewType === 'top' || houseType !== 'resiliente18') return instances.every((view) => !view.part);
+    if (instances.every((view) => !view.part)) return true;
+    return new Set(instances.map((view) => view.part ?? 'main')).size === instances.length;
   });
 }
 
@@ -316,7 +321,7 @@ function isHouseState(value: unknown): value is HouseState {
     && (value.houseType === 'resiliente18' ? isResilientDefinition(value.houseDefinition) : value.houseDefinition === undefined)
     && isHousePilotis(value.pilotis)
     && isFiniteNumber(value.terrainType)
-    && isHouseViews(value.views)
+    && isHouseViews(value.views, value.houseType)
     && isHouseSideMappings(value.sideMappings, value.houseType)
     && isHousePreAssignedSides(value.preAssignedSides);
 }

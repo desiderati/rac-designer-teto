@@ -1,7 +1,10 @@
 import {
   faArrowPointer,
+  faArrowDown,
   faArrowLeft,
+  faArrowRight,
   faArrowRightLong,
+  faArrowUp,
   faArrowsLeftRight,
   faBars,
   faCircleQuestion,
@@ -51,6 +54,7 @@ import {
 } from '@fortawesome/free-solid-svg-icons';
 import {IconDefinition} from '@fortawesome/fontawesome-svg-core';
 import type {MenuActionMap} from './menu-types.ts';
+import type {HouseSide, ResilientElevationPart} from '@/shared/types/house.ts';
 import {TOOLBAR_THEME} from '@/shared/config.ts';
 
 export type HouseMenuLimitKey = 'front' | 'back' | 'side1' | 'side2';
@@ -148,13 +152,7 @@ export const TOP_BAR_ICONS = {
   help: faCircleQuestion,
 } as const;
 
-export const HOUSE_MENU_CONFIG: Record<'tipo6' | 'tipo3' | 'resiliente18', HouseMenuCommandConfig[]> = {
-  resiliente18: [
-    {action: 'addHouseFront', icon: faHouseChimney, title: 'Frontal', limitKey: 'front'},
-    {action: 'addHouseBack', icon: faHouseChimneyWindow, title: 'Posterior', limitKey: 'back'},
-    {action: 'addHouseSide1', icon: faSquareFull, title: 'Lateral esquerda', limitKey: 'side1'},
-    {action: 'addHouseSide2', icon: faSquareFull, title: 'Lateral direita', limitKey: 'side2'},
-  ],
+export const HOUSE_MENU_CONFIG: Record<'tipo6' | 'tipo3', HouseMenuCommandConfig[]> = {
   tipo6: [
     {action: 'addHouseFront', icon: faHouseChimney, title: 'Frontal', limitKey: 'front'},
     {action: 'addHouseSide1', icon: faSquareFull, title: 'Lateral', limitKey: 'side1'},
@@ -166,6 +164,45 @@ export const HOUSE_MENU_CONFIG: Record<'tipo6' | 'tipo3' | 'resiliente18', House
     {action: 'addHouseSide1', icon: faSquareFull, title: 'Quadrado Fechado', limitKey: 'side1'},
   ],
 };
+
+export type ResilientElevationAvailability = Record<ResilientElevationPart, Record<HouseSide, boolean | 'contact'>>;
+
+const RESILIENT_ELEVATION_PARTS = [
+  {id: 'main', label: 'Casa principal', groupLabel: 'Vistas da casa principal', icon: faHome},
+  {id: 'bathroom', label: 'Banheiro', groupLabel: 'Vistas do banheiro', icon: faSquareFull},
+] as const;
+
+const RESILIENT_ELEVATION_DIRECTIONS = [
+  {side: 'left', label: 'Lateral esquerda', arrow: faArrowLeft, horizontal: true},
+  {side: 'top', label: 'Superior', arrow: faArrowUp, horizontal: false},
+  {side: 'right', label: 'Lateral direita', arrow: faArrowRight, horizontal: true},
+  {side: 'bottom', label: 'Inferior', arrow: faArrowDown, horizontal: false},
+] as const;
+
+export function getResilientElevationMenuItems(
+  availability: ResilientElevationAvailability | undefined,
+  addElevation: MenuActionMap['addResilientElevation'],
+  disabled: boolean,
+) {
+  return RESILIENT_ELEVATION_PARTS.map(part => ({
+    ...part,
+    disabled,
+    children: RESILIENT_ELEVATION_DIRECTIONS.filter(direction => availability?.[part.id][direction.side] !== 'contact').map(direction => {
+      const atLimit = availability?.[part.id][direction.side] === false;
+      const status = atLimit ? ' (já no Canvas)' : '';
+      return {
+        id: direction.side,
+        label: `${part.label} · ${direction.label}${status}`,
+        caption: direction.label + status,
+        arrow: direction.arrow,
+        horizontal: direction.horizontal,
+        atLimit,
+        disabled: disabled || !addElevation,
+        onSelect: () => addElevation?.(part.id, direction.side),
+      };
+    }),
+  }));
+}
 
 export const ELEMENTS_MENU_CONFIG: MenuCommandConfig[] = [
   {

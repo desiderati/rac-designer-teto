@@ -1,5 +1,5 @@
 import {FabricObject, Group as FabricGroup} from 'fabric';
-import {HouseSide} from '@/shared/types/house.ts';
+import type {HouseSide, ResilientElevationPart} from '@/shared/types/house.ts';
 import {ContraventamentoOrientation, ContraventamentoSide} from '@/shared/types/contraventamento.ts';
 import {createElementId} from '@/components/rac-editor/lib/house-identity.ts';
 
@@ -42,6 +42,8 @@ type CanvasProperties = {
 
   houseInstanceId?: string;
   houseViewType?: string;
+  houseViewPart?: ResilientElevationPart;
+  resilientElevationGeometryVersion?: number;
   houseView?: string;
   houseSide?: HouseSide;
   isFlippedHorizontally?: boolean;
@@ -50,6 +52,7 @@ type CanvasProperties = {
   groundViewLeftX?: number;
   groundViewRightX?: number;
   isHouseBody?: boolean;
+  isResilientBathroomFootprint?: boolean;
   isHouseFoundation?: boolean;
   isHouseBorderEdge?: boolean;
   edgeSide?: HouseSide;
@@ -403,6 +406,8 @@ export const canvasObjectProps = [
 
   'houseInstanceId',
   'houseViewType',
+  'houseViewPart',
+  'resilientElevationGeometryVersion',
   'houseView',
   'houseSide',
   'isFlippedHorizontally',
@@ -411,6 +416,7 @@ export const canvasObjectProps = [
   'groundViewLeftX',
   'groundViewRightX',
   'isHouseBody',
+  'isResilientBathroomFootprint',
   'isHouseFoundation',
   'isHouseBorderEdge',
   'edgeSide',

@@ -7,9 +7,10 @@ import {
   type ResilientFace, type ResilientLayoutDefinition,
 } from '@/shared/types/resilient-house.ts';
 import type {ResilientSelectorStep} from './ResilientHouseSetup.tsx';
+import {getResilientRoofEdges} from './resilient-roof-visibility.ts';
+import {getResilientCanvasTopFace, getResilientSightDirection, projectResilientOblique, type SpacePoint} from './resilient-selector-perspective.ts';
 
 type Point = readonly [x: number, y: number];
-type SpacePoint = readonly [x: number, z: number, y: number];
 
 export interface ResilientSelectorTarget {
   id: string;
@@ -43,6 +44,9 @@ const VIEWS = ['right', 'rear', 'left', 'front'] as const;
 const NORMALS: Record<ResilientFace, Point> = {front: [-1, 0], rear: [1, 0], left: [0, -1], right: [0, 1]};
 const PANEL_HEIGHT = 152;
 const COMPASS_HELP = 'A seta indica a lateral voltada para o topo do canvas.';
+const ROTATE_HELP = 'Gire a vista para a direita e veja os outros lados da casa.';
+const ROOF_PREVIEW_COLOR = '#496D7F';
+const ROOF_LOW_FACE_PREVIEW_COLOR = '#B6D7EC';
 
 const coord = (points: readonly Point[]) => points.map(([x, y]) => x + ',' + y).join(' ');
 const overlaps = (from: number, to: number, otherFrom: number, otherTo: number) => from < otherTo && to > otherFrom;
@@ -103,8 +107,11 @@ export function ResilientSelectorDrawing({
 }: ResilientSelectorDrawingProps) {
   const {ref, width, height} = useDrawingSize();
   const helpId = useId();
+  const rotateHelpId = useId();
   const [preview, setPreview] = useState<{id: string; source: 'pointer' | 'keyboard'}>();
   const [compassHelp, setCompassHelp] = useState(false);
+  const [rotateHovered, setRotateHovered] = useState(false);
+  const [rotateFocused, setRotateFocused] = useState(false);
   const active = targets.find(target => target.id === preview?.id);
   const viewingFace = VIEWS[view];
   const compassPreview = useRef(false);
@@ -129,16 +136,12 @@ export function ResilientSelectorDrawing({
       : [along, nz * (halfZ + offset), elevation];
   }
 
-  function oblique([x, z, elevation]: SpacePoint): Point {
-    const u = x * cos - z * sin;
-    const v = x * sin + z * cos;
-    return [u * .88 - v * .56, u * .21 + v * .34 - elevation * .88];
-  }
+  const oblique = (point: SpacePoint) => projectResilientOblique(point, sin, cos);
 
   const farSide = (face: ResilientFace) => oblique(world(face, 0, 1))[1] < oblique(world(face, 0))[1];
   const depth = (face: ResilientFace) => NORMALS[face][0] * sin + NORMALS[face][1] * cos;
   const orderedFaces = [...FACES].sort((a, b) => depth(a) - depth(b));
-  const topFace = farSide('right') ? 'right' : 'left';
+  const topFace = getResilientCanvasTopFace(view);
   const [compassX, compassY] = oblique(world(topFace, 0, 1));
   const compassAngle = Math.atan2(compassX, -compassY);
   const compassLabel = 'Topo do canvas na diagonal superior ' + (compassAngle < 0 ? 'esquerda' : 'direita');
@@ -167,9 +170,12 @@ export function ResilientSelectorDrawing({
       world(face, to, spread(face), top), world(face, from, spread(face), top)].map(project);
   }
   const doorSlot = panelSlots.find(panel => panel.id === (definition.doorPanel ?? DEFAULT_RESILIENT_DOOR_PANEL));
-  const entryFootprint = doorSlot ? [
-    world(doorSlot.face, doorSlot.along - 50), world(doorSlot.face, doorSlot.along + 50),
-    world(doorSlot.face, doorSlot.along + 50, stairDepth), world(doorSlot.face, doorSlot.along - 50, stairDepth),
+  const doorPanel = doorSlot && panelById.get(doorSlot.id);
+  const entryFootprint = doorSlot && doorPanel?.kind === 'door' && !farSide(doorSlot.face) ? [
+    world(doorSlot.face, doorSlot.along + doorPanel.openingOffset - doorPanel.openingWidth / 2, spread(doorSlot.face)),
+    world(doorSlot.face, doorSlot.along + doorPanel.openingOffset + doorPanel.openingWidth / 2, spread(doorSlot.face)),
+    world(doorSlot.face, doorSlot.along + doorPanel.openingOffset + doorPanel.openingWidth / 2, spread(doorSlot.face) + stairDepth),
+    world(doorSlot.face, doorSlot.along + doorPanel.openingOffset - doorPanel.openingWidth / 2, spread(doorSlot.face) + stairDepth),
   ].map(project) : null;
 
   function renderPanels(face: ResilientFace): ReactNode {
@@ -201,7 +207,7 @@ export function ResilientSelectorDrawing({
       const previewFrom = Math.max(from + 7, previewDock?.from ?? from);
       const previewTo = Math.min(to - 7, previewDock?.to ?? to);
       return (
-        <g key={slot.id} data-panel-tone={panelTone}>
+        <g key={slot.id} data-panel-tone={panelTone} data-panel-kind={panel?.kind}>
           {parts.filter(part => part.to > part.from).map(part =>
             <polygon key={String(part.from) + ':' + part.bottom} className='resilient-drawing__panel'
               points={coord(wall(face, part.from, part.to, part.bottom))}/>)}
@@ -258,31 +264,34 @@ export function ResilientSelectorDrawing({
     ];
   }
 
-  const roofs = showRoof ? [roofCorners(body, 276), ...(slopeLocked ? [] : [roofCorners(bathroom, 254)])].map(corners => corners.map(project)) : [];
-  const silhouettes = roofs.map(convexHull);
-  const roofOffset = roofs.length ? Math.max(0, Math.min(22, width * .045, width - extent(roofs.flat()).maxX - 6)) : 0;
+  const roofs = showRoof ? [
+    {id: 'house', x: body.x, corners: roofCorners(body, 276)},
+    ...(slopeLocked ? [] : [{id: 'bathroom', x: bathroom.x, corners: roofCorners(bathroom, 254)}]),
+  ].map(roof => ({...roof, silhouette: convexHull(roof.corners.map(project))})) : [];
+  const silhouettes = roofs.map(roof => roof.silhouette);
+  const roofOffset = roofs.length ? Math.max(0, Math.min(22, width * .045, width - extent(silhouettes.flat()).maxX - 6)) : 0;
   const lowSide = slope === 'left' ? 0 : 2;
   function renderRoofs() {
-    return roofs.length > 0 && (
+    if (roofs.length === 0) return null;
+    const sight = getResilientSightDirection(sin, cos);
+    // Os volumes ficam em lados distintos da parede curta. Desenhar o mais próximo por último cobre os traços do fundo.
+    const roofLayers = [...roofs].sort((a, b) => (a.x - b.x) * sight[0]);
+    return (
       <g transform={'translate(' + roofOffset + ',0)'} data-roof-slope={slope}>
-        {silhouettes.map((points, index) => <polygon key={index} className='resilient-drawing__roof-mask' points={coord(points)}/>)}
-        {roofs.map((corners, index) => (
-          <g key={index}>
-            {corners.map((point, corner) => {
-              const side = corner % 4;
-              const start = corner < 4 ? 0 : 4;
-              const horizontal = corners[start + (side + 1) % 4];
-              const accent = step === 'slope' && side === lowSide;
-              const verticalAccent = step === 'slope' && (side === lowSide || side === lowSide + 1);
-              return (
-                <g key={corner}>
-                  <polyline className='resilient-drawing__roof-edge' data-accent={accent} points={coord([point, horizontal])}/>
-                  {corner >= 4 && <polyline className='resilient-drawing__roof-edge' data-accent={verticalAccent} points={coord([point, corners[side]])}/>}
-                </g>
-              );
-            })}
-          </g>
-        ))}
+        {roofLayers.map(({id, corners, silhouette}) => {
+          const lowFace = [corners[lowSide], corners[lowSide + 1], corners[lowSide + 5], corners[lowSide + 4]];
+          const edges = getResilientRoofEdges(corners, sight).sort((a, b) => Number(b.hidden) - Number(a.hidden));
+          return (
+            <g key={id} data-roof={id}>
+              <polygon className='resilient-drawing__roof-mask' points={coord(silhouette)} fill={ROOF_PREVIEW_COLOR}/>
+              <polygon className='resilient-drawing__roof-low-face' points={coord(lowFace.map(project))} fill={ROOF_LOW_FACE_PREVIEW_COLOR}/>
+              {edges.map(({from, to, hidden}, index) => (
+                <polyline key={index} className='resilient-drawing__roof-edge' data-hidden={hidden}
+                  points={coord([project(from), project(to)])}/>
+              ))}
+            </g>
+          );
+        })}
       </g>
     );
   }
@@ -307,6 +316,9 @@ export function ResilientSelectorDrawing({
   }
 
   const conflictText = conflict || active?.reason;
+  const hasConflict = Boolean(conflictText);
+  const showRotateHelp = !hasConflict && (rotateHovered || rotateFocused);
+  const showCompassHelp = !hasConflict && !showRotateHelp && compassHelp;
   const compassStyle = {rotate: compassAngle + 'rad'};
   const floor: SpacePoint[] = [[-halfX, -halfZ, 0], [halfX, -halfZ, 0], [halfX, halfZ, 0], [-halfX, halfZ, 0]];
   return (
@@ -317,7 +329,7 @@ export function ResilientSelectorDrawing({
           <polyline key={x} className='resilient-drawing__seam' points={coord([project([x, -halfZ, 0]), project([x, halfZ, 0])])}/>
         ))}
         {entryFootprint && <polygon className='resilient-drawing__entry' data-selected={step === 'door'} points={coord(entryFootprint)}/>}
-        {orderedFaces.map(face => <g key={face} data-facing={face === viewingFace}>{renderPanels(face)}</g>)}
+        {orderedFaces.map(face => <g key={face} data-facing={!farSide(face)}>{renderPanels(face)}</g>)}
         {bathroomIndicator()}
         {renderRoofs()}
       </svg>
@@ -356,14 +368,15 @@ export function ResilientSelectorDrawing({
           aria-label={slopeLocked ? instruction : 'Inverter caimento · Direção atual: ' + (slope === 'left' ? 'lateral esquerda' : 'lateral direita')}
           disabled={slopeLocked} onClick={flipSlope}/>
       )}
-      <div className='resilient-drawing__feedback' data-conflict={Boolean(conflictText)}>
-        <p className='resilient-drawing__instruction' hidden={compassHelp || Boolean(conflictText)}>{instruction}</p>
-        <p className='resilient-drawing__conflict' aria-hidden='true' hidden={!conflictText}>{conflictText}</p>
-        <p className='resilient-drawing__help' id={helpId} hidden={!compassHelp || Boolean(conflictText)}>{COMPASS_HELP}</p>
+      <div className='resilient-drawing__feedback' data-conflict={hasConflict}>
+        <p className='resilient-drawing__instruction' hidden={hasConflict || showCompassHelp || showRotateHelp}>{instruction}</p>
+        <p className='resilient-drawing__conflict' aria-hidden='true' hidden={!hasConflict}>{conflictText}</p>
+        <p className='resilient-drawing__help' id={helpId} hidden={!showCompassHelp}>{COMPASS_HELP}</p>
+        <p className='resilient-drawing__help' id={rotateHelpId} hidden={!showRotateHelp}>{ROTATE_HELP}</p>
       </div>
       <span role='status' className='sr-only'>{conflict}</span>
       <button type='button' className='resilient-drawing__tool resilient-drawing__compass'
-        aria-label={compassLabel} aria-expanded={compassHelp} aria-controls={helpId}
+        aria-label={compassLabel} aria-expanded={showCompassHelp} aria-controls={helpId}
         onPointerEnter={event => {
           if (event.pointerType === 'mouse') {
             compassPreview.current = true;
@@ -390,6 +403,13 @@ export function ResilientSelectorDrawing({
         <span className='resilient-drawing__needle' style={compassStyle} aria-hidden='true'/>
       </span>
       <button type='button' className='resilient-drawing__tool resilient-drawing__rotate' aria-label='Girar vista'
+        aria-describedby={rotateHelpId}
+        onPointerEnter={event => {
+          if (event.pointerType === 'mouse') setRotateHovered(true);
+        }}
+        onPointerLeave={() => setRotateHovered(false)}
+        onFocus={event => setRotateFocused(event.currentTarget.matches(':focus-visible'))}
+        onBlur={() => setRotateFocused(false)}
         onClick={() => {
           setView((view + 1) % VIEWS.length);
           setPreview(undefined);

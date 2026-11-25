@@ -15,6 +15,7 @@ interface BuildRacEditorLayoutPropsArgs {
   isMenuOpen: LayoutProps['menus']['isMenuOpen'];
   currentHouseType: LayoutProps['menus']['houseType'];
   frontViewCount: LayoutProps['menus']['frontViewCount'];
+  resilientElevationAvailability?: LayoutProps['menus']['resilientElevationAvailability'];
   backViewCount: LayoutProps['menus']['backViewCount'];
   side1ViewCount: LayoutProps['menus']['side1ViewCount'];
   side2ViewCount: LayoutProps['menus']['side2ViewCount'];
@@ -55,6 +56,7 @@ interface BuildRacEditorLayoutPropsArgs {
   resilientToRedefine?: LayoutProps['houseTypeSelector']['resilientToRedefine'];
   nivelDefinitionOpen: LayoutProps['houseTypeSelector']['nivelDefinitionOpen'];
   isResilientSetup: boolean;
+  bathroomPilotiIds?: LayoutProps['houseTypeSelector']['bathroomPilotiIds'];
   selectedSetupPilotiHeights: readonly number[];
   handleNivelDefinitionClose: LayoutProps['houseTypeSelector']['onCloseNivelDefinition'];
   handleNiveisApplied: LayoutProps['houseTypeSelector']['onApplyNiveis'];
@@ -137,6 +139,7 @@ export function buildRacEditorLayoutProps(args: BuildRacEditorLayoutPropsArgs): 
       isMenuOpen: args.isMenuOpen,
       houseType: args.currentHouseType,
       frontViewCount: args.frontViewCount,
+      resilientElevationAvailability: args.resilientElevationAvailability,
       backViewCount: args.backViewCount,
       side1ViewCount: args.side1ViewCount,
       side2ViewCount: args.side2ViewCount,
@@ -191,6 +194,7 @@ export function buildRacEditorLayoutProps(args: BuildRacEditorLayoutPropsArgs): 
       nivelDefinitionOpen: args.nivelDefinitionOpen,
       selectedSetupPilotiHeights: args.selectedSetupPilotiHeights,
       isResilientSetup: args.isResilientSetup,
+      bathroomPilotiIds: args.bathroomPilotiIds,
       onCloseNivelDefinition: args.handleNivelDefinitionClose,
       onApplyNiveis: args.handleNiveisApplied,
     },
@@ -226,7 +230,6 @@ export function buildRacEditorLayoutProps(args: BuildRacEditorLayoutPropsArgs): 
       onTerrainApply: args.handleTerrainApply,
       pendingViewType: args.pendingViewType,
       sideSelectorOpen: args.sideSelectorOpen,
-      isResilientSetup: args.isResilientSetup,
       sideSelectorMode: args.sideSelectorMode,
       houseSideSlots: args.houseSideSlots,
       onSideSelectorClose: args.handleSideSelectorClose,

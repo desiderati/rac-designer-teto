@@ -4,7 +4,9 @@ import type {
   HouseType,
   HouseViewInstanceId,
   HouseViewType,
+  ResilientElevationPart,
 } from '@/shared/types/house.ts';
+import type {ResilientViewState} from '@/shared/lib/resilient-plan.ts';
 
 export interface HouseViewCountSnapshot {
   /** Quantidade de vistas já registradas para o tipo solicitado. */
@@ -26,6 +28,7 @@ export interface HouseViewRegistrationRequest {
 
   /** Lado da casa associado à vista, quando aplicável. */
   side?: HouseSide;
+  part?: ResilientElevationPart;
 }
 
 export interface HouseViewRegistration {
@@ -47,6 +50,8 @@ export interface HouseViewRegistration {
  * empilhada no canvas.
  */
 export interface HouseViewReadPort {
+  getResilientViewState?(): ResilientViewState | undefined;
+
   /** Retorna a contagem atual e o limite para uma vista da casa. */
   getViewCount(viewType: HouseViewType): HouseViewCountSnapshot;
 

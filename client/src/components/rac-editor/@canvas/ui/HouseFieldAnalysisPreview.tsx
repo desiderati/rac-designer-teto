@@ -7,6 +7,7 @@ import {createConfiguredHouseViewGroup} from '../lib/house-view-groups.ts';
 import {applyFieldAnalysisContraventamentos} from '../lib/field-analysis-contraventamentos.ts';
 import {refreshTopDoorMarkersInViews} from '../lib/house-top-view-door-marker.ts';
 import {getPilotiName} from '@/shared/types/piloti.ts';
+import {getResilientBathroomPlanLabels, getSavedResilientFrontSide} from '@/shared/lib/resilient-plan.ts';
 import {createResizeObserverScheduler} from '@/shared/lib/resize-observer-scheduler.ts';
 
 interface Target {id: string; x: number; y: number; diameter: number}
@@ -23,6 +24,11 @@ export function HouseFieldAnalysisPreview({draft, selectedPilotiId, onSelectPilo
 }) {
   const containerRef = useRef<HTMLDivElement>(null);
   const [targets, setTargets] = useState<Target[]>([]);
+  const house = draft.house;
+  const frontSide = house.houseType === 'resiliente18'
+    ? getSavedResilientFrontSide(house)
+    : house.sideMappings.right === 'front' ? 'right' : house.preAssignedSides.front;
+  const bathroomLabels = getResilientBathroomPlanLabels(house.houseDefinition, frontSide);
   useEffect(() => {
     const container = containerRef.current;
     if (!container) return;
@@ -32,7 +38,7 @@ export function HouseFieldAnalysisPreview({draft, selectedPilotiId, onSelectPilo
       renderOnAddRemove: false, backgroundColor: '#fff'});
     const group = createConfiguredHouseViewGroup({canvas, viewType: 'top', instanceId: 'field-analysis-preview',
       houseType: draft.house.houseType, houseDefinition: draft.house.houseDefinition,
-      frontSide: draft.house.sideMappings.right === 'front' ? 'right' : draft.house.preAssignedSides.front, pilotis: draft.house.pilotis, terrainType: draft.house.terrainType});
+      frontSide, pilotis: draft.house.pilotis, terrainType: draft.house.terrainType});
     refreshTopDoorMarkersInViews({houseType: draft.house.houseType, sideMappings: draft.house.sideMappings,
       preAssignedSides: draft.house.preAssignedSides, topViews: [{instanceId: 'field-analysis-preview', group}]});
     const circles = styleFieldAnalysisPilotis(group, selectedPilotiId);
@@ -83,9 +89,9 @@ export function HouseFieldAnalysisPreview({draft, selectedPilotiId, onSelectPilo
       scheduler.cancel();
       void canvas.dispose().then(() => element.remove());
     };
-  }, [compact, draft, selectedPilotiId]);
+  }, [compact, draft, frontSide, selectedPilotiId]);
   return <div ref={containerRef} aria-label='Planta da casa: selecione um piloti' className='relative w-full min-w-0 overflow-hidden'>
-    {targets.map(({id, x, y, diameter}) => <button key={id} type='button' aria-label={`Selecionar piloti ${getPilotiName(id)}`}
+    {targets.map(({id, x, y, diameter}) => <button key={id} type='button' aria-label={`Selecionar piloti ${getPilotiName(id, bathroomLabels)}`}
       aria-pressed={id === selectedPilotiId}
       disabled={destinationPilotiIds !== undefined && !destinationPilotiIds.includes(id)} onClick={() => onSelectPiloti?.(id)}
       style={{left: x, top: y, width: diameter, height: diameter, transform: 'translate(-50%, -50%)'}}

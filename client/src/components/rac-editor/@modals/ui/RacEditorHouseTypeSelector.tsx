@@ -1,6 +1,4 @@
-import type {ResilientDefinition} from '@/shared/types/resilient-house.ts';
-import type {HouseType} from '@/shared/types/house.ts';
-import {HouseTypeSelector} from '@/components/rac-editor/@modals/ui/selectors/HouseTypeSelector.tsx';
+import {HouseTypeSelector, type ResilientSetupSelection, type SelectHouseType} from '@/components/rac-editor/@modals/ui/selectors/HouseTypeSelector.tsx';
 import {
   NivelDefinition,
   NivelDefinitionEditor
@@ -13,9 +11,10 @@ interface RacEditorHouseTypeSelectorProps {
   onPilotisSetupConfirm: (result: PilotisSetupResult) => void;
   houseTypeSelectorOpen: boolean;
   onHouseTypeSelectorClose: () => void;
-  onHouseTypeSelected: (type: HouseType, definition?: ResilientDefinition) => void;
-  resilientToRedefine?: ResilientDefinition;
+  onHouseTypeSelected: SelectHouseType;
+  resilientToRedefine?: ResilientSetupSelection;
   isResilientSetup?: boolean;
+  bathroomPilotiIds?: readonly string[];
   selectedSetupPilotiHeights?: readonly number[];
   nivelDefinitionOpen: boolean;
   onCloseNivelDefinition: () => void;
@@ -31,6 +30,7 @@ export function RacEditorHouseTypeSelector({
   onHouseTypeSelected,
   resilientToRedefine,
   isResilientSetup,
+  bathroomPilotiIds,
   selectedSetupPilotiHeights,
   nivelDefinitionOpen,
   onCloseNivelDefinition,
@@ -54,6 +54,7 @@ export function RacEditorHouseTypeSelector({
         key={isResilientSetup ? 'resilient' : 'emergency'}
         isOpen
         includeBathroom={isResilientSetup}
+        bathroomPilotiIds={bathroomPilotiIds}
         selectedPilotiHeights={selectedSetupPilotiHeights}
         onClose={onCloseNivelDefinition}
         onApply={onApplyNiveis}/>}

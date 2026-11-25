@@ -9,8 +9,9 @@ import {useRacEditorUiRefs} from '@/components/rac-editor/hooks/useRacEditorUiRe
 import {useIsMobile} from '@/components/rac-editor/lib/use-mobile.tsx';
 import {useHouseStoreVersion} from '@/components/rac-editor/lib/house-store.ts';
 import type {PilotisSetupResult} from '@/components/rac-editor/@modals/ui/editors/PilotisSetupModal.tsx';
-import type {ResilientDefinition} from '@/shared/types/resilient-house.ts';
-import {DEFAULT_HOUSE_PILOTI_HEIGHTS, type HouseType} from '@/shared/types/house.ts';
+import type {ResilientSetupSelection, SelectHouseType} from '@/components/rac-editor/@modals/ui/selectors/HouseTypeSelector.tsx';
+import {DEFAULT_HOUSE_PILOTI_HEIGHTS} from '@/shared/types/house.ts';
+import {getResilientBathroomPlanLabels, getSavedResilientFrontSide} from '@/shared/lib/resilient-plan.ts';
 import {useRacEditorMenuController} from '@/components/rac-editor/@menus/hooks/useRacEditorMenuController.ts';
 import {useRacEditorContraventamentoController} from '@/components/rac-editor/hooks/useRacEditorContraventamentoController.ts';
 import {useEditorPorts} from '@/bootstrap/editor-bootstrap.ts';
@@ -56,9 +57,9 @@ export function useRacEditorController({onExit}: {onExit: () => void | Promise<v
 
   const houseVersion = useHouseStoreVersion();
   const [selectedSetupPilotiHeights, setSelectedSetupPilotiHeights] = useState<readonly number[]>(DEFAULT_HOUSE_PILOTI_HEIGHTS);
-  const [resilientRedefinition, setResilientRedefinition] = useState<{definition: ResilientDefinition; houseId: string}>();
+  const [resilientRedefinition, setResilientRedefinition] = useState<ResilientSetupSelection & {houseId: string}>();
 
-  const handleHouseTypeSelected = (type: HouseType, definition?: ResilientDefinition) => {
+  const handleHouseTypeSelected: SelectHouseType = (type, definition, frontSide) => {
     const replacement = resilientRedefinition ? {
       intent: {kind: 'redefine' as const, houseId: resilientRedefinition.houseId},
       prepare: () => {
@@ -70,7 +71,7 @@ export function useRacEditorController({onExit}: {onExit: () => void | Promise<v
         houseDrawingDocumentPort.setViewer3D?.({...viewer, cameraPose: null});
       },
     } : undefined;
-    handleHouseTypeSelectedFromFlow(type, definition, replacement);
+    handleHouseTypeSelectedFromFlow(type, definition, replacement, frontSide);
   };
 
 
@@ -258,6 +259,7 @@ export function useRacEditorController({onExit}: {onExit: () => void | Promise<v
     handleNivelDefinitionClose,
     handleSideSelectorClose,
     handleAddHouseView,
+    handleAddResilientElevation,
     shouldAutoInsertConfiguredHouse,
     handleHouseTypeSelectedFromFlow,
     pendingResilientSetup,
@@ -490,6 +492,7 @@ export function useRacEditorController({onExit}: {onExit: () => void | Promise<v
     backViewCount,
     side1ViewCount,
     side2ViewCount,
+    resilientElevationAvailability,
     canExportPDF,
     currentFamilyName,
     selectedPilotiHeights,
@@ -499,6 +502,7 @@ export function useRacEditorController({onExit}: {onExit: () => void | Promise<v
     actions: {
       handleOpenHouseTypeSelector,
       handleAddHouseView,
+      handleAddResilientElevation,
       handleAddWall,
       handleAddDirtRoad,
       handleAddSquare,
@@ -535,10 +539,12 @@ export function useRacEditorController({onExit}: {onExit: () => void | Promise<v
       handleRestartDrawing,
       handleRedefineHouse: async () => {
         if (isEditorReadOnly || !activeHouse) return;
-        const definition = activeHouse.drawingDocument.house?.houseDefinition;
+        const house = activeHouse.drawingDocument.house;
+        const definition = house?.houseDefinition;
         if (activeHouse.houseType === 'resiliente18' && definition) {
           closeAllMenus();
-          setResilientRedefinition({definition, houseId: activeHouse.id});
+          const frontSide = getSavedResilientFrontSide(house);
+          setResilientRedefinition({definition, frontSide, houseId: activeHouse.id});
           openInitialHouseSetup();
           return;
         }
@@ -597,6 +603,7 @@ export function useRacEditorController({onExit}: {onExit: () => void | Promise<v
     setSideSelectorOpen,
   ]);
 
+  const setupBathroomLabels = getResilientBathroomPlanLabels(pendingResilientSetup ?? undefined, pendingNivelSide ?? undefined);
   return buildRacEditorLayoutProps({
     handleContainerClick,
     menuActions,
@@ -612,6 +619,7 @@ export function useRacEditorController({onExit}: {onExit: () => void | Promise<v
     backViewCount,
     side1ViewCount,
     side2ViewCount,
+    resilientElevationAvailability,
     currentFamilyName,
     displayZoom,
     canvasToolMode,
@@ -646,8 +654,9 @@ export function useRacEditorController({onExit}: {onExit: () => void | Promise<v
     houseTypeSelectorOpen,
     handleHouseTypeSelectorClose,
     handleHouseTypeSelected,
-    resilientToRedefine: resilientRedefinition?.definition,
+    resilientToRedefine: resilientRedefinition,
     isResilientSetup: Boolean(pendingResilientSetup),
+    bathroomPilotiIds: setupBathroomLabels ? Array.from(setupBathroomLabels.keys()) : undefined,
     selectedSetupPilotiHeights,
     nivelDefinitionOpen,
     handleNivelDefinitionClose,

@@ -161,7 +161,7 @@ describe('HouseFieldAnalysisScreen', () => {
     renderScreen({prepared: false, settings, onSave});
 
     expect(onSave).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole('button', {name: 'Emergencial'}));
+    fireEvent.click(screen.getByRole('button', {name: 'Emergencial 18 m² sem banheiro'}));
     fireEvent.click(screen.getByRole('button', {name: 'Casa Tipo 6'}));
     expect(onSave).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole('button', {name: 'Superior'}));
@@ -178,7 +178,7 @@ describe('HouseFieldAnalysisScreen', () => {
 
     expect(screen.getByText('Pilotis')).toBeVisible();
     fireEvent.click(screen.getByRole('button', {name: 'Confirmar'}));
-    fireEvent.click(screen.getByRole('button', {name: 'Emergencial'}));
+    fireEvent.click(screen.getByRole('button', {name: 'Emergencial 18 m² sem banheiro'}));
     fireEvent.click(screen.getByRole('button', {name: 'Casa Tipo 3'}));
     fireEvent.click(screen.getByRole('button', {name: 'Esquerdo'}));
     expect(await screen.findByText('Piloti A1')).toBeVisible();
@@ -206,8 +206,9 @@ describe('HouseFieldAnalysisScreen', () => {
     fireEvent.click(step(5));
     fireEvent.click(screen.getByRole('button', {name: /Inverter caimento/}));
     fireEvent.click(step(6));
+    fireEvent.click(screen.getByRole('button', {name: 'Girar vista'}));
     fireEvent.click(screen.getByRole('button', {name: 'Revisar seleção'}));
-    fireEvent.click(screen.getByRole('button', {name: 'Direito'}));
+    expect(screen.queryByText('Orientação da frente da Resiliente')).not.toBeInTheDocument();
     expect(onSave).not.toHaveBeenCalled();
 
     const nivelMestre = screen.getByRole('textbox', {name: 'Nível do piloti em metros'});
@@ -215,11 +216,15 @@ describe('HouseFieldAnalysisScreen', () => {
     fireEvent.input(nivelMestre);
     fireEvent.blur(nivelMestre);
     fireEvent.click(screen.getByRole('switch', {name: 'Definir como Mestre?'}));
-    for (const label of ['Piloti A4', 'Piloti C1', 'Piloti C4', 'Piloti Banheiro 1', 'Piloti Banheiro 2', 'Piloti Banheiro 3', 'Piloti Banheiro 4']) {
+    for (const label of ['Piloti A4', 'Piloti C1', 'Piloti C4', 'Piloti BA1', 'Piloti BA2', 'Piloti BA3', 'Piloti BA4']) {
       fireEvent.click(screen.getByRole('button', {name: 'Próximo piloti'}));
       expect(screen.getByText(label)).toBeVisible();
     }
     expect(screen.queryByRole('switch', {name: 'Definir como Mestre?'})).not.toBeInTheDocument();
+    const nivelBA4 = screen.getByRole('textbox', {name: 'Nível do piloti em metros'});
+    nivelBA4.textContent = '035';
+    fireEvent.input(nivelBA4);
+    fireEvent.blur(nivelBA4);
     fireEvent.click(screen.getByRole('button', {name: 'Inserir'}));
     await waitFor(() => expect(onSave).toHaveBeenCalledOnce());
     const saved = onSave.mock.calls[0][0];
@@ -230,6 +235,7 @@ describe('HouseFieldAnalysisScreen', () => {
     });
     expect(Object.keys(saved.house.pilotis)).toHaveLength(16);
     expect(saved.house.pilotis.piloti_0_0.nivel).toBe(0.4);
+    expect(saved.house.pilotis.bathroom_1.nivel).toBe(0.35);
     expect(saved.house.pilotis.bathroom_2.nivel).toBe(0.2);
 
     fireEvent.click(await screen.findByRole('button', {name: 'bathroom_2'}));

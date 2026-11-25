@@ -1,7 +1,9 @@
 import {Group as FabricGroup, Rect, Text, Triangle} from 'fabric';
 
 import {CANVAS_STYLE, HOUSE_2D_STYLE, HOUSE_DEFAULTS} from '@/shared/config.ts';
+import {getSavedResilientFrontSide, orientResilientPlanPoint, type ResilientViewState} from '@/shared/lib/resilient-plan.ts';
 import {HOUSE_DIMENSIONS} from '@/shared/types/house-dimensions.ts';
+import {getResilientGeometry} from '@/shared/types/resilient-house.ts';
 import {
   HouseRuntimeViewInstance,
   HouseSide,
@@ -9,6 +11,7 @@ import {
   HouseType,
   HouseViewInstanceId,
   HouseViewType,
+  ResilientElevationPart,
 } from '@/shared/types/house.ts';
 import {
   CanvasGroup,
@@ -19,7 +22,7 @@ import {
   removeCanvasGroupObjectsWhere,
   toCanvasObject
 } from '@/components/rac-editor/@canvas/lib/canvas.ts';
-import {getElevationViewLabelForHouseType} from '@/components/rac-editor/lib/house-view.ts';
+import {getElevationViewLabelForHouseType, getResilientElevationLabel} from '@/components/rac-editor/lib/house-view.ts';
 
 interface HouseViewReferenceMarkerArgs {
   label: string;
@@ -39,6 +42,7 @@ export interface HouseViewReferenceEntry {
   label: string;
   sequence: number;
   side?: HouseSide;
+  part?: ResilientElevationPart;
   viewType: Exclude<HouseViewType, 'top'>;
 }
 
@@ -60,16 +64,19 @@ export function collectHouseViewReferenceEntries(params: {
   sideMappings?: HouseSideMapping;
 }): HouseViewReferenceEntry[] {
   const entries = ELEVATION_VIEW_TYPES.flatMap((viewType) =>
-    params.elevationViews[viewType].map((instance) => ({
+    params.elevationViews[viewType].filter((instance) => instance.group.visible !== false).map((instance) => ({
       group: instance.group,
       instanceId: instance.instanceId,
-      label: getElevationViewLabelForHouseType({
-        houseType: params.houseType,
-        side: instance.side,
-        sideMappings: params.sideMappings,
-        viewType,
-      }),
+      label: params.houseType === 'resiliente18' && instance.part && instance.side
+        ? getResilientElevationLabel(instance.part, instance.side)
+        : getElevationViewLabelForHouseType({
+          houseType: params.houseType,
+          side: instance.side,
+          sideMappings: params.sideMappings,
+          viewType,
+        }),
       side: instance.side,
+      part: instance.part,
       viewType,
     })),
   );
@@ -188,6 +195,7 @@ export function refreshHouseViewReferenceMarkersInViews(params: {
   elevationViews: Record<Exclude<HouseViewType, 'top'>, HouseRuntimeViewInstance<CanvasGroup>[]>;
   houseType: HouseType;
   sideMappings?: HouseSideMapping;
+  resilientPlan?: ResilientViewState;
   topViews: HouseRuntimeViewInstance<CanvasGroup>[];
 }): boolean {
   const references = collectHouseViewReferenceEntries({
@@ -203,17 +211,22 @@ export function refreshHouseViewReferenceMarkersInViews(params: {
 
     const bodySize = calculateTopReferenceBodySize(group);
     const scale = calculateReferenceScale(bodySize.bodyWidth, bodySize.bodyHeight);
+    const bathroomBounds = references.some(({part}) => part === 'bathroom')
+      ? calculateBathroomPlanBounds(group, params.resilientPlan, bodySize)
+      : null;
     for (const reference of references) {
       if (!reference.side) continue;
 
+      const footprint = reference.part === 'bathroom' ? bathroomBounds : bodySize;
+      if (!footprint) continue;
       addObjectToGroup(
         group,
         createHousePlanReferenceMarker({
           label: reference.label,
-          left: bodySize.centerX + getPlanMarkerLeft(reference.side, bodySize.bodyWidth, scale),
+          left: footprint.centerX + getPlanMarkerLeft(reference.side, footprint.bodyWidth, scale),
           sequence: reference.sequence,
           side: reference.side,
-          top: bodySize.centerY + getPlanMarkerTop(reference.side, bodySize.bodyHeight, scale),
+          top: footprint.centerY + getPlanMarkerTop(reference.side, footprint.bodyHeight, scale),
           scale,
         }),
       );
@@ -230,12 +243,13 @@ export function refreshHouseViewReferenceMarkersInViews(params: {
     const objects = getCanvasGroupObjects(group);
     const bounds = calculateObjectBounds(objects);
     const bodyBounds = calculateElevationBodyBounds(objects) ?? bounds;
-    const scale = calculateElevationReferenceScale(reference.viewType, bodyBounds.width);
+    const scale = reference.part ? ELEVATION_LABEL_SCALE : calculateElevationReferenceScale(reference.viewType, bodyBounds.width);
+    const labelBounds = reference.part ? bodyBounds : bounds;
     addObjectToGroup(
       group,
       createHouseElevationReferenceLabel({
         label: reference.label,
-        left: bounds.left + bounds.width / 2,
+        left: labelBounds.left + labelBounds.width / 2,
         sequence: reference.sequence,
         top: bounds.top - ELEVATION_LABEL_OFFSET * scale,
         scale,
@@ -274,6 +288,30 @@ function calculateTopReferenceBodySize(group: CanvasGroup): { bodyHeight: number
     centerY: center.y,
     bodyWidth: Math.max(Number(houseBody?.width ?? 0) * Number(houseBody?.scaleX ?? 1), 1),
     bodyHeight: Math.max(Number(houseBody?.height ?? 0) * Number(houseBody?.scaleY ?? 1), 1),
+  };
+}
+
+function calculateBathroomPlanBounds(
+  group: CanvasGroup,
+  resilientPlan: ResilientViewState | undefined,
+  main: ReturnType<typeof calculateTopReferenceBodySize>,
+) {
+  const footprint = getCanvasGroupObjects(group).find((object) => object.isResilientBathroomFootprint);
+  if (footprint) {
+    const {left, top, width, height} = getObjectBounds(footprint);
+    return {centerX: left + width / 2, centerY: top + height / 2, bodyWidth: width, bodyHeight: height};
+  }
+  if (!resilientPlan?.houseDefinition) return null;
+  // As plantas já salvas usam a mesma geometria, mas ainda não identificam o retângulo do anexo.
+  const {body, bathroom} = getResilientGeometry(resilientPlan.houseDefinition);
+  const {x, z} = orientResilientPlanPoint(bathroom, getSavedResilientFrontSide(resilientPlan));
+  const scaleX = main.bodyWidth / body.width;
+  const scaleY = main.bodyHeight / body.depth;
+  return {
+    centerX: main.centerX + x * scaleX,
+    centerY: main.centerY + z * scaleY,
+    bodyWidth: bathroom.width * scaleX,
+    bodyHeight: bathroom.depth * scaleY,
   };
 }
 
