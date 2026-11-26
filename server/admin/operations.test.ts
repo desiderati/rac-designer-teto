@@ -8,8 +8,10 @@ import {
   type DocumentSnapshot, type InventorySnapshot, type PendingSnapshot,
 } from './operations.ts';
 
-const now = '2026-10-19T12:00:00.000Z';
-const old = '2026-09-01T12:00:00.000Z';
+// O CLI roda em outro processo e usa o relógio real para calcular a retenção.
+const runStartedAt = Date.now();
+const now = new Date(runStartedAt).toISOString();
+const old = new Date(runStartedAt - 45 * 24 * 60 * 60 * 1000).toISOString();
 const png = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10, 0, 1, 2]);
 const key = 'rac/site/photo.png';
 let roots: string[] = [];
@@ -211,6 +213,7 @@ describe('operações administrativas offline', () => {
       '--assets', f.assets, '--authorization-file', authorizationFile);
     expect(result.deleted).toEqual(['rac/site/orphan.png']);
     await expect(readFile(path.join(f.assets, 'rac/site/orphan.png'))).rejects.toMatchObject({ code: 'ENOENT' });
+    expect(await readFile(path.join(f.assets, 'rac/site/recent.png'))).toEqual(png);
     expect(await readFile(path.join(f.assets, key))).toEqual(png);
     expect(await readFile(path.join(f.assets, 'rac/site/uploading.png'))).toEqual(png);
   });
