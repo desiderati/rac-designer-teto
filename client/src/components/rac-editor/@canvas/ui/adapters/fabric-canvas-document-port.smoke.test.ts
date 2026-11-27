@@ -45,6 +45,53 @@ function createCanvasObject(props: Record<string, unknown>): TestCanvasObject {
 }
 
 describe('fabric-canvas-document-port.ts', () => {
+  it('reabre a porta antiga junto à fachada com a escada na mesma posição', async () => {
+    const canvas = {
+      clear: vi.fn(),
+      loadFromJSON: vi.fn().mockResolvedValue(undefined),
+      getObjects: vi.fn(() => []),
+      renderAll: vi.fn(),
+      requestRenderAll: vi.fn(),
+    };
+    const centered = {originX: 'center', originY: 'center'};
+    const stairGeometry = {left: 0, top: 95, width: 40, height: 30};
+    const document = {
+      schemaVersion: HOUSE_DRAWING_CANVAS_SCHEMA_VERSION,
+      objects: [{
+        id: 'plan', kind: 'house', shape: 'group', metadata: {houseViewType: 'top'},
+        children: [
+          {
+            id: 'body', kind: 'rect', shape: 'rect', style: centered,
+            geometry: {left: 0, top: 0, width: 305, height: 150}, metadata: {isHouseBody: true},
+          },
+          {
+            id: 'door', kind: 'group', shape: 'group', style: centered,
+            geometry: {left: 0, top: 116, width: 41.5, height: 11.5},
+            metadata: {isTopDoorMarker: true, doorMarkerSide: 'bottom'},
+            children: [{id: 'door-outline', kind: 'rect', shape: 'rect', style: {strokeUniform: true, strokeWidth: 1.5}}],
+          },
+          {
+            id: 'piloti', kind: 'piloti', shape: 'circle', style: {...centered, strokeWidth: 2},
+            geometry: {left: 0, top: 69, radius: 8}, metadata: {isPilotiCircle: true, pilotiId: 'piloti_1_2'},
+          },
+          {id: 'stair', kind: 'group', shape: 'group', style: centered, geometry: stairGeometry, metadata: {isAutoStairs: true}},
+        ],
+      }],
+    } satisfies HouseDrawingCanvasDocument;
+
+    await expect(createFabricCanvasDocumentPort(canvas as never).loadCanvasDocument(document)).resolves.toBe(true);
+    expect(canvas.loadFromJSON).toHaveBeenCalledWith({objects: [expect.objectContaining({
+      editorObjectId: 'plan',
+      objects: [
+        expect.objectContaining({editorObjectId: 'body'}),
+        expect.objectContaining({editorObjectId: 'stair', ...stairGeometry}),
+        expect.objectContaining({editorObjectId: 'door', left: 0, top: 80}),
+        expect.objectContaining({editorObjectId: 'piloti', top: 69, radius: 8}),
+      ],
+    })]});
+    expect(document.objects[0].children[1].geometry.top).toBe(116);
+  });
+
   it('atualiza os detalhes de uma planta Resiliente salva sem mover o grupo nem apagar anotações', async () => {
     const canvas = {
       clear: vi.fn(),
@@ -98,7 +145,7 @@ describe('fabric-canvas-document-port.ts', () => {
     expect(window.style.stroke).toBe('#1587ab');
   });
 
-  it('reabre a numeração dos BA pela geometria dos círculos e preserva seus IDs e níveis', async () => {
+  it('reabre a numeração por linha e os nomes voltados para dentro, preservando IDs e níveis do banheiro', async () => {
     const canvas = {
       clear: vi.fn(),
       loadFromJSON: vi.fn().mockResolvedValue(undefined),
@@ -107,17 +154,22 @@ describe('fabric-canvas-document-port.ts', () => {
       requestRenderAll: vi.fn(),
     };
     const positions = [
-      {left: 20, top: 30}, {left: 20, top: 10}, {left: -60, top: 30}, {left: -60, top: 10},
+      {left: 20, top: 60, label: 'BA4', labelTop: 47},
+      {left: 20, top: 10, label: 'BA2', labelTop: 23},
+      {left: -60, top: 60, label: 'BA3', labelTop: 47},
+      {left: -60, top: 10, label: 'BA1', labelTop: 23},
     ];
     const document = {
       schemaVersion: HOUSE_DRAWING_CANVAS_SCHEMA_VERSION,
       objects: [{
         id: 'plan', kind: 'house', shape: 'group', metadata: {houseViewType: 'top'},
-        children: positions.flatMap((geometry, index) => {
+        children: positions.flatMap(({left, top}, index) => {
           const pilotiId = `bathroom_${index + 1}`;
           return [
-            {id: pilotiId, kind: 'piloti', shape: 'circle', geometry, metadata: {pilotiId, isPilotiCircle: true, pilotiNivel: index / 10}},
-            {id: `label-${pilotiId}`, kind: 'pilotiNameLabel', shape: 'text', text: `BA${index + 1}`, metadata: {pilotiId, isPilotiNameLabel: true}},
+            {id: pilotiId, kind: 'piloti', shape: 'circle', geometry: {left, top, radius: 5},
+              style: {originX: 'center', originY: 'center'}, metadata: {pilotiId, isPilotiCircle: true, pilotiNivel: index / 10}},
+            {id: `label-${pilotiId}`, kind: 'pilotiNameLabel', shape: 'text', text: `BA${index + 1}`,
+              geometry: {left: 999, top: -40, height: 10}, metadata: {pilotiId, isPilotiNameLabel: true}},
           ];
         }),
       }],
@@ -126,13 +178,52 @@ describe('fabric-canvas-document-port.ts', () => {
     await expect(createFabricCanvasDocumentPort(canvas as never).loadCanvasDocument(document)).resolves.toBe(true);
     expect(canvas.loadFromJSON).toHaveBeenCalledWith({objects: [
       expect.objectContaining({
-        objects: positions.flatMap((geometry, index) => {
+        objects: positions.flatMap(({left, top, label, labelTop}, index) => {
           const pilotiId = `bathroom_${index + 1}`;
           return [
-            expect.objectContaining({...geometry, pilotiId, pilotiNivel: index / 10}),
-            expect.objectContaining({pilotiId, isPilotiNameLabel: true, text: `BA${4 - index}`}),
+            expect.objectContaining({left, top, pilotiId, pilotiNivel: index / 10}),
+            expect.objectContaining({left, top: labelTop, pilotiId, isPilotiNameLabel: true, text: label}),
           ];
         }),
+      }),
+    ]});
+  });
+
+  it('aplica o novo espaçamento dos nomes e níveis aos pilotis existentes da casa ao reabrir', async () => {
+    const canvas = {
+      clear: vi.fn(),
+      loadFromJSON: vi.fn().mockResolvedValue(undefined),
+      getObjects: vi.fn(() => []),
+      renderAll: vi.fn(),
+      requestRenderAll: vi.fn(),
+    };
+    const savedCorners = [
+      {pilotiId: 'piloti_0_0', text: 'A1', left: 20, top: 20, nameTop: 36, levelTop: 46.6},
+      {pilotiId: 'piloti_3_2', text: 'C4', left: 80, top: 100, nameTop: 84, levelTop: 73.4},
+    ];
+    const document = {
+      schemaVersion: HOUSE_DRAWING_CANVAS_SCHEMA_VERSION,
+      objects: [{
+        id: 'plan', kind: 'house', shape: 'group', metadata: {houseViewType: 'top'},
+        children: savedCorners.flatMap(({pilotiId, text, left, top}) => ([
+          {id: pilotiId, kind: 'piloti', shape: 'circle', geometry: {left, top, radius: 8},
+            style: {originX: 'center', originY: 'center'}, metadata: {pilotiId, isPilotiCircle: true}},
+          {id: `name-${pilotiId}`, kind: 'pilotiNameLabel', shape: 'text', text,
+            geometry: {left, top: top + 30, height: 10}, metadata: {pilotiId, isPilotiNameLabel: true}},
+          {id: `level-${pilotiId}`, kind: 'pilotiNivelText', shape: 'text', text: 'Nível = 0,35',
+            geometry: {left, top: top - 30, height: 8}, metadata: {pilotiId, isPilotiNivelText: true}},
+        ])),
+      }],
+    } satisfies HouseDrawingCanvasDocument;
+
+    await expect(createFabricCanvasDocumentPort(canvas as never).loadCanvasDocument(document)).resolves.toBe(true);
+    expect(canvas.loadFromJSON).toHaveBeenCalledWith({objects: [
+      expect.objectContaining({
+        objects: savedCorners.flatMap(({pilotiId, text, left, top, nameTop, levelTop}) => [
+          expect.objectContaining({left, top, pilotiId, isPilotiCircle: true}),
+          expect.objectContaining({left, top: nameTop, pilotiId, text, isPilotiNameLabel: true}),
+          expect.objectContaining({left, top: expect.closeTo(levelTop), pilotiId, text: 'Nível = 0,35', isPilotiNivelText: true}),
+        ]),
       }),
     ]});
   });

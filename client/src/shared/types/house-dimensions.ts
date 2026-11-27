@@ -39,8 +39,6 @@ export const HOUSE_DIMENSIONS = {
     /** Nível padrão do piloti na criação (metros). */
     nivel: 0.2,
 
-    /** Deslocamento do texto de nível em relação ao marcador do piloti (px-base). */
-    nivelLabelOffset: 12,
 
     /** Raio do marcador circular de piloti na vista superior (px-base). */
     radius: 15,

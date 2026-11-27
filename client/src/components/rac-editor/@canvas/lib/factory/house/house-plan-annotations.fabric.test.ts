@@ -3,8 +3,11 @@ import {Group, Rect, type Canvas} from 'fabric';
 import {createHouseTop} from './house-top.strategy.ts';
 import {refreshHouseViewReferenceMarkersInViews} from './house-view-reference-marker.ts';
 import {refreshTopDoorMarkersInViews} from '../../house-top-view-door-marker.ts';
+import {refreshAutoStairsInViews} from '../../house-auto-stairs.ts';
 import {getCanvasGroupObjects, toCanvasGroup} from '../../canvas.ts';
-import type {HouseRuntimeViewInstance, HouseSide, HouseViewType} from '@/shared/types/house.ts';
+import {DEFAULT_HOUSE_PILOTI, type HouseRuntimeViewInstance, type HouseSide, type HouseViewType} from '@/shared/types/house.ts';
+import {HOUSE_DIMENSIONS} from '@/shared/types/house-dimensions.ts';
+import {getAllPilotiIds} from '@/shared/types/piloti.ts';
 import type {CanvasGroup} from '../../canvas.ts';
 
 describe('anotações da planta após inserir elevações', () => {
@@ -27,9 +30,14 @@ describe('anotações da planta após inserir elevações', () => {
     const sideSign = side === 'top' || side === 'left' ? -1 : 1;
     const halfExtent = (horizontal ? body.height * body.scaleY : body.width * body.scaleX) / 2;
     const initialLongitudinal = horizontal ? door.left - body.left : door.top - body.top;
+    const initialNormal = horizontal ? door.top - body.top : door.left - body.left;
+    const contour = door.getObjects!()[0];
+    const markerHalf = (horizontal ? contour.height : contour.width) / 2;
+    if (horizontal) expect(initialNormal * sideSign).toBeGreaterThanOrEqual(halfExtent + markerHalf);
+    else expect(initialNormal).toBeCloseTo(sideSign * (halfExtent + markerHalf));
     const assertDoor = () => {
       const center = body.getRelativeCenterPoint();
-      expect(horizontal ? door.top - center.y : door.left - center.x).toBeCloseTo(sideSign * halfExtent, 6);
+      expect(horizontal ? door.top - center.y : door.left - center.x).toBeCloseTo(initialNormal, 6);
       expect(horizontal ? door.left - center.x : door.top - center.y).toBeCloseTo(initialLongitudinal, 6);
     };
     assertDoor();
@@ -60,5 +68,44 @@ describe('anotações da planta após inserir elevações', () => {
     refreshTopDoorMarkersInViews({...doorArgs, reposition: false});
     assertDoor();
     expect(getCanvasGroupObjects(top).filter((object) => object.isHouseViewReferenceMarker)).toHaveLength(0);
+  });
+
+  it('mantém a porta da Emergencial na fachada e conserva a geometria dos degraus', () => {
+    const top = createHouseTop({width: 1000, height: 800} as Canvas);
+    const houseType = 'tipo6' as const;
+    const sideMappings = {top: null, bottom: 'front', left: null, right: null} as const;
+    const topViews = [{instanceId: 'top_1', group: top}];
+    const pilotis = Object.fromEntries(getAllPilotiIds().map((id) => [id, DEFAULT_HOUSE_PILOTI]));
+    const body = getCanvasGroupObjects(top).find(({isHouseBody}) => isHouseBody)!;
+    const {footprint, elements} = HOUSE_DIMENSIONS;
+    const markerHalf = elements.topDoorMarker.shortSize * body.width / footprint.width / 2;
+    let initialStairDepth: number | undefined;
+    for (let round = 0; round < 3; round++) {
+      refreshTopDoorMarkersInViews({houseType, sideMappings, topViews});
+      refreshAutoStairsInViews({houseType, sideMappings, pilotis, topView: topViews, elevationViews: []});
+      const objects = getCanvasGroupObjects(top);
+      const stair = objects.find(({isAutoStairs}) => isAutoStairs)!;
+      const door = objects.find(({doorMarkerSide}) => doorMarkerSide === 'bottom')!;
+      const stairDepth = stair.getObjects!()[0].height;
+      initialStairDepth ??= stairDepth;
+      expect(stairDepth).toBeCloseTo(initialStairDepth);
+      const facade = body.getRelativeCenterPoint().y + body.height / 2;
+      expect(stair.top - stairDepth / 2).toBeCloseTo(facade + markerHalf);
+      expect(door.top - markerHalf).toBeCloseTo(facade);
+      expect(stair.left).toBeCloseTo(door.left);
+      expect(objects.indexOf(stair)).toBeLessThan(objects.indexOf(door));
+      const doorBounds = door.getBoundingRect();
+      const steps = stair.getObjects!().slice(1);
+      expect(steps.length).toBeGreaterThan(0);
+      for (const step of steps) {
+        expect(step.getBoundingRect().top).toBeGreaterThan(doorBounds.top + doorBounds.height);
+      }
+    }
+    const activeMarker = getCanvasGroupObjects(top).find(({doorMarkerSide}) => doorMarkerSide === 'bottom')!;
+    const offsetWithStairs = activeMarker.top - body.getRelativeCenterPoint().y;
+    refreshAutoStairsInViews({houseType, sideMappings, pilotis, topView: topViews, elevationViews: [], showStairsOnTopView: false});
+    const offsetWithoutStairs = activeMarker.top - body.getRelativeCenterPoint().y;
+    expect(offsetWithoutStairs).toBeGreaterThan(body.height / 2);
+    expect(offsetWithoutStairs).toBeGreaterThanOrEqual(offsetWithStairs - 1e-6);
   });
 });

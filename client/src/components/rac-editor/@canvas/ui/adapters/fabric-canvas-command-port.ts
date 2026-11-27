@@ -16,6 +16,7 @@ import type {HouseViewInstanceId, HouseViewType} from '@/shared/types/house.ts';
 import type {CanvasObjectCreationHandle} from '../../ports/CanvasObjectCreationHandle.ts';
 import {CANVAS_STYLE} from '@/shared/config.ts';
 import {createConfiguredHouseViewGroup} from '@/components/rac-editor/@canvas/lib/house-view-groups.ts';
+import {refreshTopDoorMarkerClearance} from '@/components/rac-editor/@canvas/lib/house-top-view-door-marker.ts';
 import {
   applyPilotiEditorCloseVisuals,
   applyPilotiSelectionVisuals,
@@ -300,6 +301,7 @@ export function createFabricCanvasCommandPort({
         groupObjects: group.getCanvasObjects(),
         houseStillSelected: canvas.getActiveObject() === group,
       });
+      if ((group.houseViewType ?? group.houseView) === 'top') refreshTopDoorMarkerClearance(group);
       canvas.renderAll();
     },
 

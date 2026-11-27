@@ -2,10 +2,11 @@ import {describe, expect, it, vi} from 'vitest';
 import {act, renderHook} from '@testing-library/react';
 import {createElement, type ReactNode} from 'react';
 import {useCanvasSelectionActions} from './useCanvasSelectionActions.ts';
-import {TERRAIN_STYLE} from '@/shared/config.ts';
+import {PILOTI_STYLE, TERRAIN_STYLE} from '@/shared/config.ts';
 import {createEditorPorts, type EditorPorts} from '@/bootstrap/editor-bootstrap.ts';
 import {RacEditorStoreProvider} from '@/bootstrap/editor-context.tsx';
-import {ActiveSelection, Rect, type Canvas as FabricCanvas} from 'fabric';
+import {ActiveSelection, Circle, Group, Rect, type Canvas as FabricCanvas} from 'fabric';
+import {toCanvasGroup, toCanvasObject} from '@/components/rac-editor/@canvas/lib/canvas.ts';
 
 type MockCanvasObject = {
   type?: string;
@@ -53,6 +54,62 @@ function createSelectionTestPorts(): EditorPorts {
 }
 
 describe('useCanvasSelectionActions.ts', () => {
+  it('protege o miolo do piloti ao selecionar e limpar a seleção da planta', () => {
+    const body = toCanvasObject(new Rect({
+      width: 200, height: 100, originX: 'center', originY: 'center',
+    }));
+    body.isHouseBody = true;
+    const circle = toCanvasObject(new Circle({
+      radius: 8, top: 50, originX: 'center', originY: 'center',
+      strokeWidth: PILOTI_STYLE.strokeWidthTopView, strokeUniform: true,
+    }));
+    circle.isPilotiCircle = true;
+    const marker = toCanvasObject(new Group([
+      new Rect({width: 20, height: 10, strokeWidth: 1.5, originX: 'center', originY: 'center'}),
+    ], {top: 50, originX: 'center', originY: 'center'}));
+    marker.isTopDoorMarker = true;
+    marker.doorMarkerSide = 'bottom';
+    const stair = toCanvasObject(new Rect({
+      width: 20, height: 10, left: 70, top: 60, originX: 'center', originY: 'center',
+    }));
+    stair.isAutoStairs = true;
+    const group = toCanvasGroup(new Group([body, circle, marker, stair], {left: 30, top: 40, angle: 17}));
+    group.myType = 'house';
+    group.houseView = 'top';
+    const initialBodyCenter = body.getCenterPoint();
+    const initialStairCenter = stair.getCenterPoint();
+    let active: Group | undefined = group;
+    const handlers: Record<string, (() => void) | undefined> = {};
+    const canvas = {
+      getActiveObject: () => active,
+      getObjects: () => [group],
+      on: (event: string, handler: () => void) => {handlers[event] = handler;},
+      off: vi.fn(),
+      renderAll: vi.fn(),
+      requestRenderAll: vi.fn(),
+    } as unknown as FabricCanvas;
+    const {result} = renderHook(() => useCanvasSelectionActions(), {
+      wrapper: createWrapper(createSelectionTestPorts()),
+    });
+    const unbind = result.current.bindSelectionActions({canvas, onSelectionChange: vi.fn(),
+      clearPilotiSelection: vi.fn(), isAnyEditorOpen: () => false, isContraventamentoMode: () => false});
+
+    const expectProtectedRadius = (strokeWidth: number, expectedGap: number) => {
+      expect(circle.strokeWidth).toBe(strokeWidth);
+      expect(marker.top - circle.top - marker.getObjects!()[0].height / 2).toBeCloseTo(expectedGap, 6);
+      expect(marker.left).toBeCloseTo(circle.left, 6);
+      expect(body.getCenterPoint().distanceFrom(initialBodyCenter)).toBeCloseTo(0, 6);
+      expect(stair.getCenterPoint().distanceFrom(initialStairCenter)).toBeCloseTo(0, 6);
+    };
+
+    act(() => handlers['selection:created']?.());
+    expectProtectedRadius(PILOTI_STYLE.selectedStrokeWidthTopView, 7.6);
+    active = undefined;
+    act(() => handlers['selection:cleared']?.());
+    expectProtectedRadius(PILOTI_STYLE.strokeWidthTopView, 7);
+    unbind();
+  });
+
   it('oculta e bloqueia a rotação coletiva sem bloquear escala ou rotação individual', () => {
     const first = new Rect({width: 50, height: 50});
     const second = new Rect({width: 50, height: 50, left: 100});

@@ -120,8 +120,20 @@ describe('orientação durante o ciclo planta → elevações → documento → 
         const door = doors[0];
         const sign = side === 'top' || side === 'left' ? -1 : 1;
         const halfExtent = (horizontal ? body.height * body.scaleY : body.width * body.scaleX) / 2;
+        const normal = horizontal ? door.top - center.y : door.left - center.x;
         // Fabric arredonda a geometria exportada; tolerância de centésimos, não de pixels inteiros.
-        expect(horizontal ? door.top - center.y : door.left - center.x, label).toBeCloseTo(sign * halfExtent, 2);
+        const markerHalf = (horizontal ? door.height : door.width) / 2;
+        const stair = objects.find(({isAutoStairs}) => isAutoStairs);
+        if (stair) {
+          const separation = horizontal ? Math.abs(door.top - stair.top) : Math.abs(door.left - stair.left);
+          const stairHalf = (horizontal ? stair.height : stair.width) / 2;
+          expect(separation + 0.01, label).toBeGreaterThanOrEqual(markerHalf + stairHalf);
+        } else {
+          const contour = door.getObjects!()[0];
+          const halfContour = (horizontal ? contour.height : contour.width) / 2;
+          if (horizontal) expect(normal * sign + 0.01, label).toBeGreaterThanOrEqual(halfExtent + halfContour);
+          else expect(normal, label).toBeCloseTo(sign * (halfExtent + halfContour), 2);
+        }
         expect(horizontal ? door.left - center.x : door.top - center.y, label).toBeCloseTo(initialLongitudinal, 2);
         expect(body.getCenterPoint().x, label).toBeCloseTo(bodySceneCenter.x, 2);
         expect(body.getCenterPoint().y, label).toBeCloseTo(bodySceneCenter.y, 2);

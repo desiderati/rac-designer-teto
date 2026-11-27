@@ -4,8 +4,6 @@ import {
   CANVAS_STYLE,
   HOUSE_2D_STYLE,
   HOUSE_DEFAULTS,
-  PILOTI_CORNER_ID,
-  PILOTI_CORNER_IDS,
   PILOTI_MASTER_STYLE,
   PILOTI_STYLE,
 } from '@/shared/config.ts';
@@ -13,9 +11,10 @@ import {HOUSE_DIMENSIONS} from '@/shared/types/house-dimensions.ts';
 import {DEFAULT_HOUSE_PILOTI} from '@/shared/types/house.ts';
 import {CanvasGroup, CanvasObject, toCanvasObject} from '../../canvas.ts';
 import {setCanvasGroupMyType} from '@/components/rac-editor/@canvas/lib/factory/elements/shared.ts';
-import {formatNivel, formatPilotiHeight, getPilotiName} from '@/shared/types/piloti.ts';
+import {formatPilotiHeight, getPilotiName} from '@/shared/types/piloti.ts';
 import {HOUSE_BASE_HEIGHT, HOUSE_BASE_WIDTH} from '@/shared/constants.ts';
 import {refreshTopSlopeIndicator} from '@/components/rac-editor/@canvas/lib/house-top-slope-indicator.ts';
+import {getPlanPilotiNameLabelPosition, setPlanPilotiNivelLabel} from '../../piloti-plan-label.ts';
 
 export function createHouseTop(canvas: FabricCanvas): CanvasGroup {
 
@@ -220,10 +219,7 @@ export function createHouseTopPilotis(
     textObj.pilotiId = pilotiId;
     textObj.isPilotiText = true;
 
-    // Text for nivel (always visible for corner pilotis)
-    const isCorner = PILOTI_CORNER_IDS.includes(pilotiId);
-    const isTopCorner = pilotiId === PILOTI_CORNER_ID.topLeft || pilotiId === PILOTI_CORNER_ID.topRight;
-    const nivelText = new IText(isCorner ? `Nível = ${formatNivel(defaultNivel)}` : '', {
+    const nivelText = new IText('', {
       fontSize: PILOTI_STYLE.nivelFontSizeTopView * s,
       fontFamily: CANVAS_STYLE.fontFamily,
       fontWeight: 'bold',
@@ -231,12 +227,10 @@ export function createHouseTopPilotis(
       originX: 'center',
       originY: 'center',
       left: x,
-      top: isTopCorner
-        ? y - rad - PILOTI_STYLE.nivelFontSizeTopView * s
-        : y + rad + PILOTI_STYLE.nivelFontSizeTopView * s,
+      top: y,
       editable: false,
       selectable: false,
-      visible: isCorner,
+      visible: false,
     });
 
     const nivelTextObj = toCanvasObject(nivelText);
@@ -244,7 +238,6 @@ export function createHouseTopPilotis(
     nivelTextObj.pilotiId = pilotiId;
     nivelTextObj.isPilotiNivelText = true;
 
-    const nameLabelOffset = rad + PILOTI_STYLE.nameLabelOffsetTopView * s;
     const nameLabel = new Text(label ?? getPilotiName(pilotiId), {
       fontSize: PILOTI_STYLE.nameFontSizeTopView * s,
       fontFamily: CANVAS_STYLE.fontFamily,
@@ -252,16 +245,18 @@ export function createHouseTopPilotis(
       fill: PILOTI_STYLE.nameFontColor,
       originX: 'center',
       originY: 'center',
-      left: x,
-      top: labelAbove ? y - nameLabelOffset : y + nameLabelOffset,
       selectable: false,
       evented: false,
     });
+    nameLabel.set(getPlanPilotiNameLabelPosition({
+      centerX: x, centerY: y, radius: rad, nameHeight: nameLabel.height, labelAbove,
+    }));
 
     const nameLabelObj = toCanvasObject(nameLabel);
     nameLabelObj.myType = 'pilotiNameLabel';
     nameLabelObj.pilotiId = pilotiId;
     nameLabelObj.isPilotiNameLabel = true;
+    setPlanPilotiNivelLabel(nivelTextObj, defaultNivel, {nameLabel: nameLabelObj, circle: circleObj});
 
     // Add hit area first (behind), then circle, then readable labels.
     objects.push(hitArea);

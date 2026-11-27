@@ -177,7 +177,7 @@ test.describe('Rascunho da Análise de Campo em 420px', () => {
     const nivel = page.getByRole('textbox', {name: 'Nível do piloti em metros'});
     await nivel.fill('0,40');
     await nivel.press('Enter');
-    await expect.poll(async () => (await readHouse(page))?.drawingDocument.house?.pilotis.bathroom_3.nivel).toBe(0.4);
+    await expect.poll(async () => (await readHouse(page))?.drawingDocument.house?.pilotis.bathroom_2.nivel).toBe(0.4);
     const definition = {
       bathroomDock: 'rear', bathroomSlot: 0, doorPanel: 'right-1', windows: ['front-2', 'left-2', 'left-4'],
       adjustments: {front: 0, rear: 0}, roofSlope: 'right',

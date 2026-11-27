@@ -1,9 +1,11 @@
 import {PILOTI_MASTER_STYLE, PILOTI_STYLE, PILOTI_VISUAL_FEEDBACK_COLORS} from '@/shared/config.ts';
-import {CanvasObject} from '@/components/rac-editor/@canvas/lib/canvas.ts';
+import {CanvasObject, toCanvasGroup} from '@/components/rac-editor/@canvas/lib/canvas.ts';
+import {refreshTopDoorMarkerClearance} from './house-top-view-door-marker.ts';
 
 export interface PilotiObjectIndexEntry<TObject> {
   circle?: TObject;
   rect?: TObject;
+  nameLabel?: TObject;
 }
 
 export type PilotiObjectIndex<TObject> = Record<string, PilotiObjectIndexEntry<TObject>>;
@@ -22,20 +24,27 @@ export function buildPilotiObjectIndex<TObject extends CanvasObject>(
     if (object.isPilotiRect && !entry.rect) {
       entry.rect = object;
     }
+    if (object.isPilotiNameLabel && !entry.nameLabel) {
+      entry.nameLabel = object;
+    }
     acc[pilotiId] = entry;
     return acc;
   }, {} as PilotiObjectIndex<TObject>);
 }
 
+function applyHighlightedPilotiStyle(piloti: CanvasObject, stroke: string): void {
+  piloti.set({
+    stroke,
+    strokeWidth: piloti.isPilotiRect
+      ? PILOTI_STYLE.selectedStrokeWidth
+      : PILOTI_STYLE.selectedStrokeWidthTopView,
+    strokeUniform: Boolean(piloti.isPilotiRect),
+  });
+}
+
 export function highlightAllHousePilotis(canvasObjects: unknown[]): void {
   forEachHousePiloti(canvasObjects, (piloti) => {
-    piloti.set({
-      stroke: PILOTI_VISUAL_FEEDBACK_COLORS.emphasizedStrokeColor,
-      strokeWidth: piloti.isPilotiRect
-        ? PILOTI_STYLE.selectedStrokeWidth
-        : PILOTI_STYLE.selectedStrokeWidthTopView,
-      strokeUniform: Boolean(piloti.isPilotiRect),
-    });
+    applyHighlightedPilotiStyle(piloti, PILOTI_VISUAL_FEEDBACK_COLORS.emphasizedStrokeColor);
   });
 }
 
@@ -45,13 +54,7 @@ export function highlightPilotiAcrossViews(
 ): void {
   forEachHousePiloti(canvasObjects, (piloti) => {
     if (piloti.pilotiId !== pilotiId) return;
-    piloti.set({
-      stroke: PILOTI_VISUAL_FEEDBACK_COLORS.focusedStrokeColor,
-      strokeWidth: piloti.isPilotiRect
-        ? PILOTI_STYLE.selectedStrokeWidth
-        : PILOTI_STYLE.selectedStrokeWidthTopView,
-      strokeUniform: Boolean(piloti.isPilotiRect),
-    });
+    applyHighlightedPilotiStyle(piloti, PILOTI_VISUAL_FEEDBACK_COLORS.focusedStrokeColor);
   });
 }
 
@@ -59,8 +62,11 @@ export function applyPilotiSelectionVisuals(
   canvasObjects: unknown[],
   pilotiId: string,
 ): void {
-  highlightAllHousePilotis(canvasObjects);
-  highlightPilotiAcrossViews(canvasObjects, pilotiId);
+  forEachHousePiloti(canvasObjects, (piloti) => {
+    applyHighlightedPilotiStyle(piloti, piloti.pilotiId === pilotiId
+      ? PILOTI_VISUAL_FEEDBACK_COLORS.focusedStrokeColor
+      : PILOTI_VISUAL_FEEDBACK_COLORS.emphasizedStrokeColor);
+  });
 }
 
 export function applyPilotiEditorCloseVisuals(params: {
@@ -72,13 +78,7 @@ export function applyPilotiEditorCloseVisuals(params: {
     if (!(piloti.isPilotiCircle || piloti.isPilotiRect)) return;
 
     if (params.houseStillSelected) {
-      piloti.set({
-        stroke: PILOTI_VISUAL_FEEDBACK_COLORS.emphasizedStrokeColor,
-        strokeWidth: piloti.isPilotiRect
-          ? PILOTI_STYLE.selectedStrokeWidth
-          : PILOTI_STYLE.selectedStrokeWidthTopView,
-        strokeUniform: Boolean(piloti.isPilotiRect),
-      });
+      applyHighlightedPilotiStyle(piloti, PILOTI_VISUAL_FEEDBACK_COLORS.emphasizedStrokeColor);
       return;
     }
 
@@ -116,6 +116,10 @@ function forEachHousePiloti(
         callback(child);
       }
     });
+    const group = toCanvasGroup(object);
+    if (group && (group.houseViewType ?? group.houseView) === 'top') {
+      refreshTopDoorMarkerClearance(group);
+    }
   });
 }
 

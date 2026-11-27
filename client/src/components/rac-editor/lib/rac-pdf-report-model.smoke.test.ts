@@ -39,7 +39,7 @@ describe('rac pdf report model', () => {
     expect(report.house.selectedType).toBe('Resiliente 18 m²');
     expect(report.pilotis.grid.flat()).toHaveLength(16);
     expect(report.pilotis.grid[3].map(({code, nivelLabel}) => [code, nivelLabel])).toEqual([
-      ['BA1', '0,30 m'], ['BA2', '0,20 m'], ['BA3', '0,10 m'], ['BA4', '0,00 m'],
+      ['BA1', '0,30 m'], ['BA2', '0,10 m'], ['BA3', '0,20 m'], ['BA4', '0,00 m'],
     ]);
     expect(report.notes).toContain(RESILIENT_SCHEMATIC_NOTE);
   });

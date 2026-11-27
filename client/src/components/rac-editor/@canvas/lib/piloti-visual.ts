@@ -1,12 +1,8 @@
 import {
   CANVAS_STYLE,
-  HOUSE_DEFAULTS,
-  PILOTI_CORNER_ID,
-  PILOTI_CORNER_IDS,
   PILOTI_MASTER_STYLE
 } from '@/shared/config.ts';
 import {
-  buildPilotiObjectIndex,
   CanvasGroup,
   CanvasObject,
   getCanvasGroupObjects,
@@ -22,16 +18,11 @@ import {
   PILOTI_MASTER_FILL_COLOR,
   PILOTI_MASTER_STROKE_COLOR
 } from '@/shared/constants.ts';
-import {formatNivel, formatPilotiHeight} from '@/shared/types/piloti.ts';
+import {formatPilotiHeight} from '@/shared/types/piloti.ts';
 import {refreshTopSlopeIndicator} from '@/components/rac-editor/@canvas/lib/house-top-slope-indicator.ts';
 import {createDiagonalStripePathData} from '@/components/rac-editor/@canvas/lib/factory/elements/vector-textures.ts';
-
-export interface PilotiNivelTextPatch {
-  text: string;
-  visible: boolean;
-  left?: number;
-  top?: number;
-}
+import {setPlanPilotiNivelLabel} from './piloti-plan-label.ts';
+import {buildPilotiObjectIndex, type PilotiObjectIndex} from './piloti-visual-feedback.ts';
 
 export interface PilotiVisualDataPatch {
   pilotiHeight: number;
@@ -77,35 +68,6 @@ export function createPilotiVisualDataPatch(params: {
 
 export function createPilotiHeightTextPatch(formattedHeight: string): { text: string } {
   return {text: formattedHeight};
-}
-
-export function createPilotiNivelTextPatch(params: {
-  isCorner: boolean;
-  formattedNivel: string;
-  centerX: number;
-  centerY: number;
-  radius: number;
-  offset: number;
-  isTopCorner: boolean;
-}): PilotiNivelTextPatch {
-  if (!params.isCorner) {
-    return {
-      text: '',
-      visible: false,
-    };
-  }
-
-  return {
-    text: `Nível = ${params.formattedNivel}`,
-    left: params.centerX,
-    top: calculateCornerNivelLabelTop({
-      centerY: params.centerY,
-      radius: params.radius,
-      offset: params.offset,
-      isTopCorner: params.isTopCorner,
-    }),
-    visible: true,
-  };
 }
 
 export function createPilotiSizeLabelPatch(
@@ -168,7 +130,7 @@ function applyNivelLabelsBackground(objects: CanvasObject[]): void {
 
 function applyPilotiDataFirstPass(
   objects: CanvasObject[],
-  pilotiObjectIndex: Record<string, { circle?: CanvasObject; rect?: CanvasObject }>,
+  pilotiObjectIndex: PilotiObjectIndex<CanvasObject>,
   pilotis: Record<string, HousePiloti>
 ): void {
   objects.forEach(canvasObject => {
@@ -203,27 +165,7 @@ function applyPilotiDataFirstPass(
     }
 
     if (canvasObject.isPilotiNivelText) {
-      const isCorner = PILOTI_CORNER_IDS.includes(pilotiId);
-      const pilotiCircle = pilotiObjectIndex[pilotiId]?.circle;
-      const centerX = Number(pilotiCircle?.left ?? canvasObject.left ?? 0);
-      const centerY = Number(pilotiCircle?.top ?? canvasObject.top ?? 0);
-      const radius = Number(
-        pilotiCircle?.radius ?? HOUSE_DEFAULTS.pilotiRadius * HOUSE_DEFAULTS.viewScale,
-      );
-      const offset = HOUSE_DEFAULTS.pilotiNivelLabelOffset * HOUSE_DEFAULTS.viewScale;
-      const isTopCorner = pilotiId === PILOTI_CORNER_ID.topLeft || pilotiId === PILOTI_CORNER_ID.topRight;
-
-      canvasObject.set(
-        createPilotiNivelTextPatch({
-          isCorner,
-          formattedNivel: formatNivel(data.nivel),
-          centerX,
-          centerY,
-          radius,
-          offset,
-          isTopCorner,
-        }),
-      );
+      setPlanPilotiNivelLabel(canvasObject, data.nivel, pilotiObjectIndex[pilotiId]);
     }
 
     if (canvasObject.isPilotiSizeLabel) {
@@ -303,17 +245,6 @@ function applyPilotiStripeOverlays(
     canvasObject.setCoords();
     canvasObject.dirty = true;
   });
-}
-
-export function calculateCornerNivelLabelTop(params: {
-  centerY: number;
-  radius: number;
-  offset: number;
-  isTopCorner: boolean;
-}): number {
-  return params.isTopCorner
-    ? params.centerY - params.radius - params.offset
-    : params.centerY + params.radius + params.offset;
 }
 
 export function calculatePilotiSizeLabelPosition(params: {

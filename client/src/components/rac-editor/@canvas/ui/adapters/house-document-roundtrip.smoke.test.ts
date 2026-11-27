@@ -6,12 +6,57 @@ import {createConfiguredHouseViewGroup} from '@/components/rac-editor/@canvas/li
 import {createFabricCanvasDocumentPort} from './fabric-canvas-document-port.ts';
 import {EditorHouseVisualRuntime} from '@/components/rac-editor/lib/editor-house-visual-runtime.ts';
 import {createHouse3DProjectionFromCanvasHouse} from '@/components/rac-editor/@canvas/lib/house-3d-projection.ts';
-import {normalizeHouseDrawingViewer3D} from '@/shared/types/house-drawing-document.ts';
+import {normalizeHouseDrawingViewer3D, type HouseDrawingCanvasDocument} from '@/shared/types/house-drawing-document.ts';
+import {PILOTI_CORNER_ID, PILOTI_CORNER_IDS} from '@/shared/config.ts';
 import type {HouseState} from '@/shared/types/house.ts';
 import {DEFAULT_RESILIENT_DEFINITION, getResilientGeometry} from '@/shared/types/resilient-house.ts';
 import {DEFAULT_HOUSE_PILOTI} from '@/shared/types/house.ts';
 
 const PIXEL = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVQIHWP4z8DwHwAFgAI/ScL/nwAAAABJRU5ErkJggg==';
+
+it('restaura os níveis legados dentro da planta ao carregar somente o documento visual', async () => {
+  const canvas = new Canvas(document.createElement('canvas'), {width: 1000, height: 700});
+  const plant = createHouseTop(canvas);
+  plant.set({left: 210, top: 280, scaleX: 1.2, scaleY: 0.9, angle: 15});
+  canvas.add(plant);
+  const port = createFabricCanvasDocumentPort(canvas);
+  try {
+    const saved: HouseDrawingCanvasDocument = JSON.parse(JSON.stringify(port.exportCanvasDocument()));
+    const children = saved.objects[0].children!;
+    children.push({
+      id: 'brace', kind: 'rect', shape: 'rect', geometry: {left: -100, top: 0, width: 4, height: 90},
+      metadata: {isContraventamento: true},
+    });
+    for (const child of children) {
+      const id = child.metadata?.pilotiId;
+      if (child.metadata?.isPilotiNivelText !== true || typeof id !== 'string' || !PILOTI_CORNER_IDS.includes(id)) continue;
+      child.text = 'Nível = 0,45';
+      child.geometry = {...child.geometry, left: 0, top: id.endsWith('_0') ? -200 : 200};
+    }
+    const body = (group: CanvasGroup) => getCanvasGroupObjects(group).find((object) => object.isHouseBody)!;
+    const originalCenter = body(plant).getCenterPoint();
+    expect(await port.loadCanvasDocument(saved)).toBe(true);
+    const restored = toCanvasGroup(canvas.getObjects()[0])!;
+    expect(restored).toMatchObject({scaleX: 1.2, scaleY: 0.9, angle: 15});
+    expect(body(restored).getCenterPoint().x).toBeCloseTo(originalCenter.x, 1);
+    expect(body(restored).getCenterPoint().y).toBeCloseTo(originalCenter.y, 1);
+    const objects = getCanvasGroupObjects(restored);
+    const braceIndex = objects.findIndex((object) => object.isContraventamento);
+    expect(braceIndex).toBeGreaterThanOrEqual(0);
+    for (const id of PILOTI_CORNER_IDS) {
+      const name = objects.find((object) => object.pilotiId === id && object.isPilotiNameLabel)!;
+      const level = objects.find((object) => object.pilotiId === id && object.isPilotiNivelText)!;
+      const isTop = id === PILOTI_CORNER_ID.topLeft || id === PILOTI_CORNER_ID.topRight;
+      expect(level).toMatchObject({text: 'Nível = 0,45', visible: true});
+      expect(objects.indexOf(level)).toBeGreaterThan(braceIndex);
+      expect(level.left).toBeCloseTo(name.left);
+      const gap = (level.top - name.top) * (isTop ? 1 : -1) - (level.height + name.height) / 2;
+      expect(gap).toBeGreaterThan(0);
+    }
+  } finally {
+    await canvas.dispose();
+  }
+});
 
 it.each([1, 2])('corrige a elevação independente salva na versão %i e preserva a posição do piso', async (geometryVersion) => {
   const canvas = new Canvas(document.createElement('canvas'), {width: 1000, height: 700});

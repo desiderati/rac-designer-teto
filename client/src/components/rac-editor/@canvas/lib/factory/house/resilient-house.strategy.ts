@@ -8,11 +8,12 @@ import {
   RESILIENT_WALL_HEIGHT, type ResilientDefinition, type ResilientFace, type ResilientGeometry, type ResilientPanel,
 } from '@/shared/types/resilient-house.ts';
 import {
-  getBathroomPilotiPlanLabel, getBathroomPilotiPlanLabels, getResilientPanelPoint, getResilientPlanSide,
+  getBathroomPilotiPlanLabel, getBathroomPilotiPlanLabelAbove, getBathroomPilotiPlanLabels, getResilientPanelPoint, getResilientPlanSide,
   isResilientShortFace, orientResilientPlanPoint,
 } from '@/shared/lib/resilient-plan.ts';
 import {type CanvasGroup, type CanvasObject, toCanvasObject} from '../../canvas.ts';
 import {createPilotiRect, createPilotiStripeOverlay} from '../../piloti.ts';
+import {refreshTopDoorMarkerClearance} from '../../house-top-view-door-marker.ts';
 import {setCanvasGroupMyType} from '../elements/shared.ts';
 import {createHouseTopPilotis} from './house-top.strategy.ts';
 import {getHouseScaleFactors} from './shared.ts';
@@ -118,9 +119,10 @@ function planObjects(geometry: ResilientGeometry, frontSide?: HouseSide): Canvas
     getBathroomPilotiPlanLabel(point.id) ? orientResilientPlanPoint(point, frontSide) : point,
   );
   const labels = getBathroomPilotiPlanLabels(projectedSupports);
-  const supports = projectedSupports.map(({id, x, z}) => ({
-    id, x: x * scale, y: z * scale, labelAbove: z > 0, label: labels.get(id),
-  }));
+  const supports = projectedSupports.map(({id, x, z}) => {
+    const label = labels.get(id);
+    return {id, x: x * scale, y: z * scale, labelAbove: getBathroomPilotiPlanLabelAbove(label) ?? z > 0, label};
+  });
   return [...footprints, ...walls, ...createHouseTopPilotis(supports, scale, HOUSE_DIMENSIONS.piloti.radius * scale)];
 }
 
@@ -271,7 +273,10 @@ export function createResilientHouseView(params: {
   const result = setCanvasGroupMyType(group, 'house');
   // Nas elevações, houseSide é a origem do contexto físico. O campo legado
   // houseView deduz o lado pelos modelos Tipo 3/6 e só é necessário na planta.
-  if (viewType === 'top') result.houseView = 'top';
+  if (viewType === 'top') {
+    result.houseView = 'top';
+    refreshTopDoorMarkerClearance(result);
+  }
   result.houseSide = side;
   return result;
 }

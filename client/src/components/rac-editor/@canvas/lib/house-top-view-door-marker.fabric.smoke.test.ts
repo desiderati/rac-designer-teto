@@ -31,8 +31,8 @@ describe('house-top-view-door-marker Fabric geometry', () => {
     (['top', 'bottom', 'left', 'right'] as const).map((side) => ({houseType, side})),
   );
 
-  it.each(cases)('$houseType/$side centraliza na borda mantendo a posição longitudinal', ({houseType, side}) => {
-    const {group} = createTopGroup();
+  it.each(cases)('$houseType/$side encosta a borda interna na fachada mantendo a posição longitudinal', ({houseType, side}) => {
+    const {group, body} = createTopGroup();
     const marker = group.getObjects().find((object: any) => object.doorMarkerSide === side) as any;
     const horizontal = side === 'top' || side === 'bottom';
     const border = side === 'top' ? -75 : side === 'bottom' ? 75 : side === 'left' ? -152.5 : 152.5;
@@ -44,17 +44,18 @@ describe('house-top-view-door-marker Fabric geometry', () => {
       topViews: [{instanceId: 'top', group}],
     };
     refreshTopDoorMarkersInViews({...params, reposition: false});
-    expect(horizontal ? marker.top : marker.left).toBeCloseTo(border, 5);
-    expect(horizontal ? marker.left : marker.top).toBe(19);
-    // O marcador cruza a linha: metade dentro, metade fora.
-    const center = marker.getRelativeCenterPoint();
-    expect(horizontal ? center.y : center.x).toBeCloseTo(border, 5);
+    const markerHalf = (horizontal ? marker.height : marker.width) / 2;
+    const expectedNormal = border + Math.sign(border) * markerHalf;
+    const relativeNormal = () => horizontal ? marker.top - body.top : marker.left - body.left;
+    const relativeLongitudinal = () => horizontal ? marker.left - body.left : marker.top - body.top;
+    expect(relativeNormal()).toBeCloseTo(expectedNormal, 5);
+    expect(relativeLongitudinal()).toBe(19);
 
     refreshTopDoorMarkersInViews({...params, reposition: true});
-    expect(horizontal ? marker.top : marker.left).toBeCloseTo(border, 5);
+    expect(relativeNormal()).toBeCloseTo(expectedNormal, 5);
     const longitudinal = side === 'top' ? -62.5 : side === 'bottom' ? 62.5 : side === 'left' ? 32.5 : -32.5;
-    expect(horizontal ? marker.left : marker.top).toBeCloseTo(longitudinal, 5);
+    expect(relativeLongitudinal()).toBeCloseTo(longitudinal, 5);
     refreshTopDoorMarkersInViews({...params, reposition: false});
-    expect(horizontal ? marker.left : marker.top).toBeCloseTo(longitudinal, 5);
+    expect(relativeLongitudinal()).toBeCloseTo(longitudinal, 5);
   });
 });

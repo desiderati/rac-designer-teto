@@ -1,6 +1,7 @@
 import {describe, expect, it} from 'vitest';
 import type {Canvas as FabricCanvas} from 'fabric';
 import {createHouseTop} from './house-top.strategy.ts';
+import {createResilientHouseView} from './resilient-house.strategy.ts';
 import type {CanvasObject} from '../../canvas.ts';
 import {updatePilotiHeight, updatePilotiMaster} from '../../piloti.ts';
 import {HOUSE_2D_STYLE} from '@/shared/config.ts';
@@ -51,12 +52,11 @@ describe('house-top.strategy.ts', () => {
       const circleTop = Number(circle?.top ?? 0);
       const circleRadius = Number(circle?.radius ?? 0);
       const text = String(label.text);
-
-      if (text.startsWith('C')) {
-        expect(labelTop).toBeLessThan(circleTop - circleRadius);
-      } else {
-        expect(labelTop).toBeGreaterThan(circleTop + circleRadius);
-      }
+      const direction = text.startsWith('C') ? -1 : 1;
+      const gap = (labelTop - circleTop) * direction - circleRadius - label.height / 2;
+      expect(label.left).toBeCloseTo(circle!.left);
+      expect(gap).toBeGreaterThan(0);
+      expect(gap).toBeLessThan(label.height / 2);
     }
   }, 30_000);
 
@@ -77,6 +77,48 @@ describe('house-top.strategy.ts', () => {
     expect(label?.top).toBe(initialPosition.top);
     expect(masterCircle?.strokeWidth).toBe(HOUSE_2D_STYLE.outlineStrokeWidth);
     expect(masterCircle?.strokeUniform).toBe(true);
+  });
+
+  it.each([
+    {model: 'Emergencial', create: () => createHouseTop({width: 1000, height: 800} as FabricCanvas)},
+    {
+      model: 'Resiliente',
+      create: () => createResilientHouseView({
+        canvas: {getWidth: () => 1000, getHeight: () => 800} as FabricCanvas, viewType: 'top', frontSide: 'right',
+      }),
+    },
+  ])('posiciona os níveis logo após A1/A4 e antes de C1/C4 na planta $model', ({create}) => {
+    const group = create();
+    const assertPlacement = (expectedNivel: string) => {
+      const objects = group.getCanvasObjects();
+      const body = objects.find(({isHouseBody}) => isHouseBody)!.getBoundingRect();
+      const levels = objects.filter(({isPilotiNivelText, visible}) => isPilotiNivelText && visible);
+      expect(levels).toHaveLength(4);
+      for (const level of levels) {
+        const name = objects.find(({isPilotiNameLabel, pilotiId}) => isPilotiNameLabel && pilotiId === level.pilotiId)!;
+        const direction = name.text?.startsWith('A') ? 1 : -1;
+        const distance = (level.top - name.top) * direction;
+        expect(level.left).toBeCloseTo(name.left);
+        expect(distance).toBeCloseTo((name.height + level.height) / 2 + level.height * .2);
+        const bounds = level.getBoundingRect();
+        expect(bounds.left).toBeGreaterThan(body.left);
+        expect(bounds.left + bounds.width).toBeLessThan(body.left + body.width);
+        expect(bounds.top).toBeGreaterThan(body.top);
+        expect(bounds.top + bounds.height).toBeLessThan(body.top + body.height);
+      }
+      expect(levels.find(({pilotiId}) => pilotiId === 'piloti_0_0')?.text).toBe(`Nível = ${expectedNivel}`);
+    };
+    assertPlacement('0,20');
+    const legacyLevel = group.getCanvasObjects().find(({isPilotiNivelText, pilotiId}) =>
+      isPilotiNivelText && pilotiId === 'piloti_0_0')!;
+    legacyLevel.set('top', legacyLevel.top - 80);
+    const pilotis = Object.fromEntries(group.getCanvasObjects()
+      .filter(({isPilotiCircle}) => isPilotiCircle)
+      .map(({pilotiId}) => [pilotiId!, DEFAULT_HOUSE_PILOTI]));
+    applyPilotiDataToGroup(group, {...pilotis, piloti_0_0: {...DEFAULT_HOUSE_PILOTI, nivel: 0.3}});
+    assertPlacement('0,30');
+    updatePilotiMaster(group, 'piloti_0_0', true, 0.6);
+    assertPlacement('0,60');
   });
 
   it('renderiza a seta de desnível atrás da vista planta quando os níveis variam', () => {

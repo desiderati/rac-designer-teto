@@ -1,8 +1,6 @@
 import {Canvas as FabricCanvas, Path, Polygon, Polyline, Rect} from 'fabric';
 import {DEFAULT_HOUSE_PILOTI} from '@/shared/types/house.ts';
 import {
-  HOUSE_DEFAULTS,
-  PILOTI_CORNER_ID,
   PILOTI_CORNER_IDS,
   PILOTI_MASTER_STYLE,
   PILOTI_STYLE,
@@ -18,7 +16,7 @@ import {
   toCanvasGroup,
   toCanvasObject
 } from '@/components/rac-editor/@canvas/lib/canvas.ts'
-import {formatNivel, formatPilotiHeight, getAllPilotiIds} from '@/shared/types/piloti.ts';
+import {formatPilotiHeight, getAllPilotiIds} from '@/shared/types/piloti.ts';
 import {
   PILOTI_BASE_HEIGHT_PX, PILOTI_BASE_HEIGHT_PX_WITH_SCALE,
   PILOTI_DEFAULT_NIVEL,
@@ -27,6 +25,7 @@ import {
 } from '@/shared/constants.ts';
 import {getPilotiVisualHeight} from '@/components/rac-editor/@canvas/lib/piloti-visual.ts';
 import {createDiagonalStripePathData} from '@/components/rac-editor/@canvas/lib/factory/elements/vector-textures.ts';
+import {setPlanPilotiNivelLabel} from './piloti-plan-label.ts';
 
 export function createPilotis(
   elements: CanvasObject[],
@@ -351,23 +350,10 @@ export function updatePilotiMaster(
       }
 
       if (obj.isPilotiNivelText) {
-        const isCorner = PILOTI_CORNER_IDS.includes(obj.pilotiId);
-        if (isCorner) {
-          const pilotiCircle = objects.find(o => o.pilotiId === pilotiId && o.isPilotiCircle);
-          const centerX = Number(pilotiCircle?.left ?? obj.left ?? 0);
-          const centerY = Number(pilotiCircle?.top ?? obj.top ?? 0);
-          const radius = Number(pilotiCircle?.radius ?? HOUSE_DEFAULTS.pilotiRadius * HOUSE_DEFAULTS.viewScale);
-          const offset = HOUSE_DEFAULTS.pilotiNivelLabelOffset * HOUSE_DEFAULTS.viewScale;
-          const isTopCorner = pilotiId === PILOTI_CORNER_ID.topLeft || pilotiId === PILOTI_CORNER_ID.topRight;
-
-          obj.set('text', `Nível = ${formatNivel(nivel)}`);
-          obj.set('left', centerX);
-          obj.set('top', isTopCorner ? centerY - radius - offset : centerY + radius + offset);
-          obj.set('visible', true);
-        } else {
-          obj.set('text', '');
-          obj.set('visible', false);
-        }
+        setPlanPilotiNivelLabel(obj, nivel, {
+          circle: objects.find((object) => object.pilotiId === pilotiId && object.isPilotiCircle),
+          nameLabel: objects.find((object) => object.pilotiId === pilotiId && object.isPilotiNameLabel),
+        });
       }
     }
   });

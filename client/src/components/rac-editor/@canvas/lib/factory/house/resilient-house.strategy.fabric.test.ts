@@ -14,6 +14,7 @@ import {getCanvasGroupObjects, type CanvasGroup, type CanvasObject} from '../../
 import {refreshAutoStairsInViews} from '../../house-auto-stairs.ts';
 import {createConfiguredHouseViewGroup} from '../../house-view-groups.ts';
 import {applyPilotiDataToGroup} from '../../piloti-visual.ts';
+import {styleFieldAnalysisPilotis} from '../../field-analysis-preview-style.ts';
 import {refreshHouseViewReferenceMarkersInViews} from './house-view-reference-marker.ts';
 import {createResilientHouseView} from './resilient-house.strategy.ts';
 
@@ -47,7 +48,7 @@ describe('vistas Fabric da Casa Resiliente', () => {
     expect(parts.filter((part) => part.isPilotiNameLabel).map((part) => [part.pilotiId, part instanceof Text ? part.text : null]))
       .toEqual(expect.arrayContaining([
         ['piloti_0_0', 'A1'],
-        ['bathroom_1', 'BA1'], ['bathroom_2', 'BA2'], ['bathroom_3', 'BA3'], ['bathroom_4', 'BA4'],
+        ['bathroom_1', 'BA1'], ['bathroom_3', 'BA2'], ['bathroom_2', 'BA3'], ['bathroom_4', 'BA4'],
       ]));
   });
 
@@ -64,7 +65,7 @@ describe('vistas Fabric da Casa Resiliente', () => {
     const bodyCenter = body.getRelativeCenterPoint();
     const sign = frontSide === 'left' ? 1 : -1;
     expect(marker.doorMarkerSide).toBe(frontSide);
-    expect(marker.left - bodyCenter.x).toBeCloseTo(-sign * body.width / 2);
+    expect(marker.left - bodyCenter.x).toBeCloseTo(-sign * (body.width + marker.getObjects!()[0].width) / 2);
     expect(marker.top - bodyCenter.y).toBeCloseTo(-sign * 89 / 2);
     expect(Math.sign(bathroom.left - bodyCenter.x)).toBe(sign);
     expect(soil.left - bodyCenter.x).toBeCloseTo(-125);
@@ -72,11 +73,11 @@ describe('vistas Fabric da Casa Resiliente', () => {
   });
 
   it.each([
-    {bathroomDock: 'front', left: [3, 4, 1, 2], right: [2, 1, 4, 3]},
-    {bathroomDock: 'rear', left: [1, 2, 3, 4], right: [4, 3, 2, 1]},
-    {bathroomDock: 'left', left: [3, 1, 4, 2], right: [2, 4, 1, 3]},
-    {bathroomDock: 'right', left: [1, 3, 2, 4], right: [4, 2, 3, 1]},
-  ] as const)('numera os BA pelos cantos visíveis com banheiro em $bathroomDock', ({bathroomDock, ...expected}) => {
+    {bathroomDock: 'front', left: [3, 1, 4, 2], right: [2, 4, 1, 3]},
+    {bathroomDock: 'rear', left: [1, 3, 2, 4], right: [4, 2, 3, 1]},
+    {bathroomDock: 'left', left: [3, 4, 1, 2], right: [2, 1, 4, 3]},
+    {bathroomDock: 'right', left: [1, 2, 3, 4], right: [4, 3, 2, 1]},
+  ] as const)('numera os BA por linha e posiciona os rótulos dentro do banheiro em $bathroomDock', ({bathroomDock, ...expected}) => {
     const houseDefinition = {...DEFAULT_RESILIENT_DEFINITION, bathroomDock};
     for (const frontSide of ['left', 'right'] as const) {
       const group = createConfiguredHouseViewGroup({
@@ -85,9 +86,25 @@ describe('vistas Fabric da Casa Resiliente', () => {
       const objects = getCanvasGroupObjects(group);
       const labels = objects.filter(({isPilotiNameLabel, pilotiId}) => isPilotiNameLabel && pilotiId?.startsWith('bathroom_'));
       expect(labels).toHaveLength(4);
+      const footprint = objects.find(({isResilientBathroomFootprint}) => isResilientBathroomFootprint)!.getBoundingRect();
       for (const [index, id] of expected[frontSide].entries()) {
-        expect(labels.find(({pilotiId}) => pilotiId === `bathroom_${id}`)?.text).toBe(`BA${index + 1}`);
+        const label = labels.find(({pilotiId}) => pilotiId === `bathroom_${id}`)!;
+        const circle = objects.find(({pilotiId, isPilotiCircle}) => isPilotiCircle && pilotiId === label.pilotiId)!;
+        expect(label.text).toBe(`BA${index + 1}`);
+        expect(label.left).toBeCloseTo(circle.left);
+        const gap = index < 2 ? label.top - circle.top : circle.top - label.top;
+        expect(gap - label.height / 2 - Number(circle.radius)).toBeCloseTo(label.height * .3);
+        const bounds = label.getBoundingRect();
+        expect(bounds.left).toBeGreaterThan(footprint.left);
+        expect(bounds.left + bounds.width).toBeLessThan(footprint.left + footprint.width);
+        expect(bounds.top).toBeGreaterThan(footprint.top);
+        expect(bounds.top + bounds.height).toBeLessThan(footprint.top + footprint.height);
       }
+      const lastNameInTopRow = Math.max(...labels.filter(({text}) => text === 'BA1' || text === 'BA2')
+        .map((label) => label.top + label.height / 2));
+      const firstNameInBottomRow = Math.min(...labels.filter(({text}) => text === 'BA3' || text === 'BA4')
+        .map((label) => label.top - label.height / 2));
+      expect(lastNameInTopRow).toBeLessThan(firstNameInBottomRow);
     }
   });
 
@@ -128,8 +145,16 @@ describe('vistas Fabric da Casa Resiliente', () => {
       pilotis, elevationViews: [],
     };
     expect(refreshAutoStairsInViews({...stairInputs, topView: [{instanceId: 't-1', group: plant}]})).toBe(true);
+    const originalParts = getCanvasGroupObjects(plant);
+    const originalBody = originalParts.find(({isHouseBody}) => isHouseBody)!;
+    const originalStair = originalParts.find(({isAutoStairs}) => isAutoStairs)!;
+    const offsetFromBody = originalStair.top - originalBody.top;
 
     const exported = createFabricCanvasDocumentPort({getObjects: () => [plant]} as never).exportCanvasDocument();
+    const legacyParts = exported.objects[0].children!;
+    const legacyBody = legacyParts.find(({metadata}) => metadata?.isHouseBody)!.geometry!;
+    const legacyMarker = legacyParts.find(({metadata}) => metadata?.isTopDoorMarker)!.geometry!;
+    legacyMarker.top = legacyBody.top! - legacyBody.height! / 2;
     const received: CanvasGroup[] = [];
     const destination = createFabricCanvasDocumentPort({
       getObjects: () => received,
@@ -143,11 +168,21 @@ describe('vistas Fabric da Casa Resiliente', () => {
     expect(received[0].houseInstanceId).toBe('t-1');
     const parts = getCanvasGroupObjects(received[0]);
     expect(parts.filter((part) => part.isPilotiCircle)).toHaveLength(16);
+    const body = parts.find(({isHouseBody}) => isHouseBody)!;
     const marker = parts.find((part) => part.isTopDoorMarker)!;
     const stair = parts.find((part) => part.isAutoStairs)!;
     expect(marker.doorMarkerSide).toBe('top');
     expect(stair.left).toBeCloseTo(marker.left);
-    expect(stair.top).toBeLessThan(marker.top);
+    expect(stair.top - body.top).toBeCloseTo(offsetFromBody);
+    expect(marker.top + marker.getObjects!()[0].height / 2).toBeCloseTo(body.top - body.height / 2);
+    expect(parts.indexOf(stair)).toBeLessThan(parts.indexOf(marker));
+    const markerBounds = marker.getBoundingRect();
+    const steps = stair.getObjects!().slice(1);
+    expect(steps.length).toBeGreaterThan(0);
+    for (const step of steps) {
+      const stepBounds = step.getBoundingRect();
+      expect(stepBounds.top + stepBounds.height).toBeLessThan(markerBounds.top);
+    }
 
     const updatedPilotis = Object.fromEntries(Object.keys(pilotis).map((id) => [id, {...pilotis[id], nivel: .8}]));
     expect(refreshAutoStairsInViews({
@@ -156,6 +191,32 @@ describe('vistas Fabric da Casa Resiliente', () => {
     const updatedStair = getCanvasGroupObjects(received[0]).find((part) => part.isAutoStairs)!;
     expect(updatedStair.left).toBeCloseTo(marker.left);
     expect(updatedStair.stairsHeight).toBeGreaterThan(stair.stairsHeight!);
+  });
+
+  it.each(['left', 'right'] as const)('alinha a porta à fachada e limita o contato com o anel na prévia ampliada, orientação %s', (frontSide) => {
+    const houseDefinition = {...DEFAULT_RESILIENT_DEFINITION, doorPanel: 'right-1'};
+    const group = createConfiguredHouseViewGroup({...initial, houseDefinition, frontSide, viewType: 'top', instanceId: 'top'});
+    const assertClearance = () => {
+      const objects = getCanvasGroupObjects(group);
+      const marker = objects.find(({isTopDoorMarker}) => isTopDoorMarker)!;
+      const body = objects.find(({isHouseBody}) => isHouseBody)!;
+      const rectangle = marker.getBoundingRect();
+      const normalSign = frontSide === 'left' ? 1 : -1;
+      const contour = marker.getObjects!()[0];
+      const offset = normalSign * (marker.top - body.top) - (body.height + contour.height) / 2;
+      expect(offset).toBeCloseTo(0, 6);
+      expect(marker.left - body.left).toBeCloseTo(-normalSign * 122);
+      const gaps = objects.filter(({isPilotiCircle}) => isPilotiCircle).map((circle) => {
+        const {x, y} = circle.getCenterPoint();
+        const dx = Math.max(0, rectangle.left - x, x - rectangle.left - rectangle.width);
+        const dy = Math.max(0, rectangle.top - y, y - rectangle.top - rectangle.height);
+        return Math.hypot(dx, dy) - Number(circle.radius) - circle.strokeWidth / 2;
+      });
+      expect(Math.min(...gaps)).toBeGreaterThanOrEqual(-2.75);
+    };
+    assertClearance();
+    styleFieldAnalysisPilotis(group, frontSide === 'left' ? 'piloti_0_2' : 'piloti_3_0');
+    assertClearance();
   });
 
   it('mantém a porta principal só na vista frontal, preservando o lado de terreno', () => {

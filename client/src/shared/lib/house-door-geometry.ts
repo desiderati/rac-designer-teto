@@ -2,6 +2,60 @@ import type {HouseSide, HouseType, HouseViewType, HousePreAssignedSides} from '@
 import type {TopDoorPlacement} from '@/shared/types/house-door.ts';
 import {HOUSE_DIMENSIONS} from '@/shared/types/house-dimensions.ts';
 
+interface PlanRect {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+export function offsetTopDoorMarkerFromPilotis(
+  marker: PlanRect & {direction: HouseSide; edgeStroke?: number},
+  circles: readonly {x: number; y: number; radius: number}[],
+  obstacles: readonly PlanRect[] = [],
+): {x: number; y: number} {
+  const {x, y, width, height, direction} = marker;
+  const vertical = direction === 'left' || direction === 'right';
+  const outward = direction === 'left' || direction === 'top' ? -1 : 1;
+  const normal = outward * (vertical ? x : y);
+  const tangent = vertical ? y : x;
+  const halfNormal = (vertical ? width : height) / 2;
+  const halfTangent = (vertical ? height : width) / 2;
+  // A linha da fachada e a borda interna do marcador coincidem no centro do traço.
+  const preferred = Math.max(0, halfNormal - (marker.edgeStroke ?? 0) / 2);
+  const circleIntervals = circles.flatMap((circle) => {
+    // Só o traço do marcador e uma pequena faixa do anel podem se sobrepor.
+    // A faixa depende da espessura do marcador para proteger o número na prévia.
+    const protectedRadius = circle.radius - Math.min(circle.radius, 2 * halfNormal) * 0.2;
+    const distance = Math.max(0, Math.abs((vertical ? circle.y : circle.x) - tangent) - halfTangent);
+    if (distance >= protectedRadius) return [];
+    const reach = Math.sqrt(protectedRadius ** 2 - distance ** 2);
+    const position = outward * (vertical ? circle.x : circle.y) - normal;
+    return [{start: position - reach - preferred, end: position + reach + preferred}];
+  });
+
+  const firstFreeOffset = (intervals: {start: number; end: number}[], initial: number) => {
+    let offset = initial;
+    for (const {start, end} of [...intervals].sort((a, b) => a.start - b.start)) {
+      if (start >= offset) break;
+      offset = Math.max(offset, end);
+    }
+    return offset;
+  };
+  const circleDisplacement = firstFreeOffset(circleIntervals, preferred);
+  const stairBlocksClearance = obstacles.some((rect) => {
+    const distance = Math.abs((vertical ? rect.y : rect.x) - tangent);
+    const otherHalfTangent = (vertical ? rect.height : rect.width) / 2;
+    if (distance >= halfTangent + otherHalfTangent) return false;
+    const reach = (vertical ? rect.width : rect.height) / 2 + halfNormal;
+    const position = outward * (vertical ? rect.x : rect.y) - normal;
+    return position - reach < circleDisplacement && position + reach > preferred;
+  });
+  // A indicação fica no vão quando afastá-la exigiria passar pela escada.
+  const displacement = stairBlocksClearance ? preferred : circleDisplacement;
+  return vertical ? {x: x + outward * displacement, y} : {x, y: y + outward * displacement};
+}
+
 /**
  * Resolve qual tipo de vista define a posição da porta na planta,
  * de acordo com o tipo da casa.

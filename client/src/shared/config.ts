@@ -73,7 +73,6 @@ export const HOUSE_DEFAULTS = {
   pilotiBaseHeight: HOUSE_DIMENSIONS.piloti.baseHeight,
   pilotiIsMaster: false,
   pilotiNivel: HOUSE_DIMENSIONS.piloti.nivel,
-  pilotiNivelLabelOffset: HOUSE_DIMENSIONS.piloti.nivelLabelOffset,
   pilotiRadius: HOUSE_DIMENSIONS.piloti.radius,
 } as const;
 
@@ -125,7 +124,6 @@ export const PILOTI_STYLE = {
   nivelFontSizeTopView: 12,
   heightFontSizeTopView: CANVAS_STYLE.fontSize,
   nameFontSizeTopView: 12,
-  nameLabelOffsetTopView: 24,
 
   heightFontColor: '#888',
   nameFontColor: CANVAS_STYLE.fontColor,

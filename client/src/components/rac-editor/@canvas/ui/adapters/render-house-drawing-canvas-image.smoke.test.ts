@@ -131,11 +131,22 @@ describe('render-house-drawing-canvas-image.ts', () => {
     const circles = objects.filter((object) => object.isPilotiCircle);
     expect(circles).toHaveLength(16);
     expect(circles.map(({pilotiId}) => pilotiId)).toEqual(expect.arrayContaining([...BATHROOM_PILOTI_IDS]));
-    const door = objects.find((object) => object.isTopDoorMarker);
-    const stair = objects.find((object) => object.isAutoStairs);
-    expect(door?.doorMarkerSide).toBe('bottom');
-    expect(stair?.left).toBeCloseTo(door!.left);
-    expect(stair?.top).toBeGreaterThan(door!.top);
+    const body = objects.find((object) => object.isHouseBody)!;
+    const door = objects.find((object) => object.isTopDoorMarker)!;
+    const stair = objects.find((object) => object.isAutoStairs)!;
+    const facade = body.getRelativeCenterPoint().y + body.height / 2;
+    const markerHalf = door.getObjects!()[0].height / 2;
+    expect(door.doorMarkerSide).toBe('bottom');
+    expect(door.top - markerHalf).toBeCloseTo(facade);
+    expect(stair.left).toBeCloseTo(door.left);
+    expect(stair.top - stair.getObjects!()[0].height / 2).toBeCloseTo(facade + markerHalf);
+    expect(objects.indexOf(stair)).toBeLessThan(objects.indexOf(door));
+    const doorBounds = door.getBoundingRect();
+    const steps = stair.getObjects!().slice(1);
+    expect(steps.length).toBeGreaterThan(0);
+    for (const step of steps) {
+      expect(step.getBoundingRect().top).toBeGreaterThan(doorBounds.top + doorBounds.height);
+    }
   });
 
 });

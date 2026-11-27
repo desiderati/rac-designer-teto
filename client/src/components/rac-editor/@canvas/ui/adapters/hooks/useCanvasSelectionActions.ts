@@ -10,6 +10,7 @@ import {
   toCanvasObject
 } from '@/components/rac-editor/@canvas/lib';
 import {findTopViewGroupCandidate} from '@/components/rac-editor/@canvas/lib/house-group-candidates.ts';
+import {refreshTopDoorMarkerClearance} from '@/components/rac-editor/@canvas/lib/house-top-view-door-marker.ts';
 import {useHouseRuntimeSnapshot} from '@/components/rac-editor/lib/house-store.ts';
 import type {HouseRuntimeViewInstance, HouseSide, HouseViewType} from '@/shared/types/house.ts';
 import {
@@ -268,8 +269,9 @@ export function useCanvasSelectionActions() {
     const updateHint = () => {
       const activeObjectGetter = (canvas as unknown as { getActiveObject?: () => unknown }).getActiveObject;
       const activeObjectRaw =
-        (typeof activeObjectGetter === 'function' ? activeObjectGetter.call(canvas) : null)
-        ?? (canvas.getObjects().find((item) => isCanvasGroup(item)) ?? null);
+        typeof activeObjectGetter === 'function'
+          ? activeObjectGetter.call(canvas)
+          : canvas.getObjects().find((item) => isCanvasGroup(item)) ?? null;
       // A seleção é transitória: bloquear a rotação do conjunto não altera seus membros.
       if (activeObjectRaw instanceof ActiveSelection) {
         activeObjectRaw.set({lockRotation: true});
@@ -299,6 +301,12 @@ export function useCanvasSelectionActions() {
       }
 
       syncHouseTopSideHighlight(object);
+      canvas.getObjects().forEach((item) => {
+        const group = toCanvasGroup(item);
+        if (group?.myType === 'house' && resolveHouseGroupView(group) === 'top') {
+          refreshTopDoorMarkerClearance(group);
+        }
+      });
       canvas.renderAll();
     };
 

@@ -9,8 +9,44 @@ import {
   resolveTopDoorSourceViewType,
 } from './house-top-view-door-marker.ts';
 import {toCanvasGroup} from '@/components/rac-editor/@canvas/lib';
+import {offsetTopDoorMarkerFromPilotis} from '@/shared/lib/house-door-geometry.ts';
 
 describe('house-top-view-door-marker.ts', () => {
+  it.each([
+    {direction: 'top', x: 0, y: 7.5, width: 40, height: 10, expected: {x: 0, y: -5}},
+    {direction: 'bottom', x: 0, y: -7.5, width: 40, height: 10, expected: {x: 0, y: 5}},
+    {direction: 'left', x: 7.5, y: 0, width: 10, height: 40, expected: {x: -5, y: 0}},
+    {direction: 'right', x: -7.5, y: 0, width: 10, height: 40, expected: {x: 5, y: 0}},
+  ] as const)('encosta a borda interna do marcador na fachada $direction mesmo sobre a borda do anel', ({direction, x, y, width, height, expected}) => {
+    expect(offsetTopDoorMarkerFromPilotis({x: 0, y: 0, width, height, direction}, [{x, y, radius: 8}])).toEqual(expected);
+  });
+
+  it('preserva a folga do piloti quando a escada não ocupa o mesmo vão', () => {
+    const marker = {x: 0, y: 0, width: 40, height: 10, direction: 'bottom'} as const;
+    expect(offsetTopDoorMarkerFromPilotis(marker, [])).toEqual({x: 0, y: 5});
+    expect(offsetTopDoorMarkerFromPilotis(marker, [{x: 0, y: -10, radius: 24}])).toEqual({x: 0, y: 17});
+    const neighboringStairs = [{x: 50, y: 20, width: 40, height: 30}];
+    expect(offsetTopDoorMarkerFromPilotis(marker, [{x: 0, y: -10, radius: 24}], neighboringStairs)).toEqual({x: 0, y: 17});
+  });
+
+  it.each([
+    {direction: 'top', width: 40, height: 10, circle: {x: 0, y: 6}, stair: {x: 0, y: -20, width: 40, height: 30}, expected: {x: 0, y: -5}},
+    {direction: 'bottom', width: 40, height: 10, circle: {x: 0, y: -6}, stair: {x: 0, y: 20, width: 40, height: 30}, expected: {x: 0, y: 5}},
+    {direction: 'left', width: 10, height: 40, circle: {x: 6, y: 0}, stair: {x: -20, y: 0, width: 30, height: 40}, expected: {x: -5, y: 0}},
+    {direction: 'right', width: 10, height: 40, circle: {x: -6, y: 0}, stair: {x: 20, y: 0, width: 30, height: 40}, expected: {x: 5, y: 0}},
+  ] as const)('mantém a borda na fachada $direction quando o piloti coincide com o acesso à escada',
+    ({direction, width, height, circle, stair, expected}) => {
+      const marker = {x: 0, y: 0, width, height, direction};
+      expect(offsetTopDoorMarkerFromPilotis(marker, [{...circle, radius: 8}], [stair])).toEqual(expected);
+      expect(offsetTopDoorMarkerFromPilotis(marker, [], [stair])).toEqual(expected);
+    });
+
+  it('faz o centro do traço interno do marcador coincidir com a fachada', () => {
+    const marker = {x: 0, y: 0, width: 41.5, height: 11.5, direction: 'bottom', edgeStroke: 1.5} as const;
+    expect(offsetTopDoorMarkerFromPilotis(marker, [{x: 0, y: -13.125, radius: 15.125}]))
+      .toEqual({x: 0, y: 5});
+  });
+
   it('resolves source view type from house type', () => {
     expect(resolveTopDoorSourceViewType({houseType: 'tipo6'})).toBe('front');
     expect(resolveTopDoorSourceViewType({houseType: 'tipo3'})).toBe('side2');

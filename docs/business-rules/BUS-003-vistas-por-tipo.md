@@ -23,6 +23,20 @@ remoção.
 3. Quadrado fechado.
 4. Quadrado aberto.
 
+Na planta, os identificadores ficam próximos dos círculos dos pilotis. Os rótulos de nível ficam
+dentro do corpo da casa, abaixo dos identificadores A1 e A4 e acima de C1 e C4. Essa posição vale no
+Canvas, nas plantas de Análise de Campo e do editor de pilotis, na prévia da listagem e no desenho
+dos PDFs da RAC, inclusive os exportados em ZIP.
+
+Na planta, o marcador da porta acompanha o vão de entrada. Quando há espaço, o traço de sua borda
+interna prolonga a linha da fachada. O marcador pode cobrir uma pequena faixa do anel do piloti. Com
+escada sobre o eixo do vão, o marcador fica junto à fachada, no início do acesso. A escada conserva
+a posição e as dimensões dos degraus.
+
+Na miniatura do resumo da casa, os círculos ficam inteiros dentro dos respectivos contornos. O corpo
+da casa e o banheiro são considerados separadamente. Na edição móvel de pilotis, o contorno do
+banheiro também contém os círculos de `BA1` a `BA4`, com espaço para o anel de seleção.
+
 ## Regras de limite por tipo de casa
 
 ### Tipo 6
@@ -57,11 +71,12 @@ banheiro ficam indisponíveis. A lateral indicada pela agulha ao confirmar a rev
 planta. A escada acompanha a porta.
 
 O banheiro pode ser acoplado em um dos dez encaixes do seletor. Sua passagem abre para o interior da
-casa. A planta mostra o contorno, a porta, a passagem e os pilotis, com os quatro apoios do banheiro
-identificados conforme a orientação da planta. `BA1` e `BA2` ficam na coluna esquerda, de cima para
-baixo, e `BA3` e `BA4` seguem a mesma ordem na coluna direita. As janelas configuradas podem ser
-conferidas nas elevações e no 3D. Pia, vaso e box podem ser conferidos na vista interna do 3D. Para
-trocar a posição do banheiro, da porta ou das janelas depois da inserção, use `Redefinir Casa`.
+casa. A planta mostra o contorno, a porta, a passagem e os pilotis. Em qualquer posição do anexo, a
+numeração segue as duas linhas da planta da esquerda para a direita. `BA1` e `BA2` aparecem abaixo
+dos círculos da primeira linha, e `BA3` e `BA4` aparecem acima dos círculos da segunda. As janelas
+configuradas podem ser conferidas nas elevações e no 3D. Pia, vaso e box podem ser conferidos na
+vista interna do 3D. Para trocar a posição do banheiro, da porta ou das janelas depois da inserção,
+use `Redefinir Casa`.
 
 Cada elevação individual mostra o terreno pelos níveis dos pilotis visíveis, piso e viga em faixas
 separadas e a altura da cobertura na fachada observada. A planta ancora as referências nas bordas da

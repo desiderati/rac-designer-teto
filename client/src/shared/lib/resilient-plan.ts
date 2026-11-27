@@ -42,7 +42,7 @@ export function getBathroomPilotiPlanLabel(id: string): string | undefined {
   return index >= 0 ? `BA${index + 1}` : undefined;
 }
 
-/** Os rótulos seguem as colunas da planta, de cima para baixo em cada coluna. */
+/** Os rótulos seguem a ordem de leitura da planta, da esquerda para a direita em cada linha. */
 export function getBathroomPilotiPlanLabels(
   points: readonly {id: string; x: number; z: number}[],
 ): ReadonlyMap<string, string> {
@@ -50,9 +50,15 @@ export function getBathroomPilotiPlanLabels(
     .map((id) => points.find((point) => point.id === id && Number.isFinite(point.x) && Number.isFinite(point.z)))
     .filter((point) => point !== undefined);
   const ids: readonly string[] = projected.length === BATHROOM_PILOTI_IDS.length
-    ? projected.sort((a, b) => a.x - b.x || a.z - b.z).map(({id}) => id)
+    ? projected.sort((a, b) => a.z - b.z || a.x - b.x).map(({id}) => id)
     : BATHROOM_PILOTI_IDS;
   return new Map(ids.map((id, index) => [id, `BA${index + 1}`] as const));
+}
+
+export function getBathroomPilotiPlanLabelAbove(label: string | undefined): boolean | undefined {
+  if (label === 'BA1' || label === 'BA2') return false;
+  if (label === 'BA3' || label === 'BA4') return true;
+  return undefined;
 }
 
 export function getResilientBathroomPlanLabels(

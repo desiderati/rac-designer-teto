@@ -57,6 +57,12 @@ function getTopViewPilotiGeometry(group: CanvasGroup, col: number, row: number) 
     radiusX: CONTRAVENTAMENTO_RADIUS, radiusY: CONTRAVENTAMENTO_RADIUS};
 }
 
+function insertTopViewBrace(group: CanvasGroup, brace: Rect): void {
+  const objects = getCanvasGroupObjects(group);
+  const firstLevelLabel = objects.findIndex((object) => object.isPilotiNivelText && object.visible);
+  insertCanvasGroupObjects(group, firstLevelLabel < 0 ? objects.length : firstLevelLabel, [brace], {requestRender: true});
+}
+
 /**
  * Normaliza e devolve os metadados de um objeto de contraventamento no canvas.
  *
@@ -269,7 +275,7 @@ export function addContraventamentoBeam(
     options?.anchorPilotiId ?? `piloti_${col}_${Math.min(piloti1.row, piloti2.row)}`;
   beamCanvasObject.isAutoContraventamento = options?.isAuto === true;
 
-  appendCanvasGroupObjects(group, [beam], {requestRender: true});
+  insertTopViewBrace(group, beam);
   return beamCanvasObject.contraventamentoId as string;
 }
 
@@ -324,7 +330,7 @@ export function addHorizontalContraventamentoBeam(
     options?.anchorPilotiId ?? `piloti_${piloti1.col}_${row}`;
   beamCanvasObject.isAutoContraventamento = options?.isAuto === true;
 
-  appendCanvasGroupObjects(group, [beam], {requestRender: true});
+  insertTopViewBrace(group, beam);
   return beamCanvasObject.contraventamentoId as string;
 }
 

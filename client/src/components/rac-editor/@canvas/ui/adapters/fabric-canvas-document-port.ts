@@ -1,6 +1,7 @@
 import {Canvas as FabricCanvas, FabricImage, FabricObject, util} from 'fabric';
 import {isCanvasGroup} from '../../lib/canvas.ts';
 import {applyCurrentHouseDataToGroups} from '../../lib/house-visual-runtime.ts';
+import {getPlanPilotiNameLabelPosition, getPlanPilotiNivelLabelPosition} from '../../lib/piloti-plan-label.ts';
 import {refreshResilientElevationDetails, restoreResilientElevationGroups} from '../../lib/house-view-groups.ts';
 import {applyFieldAnalysisContraventamentos} from '../../lib/field-analysis-contraventamentos.ts';
 import {canonicalizeProtectedImageSource, isProtectedImageSource, resolveProtectedImageSource} from '@/shared/lib/protected-image.ts';
@@ -26,6 +27,8 @@ import {
 import {
   CANVAS_STYLE,
   HOUSE_2D_STYLE,
+  PILOTI_CORNER_ID,
+  PILOTI_CORNER_IDS,
   PILOTI_MASTER_STYLE,
   PILOTI_STYLE,
 } from '@/shared/config.ts';
@@ -40,7 +43,8 @@ import {
   type JsonObject,
   type JsonValue,
 } from '@/shared/types/house-drawing-document.ts';
-import {getBathroomPilotiPlanLabel, getBathroomPilotiPlanLabels} from '@/shared/lib/resilient-plan.ts';
+import {getBathroomPilotiPlanLabelAbove, getBathroomPilotiPlanLabels} from '@/shared/lib/resilient-plan.ts';
+import {offsetTopDoorMarkerFromPilotis} from '@/shared/lib/house-door-geometry.ts';
 
 const geometryKeys = [
   'left',
@@ -487,32 +491,143 @@ async function sanitizeElementStyleForSafeExport(
   return nextStyle;
 }
 
+function getPlanPilotiCircles(children: HouseDrawingElementDocument[]) {
+  return children.flatMap(({geometry, metadata, style}) => {
+    if (metadata?.isPilotiCircle !== true || typeof metadata.pilotiId !== 'string'
+      || typeof geometry?.left !== 'number' || typeof geometry.top !== 'number') return [];
+    const radius = geometry.radius ?? (geometry.width ?? 0) / 2;
+    const radiusX = radius * Math.abs(geometry.scaleX ?? 1);
+    const radiusY = radius * Math.abs(geometry.scaleY ?? 1);
+    const centerX = geometry.left + (style?.originX === 'center' ? 0 : style?.originX === 'right' ? -radiusX : radiusX);
+    const centerY = geometry.top + (style?.originY === 'center' ? 0 : style?.originY === 'bottom' ? -radiusY : radiusY);
+    const scale = Math.max(Math.abs(geometry.scaleX ?? 1), Math.abs(geometry.scaleY ?? 1));
+    const stroke = readFiniteNumber(style?.strokeWidth) * (style?.strokeUniform === true ? 1 : scale);
+    return [{id: metadata.pilotiId, x: centerX, z: centerY, radius: radiusY, paintedRadius: Math.max(radiusX, radiusY) + stroke / 2}];
+  });
+}
+
+function getPlanRect(element: HouseDrawingElementDocument | undefined) {
+  const {geometry, style} = element ?? {};
+  if (typeof geometry?.left !== 'number' || typeof geometry.top !== 'number'
+    || !geometry.width || !geometry.height) return undefined;
+  const width = geometry.width * Math.abs(geometry.scaleX ?? 1);
+  const height = geometry.height * Math.abs(geometry.scaleY ?? 1);
+  return {
+    x: geometry.left + (style?.originX === 'center' ? 0 : style?.originX === 'right' ? -width / 2 : width / 2),
+    y: geometry.top + (style?.originY === 'center' ? 0 : style?.originY === 'bottom' ? -height / 2 : height / 2),
+    width,
+    height,
+  };
+}
+
+function positionPlanDoorMarkers(children: HouseDrawingElementDocument[], circles: ReturnType<typeof getPlanPilotiCircles>) {
+  const isVisibleDoor = (child: HouseDrawingElementDocument) =>
+    child.metadata?.isTopDoorMarker === true && child.style?.visible !== false;
+  const markerIndex = children.findIndex(isVisibleDoor);
+  const body = getPlanRect(children.find(({metadata}) => metadata?.isHouseBody === true));
+  if (!body || markerIndex === -1) return children;
+
+  const paintedCircles = circles.filter(({radius}) => radius > 0).map(({x, z, paintedRadius}) => ({x, y: z, radius: paintedRadius}));
+  const stairs = children.filter((child) => child.metadata?.isAutoStairs === true && child.style?.visible !== false);
+  const stairRects = stairs.map(getPlanRect).filter((rect) => rect !== undefined);
+  const positioned = children.map((child) => {
+    if (!isVisibleDoor(child)) return child;
+    const direction = child.metadata.doorMarkerSide;
+    const rect = getPlanRect(child);
+    if (!rect || (direction !== 'top' && direction !== 'bottom' && direction !== 'left' && direction !== 'right')) return child;
+    const vertical = direction === 'left' || direction === 'right';
+    const outward = direction === 'left' || direction === 'top' ? -1 : 1;
+    const edge = child.children?.find(({shape}) => shape === 'rect');
+    const normalScale = Math.abs((vertical ? child.geometry?.scaleX : child.geometry?.scaleY) ?? 1);
+    const edgeScale = edge?.style?.strokeUniform === true
+      ? 1 : Math.abs((vertical ? edge?.geometry?.scaleX : edge?.geometry?.scaleY) ?? 1);
+    const {x, y} = offsetTopDoorMarkerFromPilotis({
+      ...rect, direction,
+      edgeStroke: readFiniteNumber(edge?.style?.strokeWidth) * normalScale * edgeScale,
+      x: vertical ? body.x + outward * body.width / 2 : rect.x,
+      y: vertical ? rect.y : body.y + outward * body.height / 2,
+    }, paintedCircles, stairRects);
+    if (x === rect.x && y === rect.y) return child;
+    return {
+      ...child,
+      geometry: {...child.geometry, left: x, top: y},
+      style: {...child.style, originX: 'center', originY: 'center'},
+    };
+  });
+  // Nas plantas salvas pela versão anterior, a escada podia encobrir o texto da porta.
+  const stairsAboveDoor = stairs.filter((stair) => children.indexOf(stair) > markerIndex);
+  if (!stairsAboveDoor.length) return positioned;
+  return [
+    ...positioned.slice(0, markerIndex),
+    ...stairsAboveDoor,
+    ...positioned.slice(markerIndex).filter((child) => !stairsAboveDoor.includes(child)),
+  ];
+}
+
 function resolvePlanChildren(document: HouseDrawingElementDocument): HouseDrawingElementDocument[] | undefined {
   const {children, metadata} = document;
   if (!children || document.kind !== 'house' || (metadata?.houseViewType !== 'top' && metadata?.houseView !== 'top')) {
     return children;
   }
-  if (!children.some(({metadata}) => metadata?.isPilotiNameLabel === true
-    && typeof metadata.pilotiId === 'string' && getBathroomPilotiPlanLabel(metadata.pilotiId))) {
-    return children;
+
+  const circles = getPlanPilotiCircles(children);
+  const circlesById = new Map(circles.map((circle) => [circle.id, circle]));
+  const bathroomLabels = getBathroomPilotiPlanLabels(circles);
+  const positionedNames = positionPlanDoorMarkers(children, circles).map((child) => {
+    const {geometry, metadata} = child;
+    const id = metadata?.pilotiId;
+    if (metadata?.isPilotiNameLabel !== true || typeof id !== 'string') return child;
+    const label = bathroomLabels.get(id);
+    const named = label && label !== child.text ? {...child, text: label} : child;
+    const circle = circlesById.get(id);
+    if (!circle?.radius || typeof geometry?.height !== 'number') return named;
+    const labelAbove = getBathroomPilotiPlanLabelAbove(label) ?? id.endsWith('_2');
+    const position = getPlanPilotiNameLabelPosition({
+      centerX: circle.x, centerY: circle.z, radius: circle.radius,
+      nameHeight: geometry.height * Math.abs(geometry.scaleY ?? 1),
+      labelAbove,
+    });
+    return {
+      ...named,
+      geometry: {...geometry, ...position},
+      style: {...child.style, originX: 'center', originY: 'center'},
+    };
+  });
+  const names = new Map(positionedNames.filter(({metadata}) => metadata?.isPilotiNameLabel === true)
+    .map(({metadata, geometry}) => [metadata?.pilotiId, geometry]));
+  const positionedChildren = positionedNames.map((child) => {
+    const {geometry, metadata} = child;
+    const id = metadata?.pilotiId;
+    if (metadata?.isPilotiNivelText !== true || typeof id !== 'string' || !PILOTI_CORNER_IDS.includes(id)) return child;
+    const name = names.get(id);
+    if (typeof name?.left !== 'number' || typeof name.top !== 'number'
+      || typeof name.height !== 'number' || typeof geometry?.height !== 'number') return child;
+    const position = getPlanPilotiNivelLabelPosition({
+      nameLeft: name.left, nameTop: name.top,
+      nameHeight: name.height * Math.abs(name.scaleY ?? 1),
+      levelHeight: geometry.height * Math.abs(geometry.scaleY ?? 1),
+      isTopCorner: id === PILOTI_CORNER_ID.topLeft || id === PILOTI_CORNER_ID.topRight,
+    });
+    return {
+      ...child,
+      geometry: {...geometry, ...position},
+      style: {...child.style, backgroundColor: HOUSE_2D_STYLE.surfaceBackgroundColor},
+    };
+  });
+  const lastBraceIndex = positionedChildren.map(({metadata}) => metadata?.isContraventamento).lastIndexOf(true);
+  const levelLabels = positionedChildren.filter(({metadata, style}, index) =>
+    index < lastBraceIndex && metadata?.isPilotiNivelText === true && style?.visible === true);
+  const orderedChildren = levelLabels.length
+    ? [...positionedChildren.filter((child) => !levelLabels.includes(child)), ...levelLabels]
+    : positionedChildren;
+  if (!positionedChildren.some(({metadata}) => metadata?.isPilotiNameLabel === true
+    && typeof metadata.pilotiId === 'string' && bathroomLabels.has(metadata.pilotiId))) {
+    return orderedChildren;
   }
 
-  const supportPositions = children.flatMap(({geometry, metadata}) => {
-    if (metadata?.isPilotiCircle !== true || typeof metadata.pilotiId !== 'string'
-      || typeof geometry?.left !== 'number' || typeof geometry.top !== 'number') {
-      return [];
-    }
-    return [{id: metadata.pilotiId, x: geometry.left, z: geometry.top}];
-  });
-  const labels = getBathroomPilotiPlanLabels(supportPositions);
-
   // Plantas antigas já trazem o desenho estático serializado dentro do grupo da casa.
-  return children.flatMap((child) => {
-    const {kind, shape, style, text, metadata} = child;
-    if (metadata?.isPilotiNameLabel === true && typeof metadata.pilotiId === 'string') {
-      const label = labels.get(metadata.pilotiId);
-      if (label && text !== label) return [{...child, text: label}];
-    }
+  return orderedChildren.flatMap((child) => {
+    const {kind, shape, style, text} = child;
     if (kind !== shape || style?.selectable !== false || style.evented !== false) return [child];
     if ((shape === 'rect' && style.fill === '#eff9fc')
       || (shape === 'text' && (text === 'Vaso' || text === 'Pia' || text === 'Box'))) {
@@ -986,7 +1101,7 @@ function drawSafe2DElement(
   applySafe2DStyle(context, element);
 
   if (element.shape === 'group') {
-    element.children?.forEach((child) => drawSafe2DElement(context, child));
+    resolvePlanChildren(element)?.forEach((child) => drawSafe2DElement(context, child));
     context.restore();
     return;
   }
@@ -1044,6 +1159,16 @@ function drawSafe2DElement(
     case 'text':
     case 'textbox':
       if (element.text) {
+        if (element.style?.originX === 'center'
+          && (element.metadata?.isPilotiNameLabel || element.metadata?.isPilotiNivelText)) {
+          context.textAlign = 'center';
+        }
+        if (element.metadata?.isPilotiNivelText && typeof element.style?.backgroundColor === 'string') {
+          context.save();
+          context.fillStyle = element.style.backgroundColor;
+          context.fillRect(-width / 2, -height / 2, width, height);
+          context.restore();
+        }
         if (context.fillStyle !== 'transparent') context.fillText(element.text, 0, 0, width || undefined);
         if (context.strokeStyle !== 'transparent' && context.lineWidth > 0) context.strokeText(element.text, 0, 0, width || undefined);
       }

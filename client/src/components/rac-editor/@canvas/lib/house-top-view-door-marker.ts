@@ -1,8 +1,8 @@
 import {HouseRuntimeViewInstance, HouseSide, HouseType, HouseViewType, type HousePreAssignedSides} from '@/shared/types/house.ts';
 import {TopDoorMarkerBodySize, TopDoorMarkerVisualPatch} from '@/shared/types/house-door.ts';
-import {calculateRenderedDoorGeometryForTopMarker, calculateTopDoorPlacement, resolveTopDoorMarkerSide} from '@/shared/lib/house-door-geometry.ts';
+import {calculateRenderedDoorGeometryForTopMarker, calculateTopDoorPlacement, offsetTopDoorMarkerFromPilotis, resolveTopDoorMarkerSide} from '@/shared/lib/house-door-geometry.ts';
 export {calculateRenderedDoorGeometryForTopMarker, calculateTopDoorPlacement, resolveTopDoorMarkerSide, resolveTopDoorSourceViewType} from '@/shared/lib/house-door-geometry.ts';
-import {CanvasGroup, getCanvasGroupObjects} from '@/components/rac-editor/@canvas/lib';
+import {CanvasGroup, CanvasObject, getCanvasGroupObjects, refreshCanvasGroup} from './canvas.ts';
 
 /**
  * Calcula largura e altura renderizadas do corpo da casa considerando escala.
@@ -42,6 +42,55 @@ export function createTopDoorMarkerVisualPatch(params: {
   };
 }
 
+function getMarkerSide(marker: CanvasObject): HouseSide | undefined {
+  return marker.doorMarkerSide ?? (marker as CanvasObject & {markerSide?: HouseSide}).markerSide;
+}
+
+export function refreshTopDoorMarkerClearance(group: CanvasGroup): boolean {
+  const objects = getCanvasGroupObjects(group);
+  const body = objects.find(({isHouseBody}) => isHouseBody);
+  const markers = objects.filter(({isTopDoorMarker, visible}) => isTopDoorMarker && visible !== false);
+  if (!body || markers.length === 0) return false;
+  const bodyCenter = body.getRelativeCenterPoint?.() ?? {x: body.left, y: body.top};
+  const circles = objects.filter(({isPilotiCircle, radius}) => isPilotiCircle && Number(radius) > 0).map((circle) => {
+    const center = circle.getRelativeCenterPoint?.() ?? {x: circle.left, y: circle.top};
+    const scale = Math.max(Math.abs(circle.scaleX ?? 1), Math.abs(circle.scaleY ?? 1));
+    return {
+      x: center.x, y: center.y,
+      radius: Number(circle.radius) * scale + (circle.strokeWidth ?? 0) * (circle.strokeUniform ? 1 : scale) / 2,
+    };
+  });
+  const stairs = objects.filter(({isAutoStairs, visible}) => isAutoStairs && visible !== false).map((stair) => {
+    const {x, y} = stair.getRelativeCenterPoint?.() ?? {x: stair.left, y: stair.top};
+    return {x, y, width: stair.width * Math.abs(stair.scaleX ?? 1), height: stair.height * Math.abs(stair.scaleY ?? 1)};
+  });
+
+  let changed = false;
+  for (const marker of markers) {
+    const direction = getMarkerSide(marker);
+    if (!direction || !marker.width || !marker.height) continue;
+    const vertical = direction === 'left' || direction === 'right';
+    const outward = direction === 'left' || direction === 'top' ? -1 : 1;
+    const edge = marker.getObjects?.().find(({type}) => type === 'rect');
+    const normalScale = Math.abs((vertical ? marker.scaleX : marker.scaleY) ?? 1);
+    const edgeScale = edge?.strokeUniform ? 1 : Math.abs((vertical ? edge?.scaleX : edge?.scaleY) ?? 1);
+    const {x, y} = offsetTopDoorMarkerFromPilotis({
+      x: vertical ? bodyCenter.x + outward * body.width * (body.scaleX ?? 1) / 2 : marker.left,
+      y: vertical ? marker.top : bodyCenter.y + outward * body.height * (body.scaleY ?? 1) / 2,
+      width: marker.width * Math.abs(marker.scaleX ?? 1),
+      height: marker.height * Math.abs(marker.scaleY ?? 1),
+      edgeStroke: (edge?.strokeWidth ?? 0) * normalScale * edgeScale,
+      direction,
+    }, circles, stairs);
+    if (x === marker.left && y === marker.top) continue;
+    marker.set({left: x, top: y});
+    marker.setCoords?.();
+    changed = true;
+  }
+  if (changed) refreshCanvasGroup(group, {recalculateBounds: true});
+  return changed;
+}
+
 /**
  * Atualiza os marcadores de porta em todas as vistas de planta informadas.
  *
@@ -59,8 +108,10 @@ export function refreshTopDoorMarkersInViews(params: {
   /** Recalcula a posição longitudinal; false a preserva e apenas centraliza na borda. */
   reposition?: boolean;
 }): boolean {
-  // A posição do marcador da Resiliente já vem da geometria do painel de entrada.
-  if (params.houseType === 'resiliente18') return false;
+  // Na Resiliente, o eixo longitudinal já vem do painel selecionado.
+  if (params.houseType === 'resiliente18') {
+    return params.topViews.map(({group}) => refreshTopDoorMarkerClearance(group)).some(Boolean);
+  }
   const doorMarkerSide = resolveTopDoorMarkerSide({
     houseType: params.houseType,
     sideMappings: params.sideMappings,
@@ -110,11 +161,7 @@ export function refreshTopDoorMarkersInViews(params: {
     const targetTop = placement.targetTop === undefined ? undefined : bodyCenter.y + placement.targetTop;
 
     for (const canvasObjectMarker of topDoorMarker) {
-      const markerMetadata = canvasObjectMarker as {
-        markerSide?: HouseSide;
-        doorMarkerSide?: HouseSide;
-      };
-      const side = markerMetadata.doorMarkerSide ?? markerMetadata.markerSide;
+      const side = getMarkerSide(canvasObjectMarker);
       if (!side) continue;
 
       canvasObjectMarker.set(createTopDoorMarkerVisualPatch({
@@ -131,6 +178,7 @@ export function refreshTopDoorMarkersInViews(params: {
       hasChanges = true;
     }
 
+    hasChanges = refreshTopDoorMarkerClearance(group) || hasChanges;
     group.setCoords();
     group.dirty = true;
   }

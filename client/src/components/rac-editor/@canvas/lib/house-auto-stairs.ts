@@ -6,6 +6,7 @@ import {
   calculateRenderedDoorGeometryForTopMarker,
   calculateTopDoorMarkerBodySize,
   calculateTopDoorPlacement,
+  refreshTopDoorMarkerClearance,
   resolveTopDoorMarkerSide,
 } from '@/components/rac-editor/@canvas/lib/house-top-view-door-marker.ts';
 import {
@@ -13,6 +14,7 @@ import {
   CanvasObject,
   appendCanvasGroupObjects,
   getCanvasGroupObjects,
+  insertCanvasGroupObjects,
   refreshCanvasGroup,
   removeCanvasGroupObjectsWhere,
   toCanvasGroup,
@@ -74,7 +76,7 @@ function removeAutoStairsFromTopViews(topViews: HouseRuntimeViewInstance<CanvasG
   for (const topView of topViews) {
     if (removeAutoStairsFromGroup(topView.group)) {
       topView.group.dirty = true;
-      refreshGroupBounds(topView.group);
+      if (!refreshTopDoorMarkerClearance(topView.group)) refreshGroupBounds(topView.group);
       changed = true;
     }
   }
@@ -181,7 +183,7 @@ function refreshTopViewAutoStairs(params: {
     scaleY: runtimeBody.scaleY ?? 1,
   });
 
-  const bodyCenter = resilient ? runtimeBody.getRelativeCenterPoint() : {x: 0, y: 0};
+  const bodyCenter = runtimeBody.getRelativeCenterPoint?.() ?? {x: runtimeBody.left ?? 0, y: runtimeBody.top ?? 0};
   const vertical = doorSide === 'left' || doorSide === 'right';
   const renderedDoorGeometry = calculateRenderedDoorGeometryForTopMarker({
     doorMarkerSide: doorSide,
@@ -262,10 +264,13 @@ function refreshTopViewAutoStairs(params: {
     metrics,
   });
   topStair.set({left: bodyCenter.x + stairLeft, top: bodyCenter.y + stairTop});
-  addObjectToGroup(group, topStair);
+  const objects = getCanvasGroupObjects(group);
+  const markerIndex = objects.findIndex((object) => object.isTopDoorMarker && object.doorMarkerSide === doorSide);
+  // O marcador cobre só o início da escada para manter o texto junto à fachada.
+  insertCanvasGroupObjects(group, markerIndex === -1 ? objects.length : markerIndex, [topStair], {refresh: false});
 
   group.dirty = true;
-  refreshGroupBounds(group);
+  if (!refreshTopDoorMarkerClearance(group)) refreshGroupBounds(group);
   hasChanges = true;
   return hasChanges;
 }
