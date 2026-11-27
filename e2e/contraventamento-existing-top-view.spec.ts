@@ -1,13 +1,9 @@
 import {expect, test} from '@playwright/test';
-import {mkdirSync} from 'node:fs';
-import {resolve} from 'node:path';
 import type {CanvasGroup} from '../client/src/components/rac-editor/@canvas/lib/canvas';
 import {setupRacEditorPage, createHouse, triggerHouseAction, updatePilotiByDebug,
   openPilotiEditorByDebug, getPilotiScreenPositionByDebug, closePilotiEditorByDebug} from './helpers/rac-editor.helpers';
 
-const evidence = resolve('outputs/contraventamento-planta-existente-20261019');
-
-test('insere contraventamentos tangentes na planta existente após inserir a frontal', async ({page}) => {
+test('insere contraventamentos tangentes na planta existente após inserir a frontal', async ({page}, testInfo) => {
   await page.setViewportSize({width: 1440, height: 1000});
   await setupRacEditorPage(page);
   await createHouse(page, 'tipo6');
@@ -64,6 +60,5 @@ test('insere contraventamentos tangentes na planta existente após inserir a fro
       expect(y).toBeCloseTo(beam.centerY + beam.radius, 5);
     }
   }
-  mkdirSync(evidence, {recursive: true});
-  await page.screenshot({path: resolve(evidence, 'contraventamentos-alinhados.png'), animations: 'disabled'});
+  await page.screenshot({path: testInfo.outputPath('contraventamentos-alinhados.png'), animations: 'disabled'});
 });
