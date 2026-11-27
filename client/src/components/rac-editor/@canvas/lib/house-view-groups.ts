@@ -2,7 +2,7 @@ import type {Canvas as FabricCanvas} from 'fabric';
 import {ALL_HOUSE_VIEW_TYPES, type HousePiloti, type HouseRuntimeViews, type HouseSide, type HouseState, type HouseType, type HouseViewType, type ResilientElevationPart} from '@/shared/types/house.ts';
 import {getCanvasGroupObjects, type CanvasGroup} from './canvas.ts';
 import {getHouseViewStrategy} from '@/components/rac-editor/@canvas/lib';
-import type {ResilientDefinition} from '@/shared/types/resilient-house.ts';
+import {getResilientGeometry, type ResilientDefinition} from '@/shared/types/resilient-house.ts';
 import {createResilientHouseView} from './factory/house/resilient-house.strategy.ts';
 import {applyPilotiDataToGroup} from './piloti-visual.ts';
 import {createViewGroupMetadataPatch} from '@/components/rac-editor/lib/house-view.ts';
@@ -11,7 +11,7 @@ import {refreshAutoStairsInViews} from './house-auto-stairs.ts';
 import {refreshHouseViewReferenceMarkersInViews} from './factory/house/house-view-reference-marker.ts';
 import {syncContraventamentoElevationViews} from './contraventamento.ts';
 
-const RESILIENT_ELEVATION_GEOMETRY_VERSION = 1;
+const RESILIENT_ELEVATION_GEOMETRY_VERSION = 3;
 
 export function createHouseGroupForView(params: {
   canvas: FabricCanvas;
@@ -21,6 +21,7 @@ export function createHouseGroupForView(params: {
   houseType?: HouseType;
   houseDefinition?: ResilientDefinition;
   frontSide?: HouseSide;
+  elevationScale?: number;
 }): CanvasGroup {
   if (params.houseType === 'resiliente18') return createResilientHouseView(params);
   return getHouseViewStrategy(params.viewType).create(params.canvas, {side: params.side});
@@ -36,14 +37,15 @@ export function createConfiguredHouseViewGroup(params: {
   houseType?: HouseType;
   houseDefinition?: ResilientDefinition;
   frontSide?: HouseSide;
+  elevationScale?: number;
   pilotis: Record<string, HousePiloti>;
   terrainType: number;
   showAllElevationNivelLabels?: boolean;
 }): CanvasGroup {
   const group = createHouseGroupForView(params);
   Object.assign(group, createViewGroupMetadataPatch<HouseViewType, HouseSide>({...params, side: params.side ?? group.houseSide}));
-  if (params.part) {
-    group.houseViewPart = params.part;
+  if (params.part) group.houseViewPart = params.part;
+  if (params.houseType === 'resiliente18' && params.viewType !== 'top') {
     group.resilientElevationGeometryVersion = RESILIENT_ELEVATION_GEOMETRY_VERSION;
   }
   group.groundTerrainType = params.terrainType;
@@ -60,30 +62,43 @@ function findFloorAnchor(group: CanvasGroup) {
 
 /** Atualiza as elevações geradas antes da revisão visual, mantendo a posição do piso no desenho. */
 export function restoreResilientElevationGroups(canvas: FabricCanvas, house: HouseState, groups: CanvasGroup[]): CanvasGroup[] {
-  if (house.houseType !== 'resiliente18' || !house.houseDefinition) return groups;
+  const {houseDefinition} = house;
+  if (house.houseType !== 'resiliente18' || !houseDefinition) return groups;
+  const geometry = getResilientGeometry(houseDefinition);
   return groups.map((group) => {
     const viewType = group.houseViewType as HouseViewType;
-    if (!group.houseViewPart || !group.houseSide || !group.houseInstanceId
-      || !ALL_HOUSE_VIEW_TYPES.includes(viewType) || viewType === 'top') return group;
-    if (isResilientContactSide(house, group.houseViewPart, group.houseSide)) {
+    if (!group.houseInstanceId || !ALL_HOUSE_VIEW_TYPES.includes(viewType) || viewType === 'top') return group;
+    const registered = house.views[viewType].find(({instanceId}) => instanceId === group.houseInstanceId);
+    if (!registered && !group.houseViewPart) return group;
+    const part = group.houseViewPart ?? registered?.part;
+    const side = group.houseSide ?? registered?.side;
+    if (!side) return group;
+    if (part && isResilientContactSide(house, part, side)) {
       group.set({visible: false, selectable: false, evented: false});
       return group;
     }
     if (group.resilientElevationGeometryVersion === RESILIENT_ELEVATION_GEOMETRY_VERSION) return group;
 
+    const body = getCanvasGroupObjects(group).find((object) => object.isHouseBody);
+    const dimensions = part === 'bathroom' ? geometry.bathroom : geometry.body;
+    const span = viewType === 'front' || viewType === 'back' ? dimensions.depth : dimensions.width;
+    const savedScale = (body?.width ?? 0) * (body?.scaleX ?? 1) / span;
     const updated = createConfiguredHouseViewGroup({
-      canvas, viewType, instanceId: group.houseInstanceId, side: group.houseSide, part: group.houseViewPart,
-      houseType: house.houseType, houseDefinition: house.houseDefinition, frontSide: getSavedResilientFrontSide(house),
+      canvas, viewType, instanceId: group.houseInstanceId, side, part,
+      houseType: house.houseType, houseDefinition, frontSide: getSavedResilientFrontSide(house),
+      elevationScale: Number.isFinite(savedScale) && savedScale > 0 ? savedScale : undefined,
       pilotis: house.pilotis, terrainType: house.terrainType, showAllElevationNivelLabels: group.showAllPilotiNivelLabels,
     });
     updated.editorObjectId = group.editorObjectId;
     const {
       left, top, originX, originY, angle, scaleX, scaleY, skewX, skewY, flipX, flipY,
       lockMovementX, lockMovementY, lockScalingX, lockScalingY, lockRotation,
+      visible, opacity, selectable, evented, hasControls,
     } = group;
     updated.set({
       left, top, originX, originY, angle, scaleX, scaleY, skewX, skewY, flipX, flipY,
       lockMovementX, lockMovementY, lockScalingX, lockScalingY, lockRotation,
+      visible, opacity, selectable, evented, hasControls,
     });
     const delta = findFloorAnchor(group).subtract(findFloorAnchor(updated));
     updated.set({left: updated.left + delta.x, top: updated.top + delta.y});

@@ -11,6 +11,7 @@ import {
   getCanvasGroupObjects,
   toCanvasGroup,
 } from '@/components/rac-editor/@canvas/lib/canvas.ts';
+import {addEmergencyElevationPanelSeparators} from '../../lib/factory/house/house-front-back.strategy.ts';
 import {bindFenceScaling, refreshSiteElementGeometry} from '@/components/rac-editor/@canvas/lib/factory/elements/site.strategy.ts';
 import {applyElementControlPolicy} from '@/components/rac-editor/@canvas/lib/factory/elements/shared.ts';
 import {bindDirtRoadScaling} from '@/components/rac-editor/@canvas/lib/factory/elements/street.strategy.ts';
@@ -1162,6 +1163,9 @@ export function createFabricCanvasDocumentPort(canvas: FabricCanvas): CanvasDocu
       const savedGroups = canvas.getObjects().filter((object) => isCanvasGroup(object) && (object as CanvasObject).myType === 'house')
         .map((object) => toCanvasGroup(object)).filter((group): group is NonNullable<typeof group> => group !== null);
       const groups = restoreResilientElevationGroups(canvas, house, savedGroups);
+      if (house.houseType === 'tipo6' || house.houseType === 'tipo3') {
+        groups.forEach(addEmergencyElevationPanelSeparators);
+      }
       applyCurrentHouseDataToGroups({groups, pilotis: house.pilotis, terrainType: house.terrainType});
       if (pendingBraces) groups.filter((group) => group.houseViewType === 'top' || group.houseView === 'top').forEach((group) => {
         group.remove(...group.getObjects().filter((object) => (object as CanvasObject).isContraventamento));

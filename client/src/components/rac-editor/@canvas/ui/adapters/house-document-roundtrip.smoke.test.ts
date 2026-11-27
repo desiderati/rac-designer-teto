@@ -1,5 +1,5 @@
 import {describe, expect, it, vi} from 'vitest';
-import {Canvas, FabricImage, util} from 'fabric';
+import {Canvas, FabricImage, Polygon, Text, util} from 'fabric';
 import {createHouseTop} from '@/components/rac-editor/@canvas/lib/factory/house/house-top.strategy.ts';
 import {getCanvasGroupObjects, toCanvasGroup, toCanvasObject, type CanvasGroup} from '@/components/rac-editor/@canvas/lib/canvas.ts';
 import {createConfiguredHouseViewGroup} from '@/components/rac-editor/@canvas/lib/house-view-groups.ts';
@@ -13,7 +13,7 @@ import {DEFAULT_HOUSE_PILOTI} from '@/shared/types/house.ts';
 
 const PIXEL = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVQIHWP4z8DwHwAFgAI/ScL/nwAAAABJRU5ErkJggg==';
 
-it('corrige a elevação independente salva e preserva o piso no mesmo ponto do Canvas', async () => {
+it.each([1, 2])('corrige a elevação independente salva na versão %i e preserva a posição do piso', async (geometryVersion) => {
   const canvas = new Canvas(document.createElement('canvas'), {width: 1000, height: 700});
   const houseDefinition = DEFAULT_RESILIENT_DEFINITION;
   const pilotis = Object.fromEntries(getResilientGeometry(houseDefinition).supports.map(({id}) => [id, DEFAULT_HOUSE_PILOTI]));
@@ -40,7 +40,7 @@ it('corrige a elevação independente salva e preserva o piso no mesmo ponto do 
   const bathroom = elevation('side1');
   const contact = elevation('back');
   bathroom.set({left: 270, top: 500, scaleX: 1.2, scaleY: 0.9, angle: 15});
-  delete bathroom.resilientElevationGeometryVersion;
+  bathroom.resilientElevationGeometryVersion = geometryVersion;
   bathroom.remove(floors(bathroom)[1]);
   canvas.add(bathroom, contact);
   const anchor = floorAnchor(bathroom);
@@ -50,12 +50,65 @@ it('corrige a elevação independente salva e preserva o piso no mesmo ponto do 
     expect(await port.loadCanvasDocument(saved)).toBe(true);
     port.applyHouseDefinition?.(house);
     const [updated, hidden] = canvas.getObjects().map(toCanvasGroup);
-    expect(updated).toMatchObject({houseInstanceId: 'bathroom', scaleX: 1.2, scaleY: 0.9, angle: 15});
+    expect(updated).toMatchObject({houseInstanceId: 'bathroom', scaleX: 1.2, scaleY: 0.9, angle: 15, resilientElevationGeometryVersion: 3});
     expect(hidden).toMatchObject({houseInstanceId: 'contact', visible: false, evented: false});
     expect(floors(updated!)).toHaveLength(2);
     expect(getCanvasGroupObjects(updated!).some((object) => object.isGroundLine)).toBe(true);
     expect(floorAnchor(updated!).x).toBeCloseTo(anchor.x, 1);
     expect(floorAnchor(updated!).y).toBeCloseTo(anchor.y, 1);
+  } finally {
+    await canvas.dispose();
+  }
+});
+
+it('atualiza uma elevação combinada legada sem alterar sua escala após redimensionar a planta', async () => {
+  const canvas = new Canvas(document.createElement('canvas'), {width: 1000, height: 700});
+  const houseDefinition = DEFAULT_RESILIENT_DEFINITION;
+  const pilotis = Object.fromEntries(getResilientGeometry(houseDefinition).supports.map(({id}) => [id, DEFAULT_HOUSE_PILOTI]));
+  const house: HouseState = {
+    id: 'qa-combinada', houseType: 'resiliente18', houseDefinition, pilotis, terrainType: 1,
+    preAssignedSides: {front: 'left'}, sideMappings: {left: 'front', right: null, top: null, bottom: null},
+    views: {top: [{instanceId: 'planta'}], front: [{instanceId: 'combinada', side: 'left'}], back: [], side1: [], side2: []},
+  };
+  const params = {canvas, houseType: house.houseType, houseDefinition, pilotis, terrainType: house.terrainType, frontSide: 'left'} as const;
+  const elevation = createConfiguredHouseViewGroup({...params, viewType: 'front', instanceId: 'combinada', side: 'left'});
+  delete elevation.resilientElevationGeometryVersion;
+  elevation.set({left: 380, top: 420, scaleX: 1.25, scaleY: 0.9, angle: 12});
+  const drawObjects = (group: CanvasGroup) => getCanvasGroupObjects(group);
+  const roofBands = (group: CanvasGroup) => drawObjects(group)
+    .filter((object) => !object.isGroundElement && object instanceof Polygon);
+  roofBands(elevation).forEach((object) => object.set({fill: '#eee'}));
+  const floorAnchor = (group: CanvasGroup) => {
+    const [left, right] = drawObjects(group).find((object) => object.isHouseFoundation)!.getCoords();
+    return left.midPointFrom(right);
+  };
+  const bodyWidth = (group: CanvasGroup) => drawObjects(group).find((object) => object.isHouseBody)!.width;
+  const originalAnchor = floorAnchor(elevation);
+  const originalWidth = bodyWidth(elevation);
+  const plant = createConfiguredHouseViewGroup({...params, viewType: 'top', instanceId: 'planta'});
+  plant.set({scaleX: 2, scaleY: 1.6});
+  const annotation = toCanvasObject(new Text('Anotação', {left: 10, top: 20}));
+  annotation.myType = 'text';
+  canvas.add(plant, elevation, annotation);
+
+  const port = createFabricCanvasDocumentPort(canvas);
+  try {
+    expect(await port.loadCanvasDocument(JSON.parse(JSON.stringify(port.exportCanvasDocument())))).toBe(true);
+    port.applyHouseDefinition?.(house);
+    const [restoredPlant, restoredElevation, restoredAnnotation] = canvas.getObjects();
+    const rebuilt = toCanvasGroup(restoredElevation)!;
+    expect(restoredPlant).toMatchObject({scaleX: 2, scaleY: 1.6});
+    expect(restoredAnnotation).toMatchObject({text: 'Anotação', left: 10, top: 20});
+    expect(rebuilt).toMatchObject({houseInstanceId: 'combinada', scaleX: 1.25, scaleY: 0.9, angle: 12, resilientElevationGeometryVersion: 3});
+    expect(rebuilt.houseViewPart).toBeUndefined();
+    expect(bodyWidth(rebuilt)).toBeCloseTo(originalWidth);
+    expect(floorAnchor(rebuilt).x).toBeCloseTo(originalAnchor.x, 1);
+    expect(floorAnchor(rebuilt).y).toBeCloseTo(originalAnchor.y, 1);
+    expect(roofBands(rebuilt).map(({fill}) => fill)).toEqual(['#B6D7EC', '#B6D7EC']);
+    expect(drawObjects(rebuilt).filter(({isHouseFoundation}) => isHouseFoundation)).toHaveLength(2);
+
+    port.applyHouseDefinition?.(house);
+    expect(canvas.getObjects()[1]).toBe(rebuilt);
   } finally {
     await canvas.dispose();
   }

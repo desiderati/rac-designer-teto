@@ -114,10 +114,10 @@ describe('vistas Fabric da Casa Resiliente', () => {
     const elevationParams = {...params, instanceId: 'side2', viewType: 'side2'} as const;
     const lowSide = createConfiguredHouseViewGroup(elevationParams);
     const highSide = createConfiguredHouseViewGroup({...elevationParams, houseDefinition: {...houseDefinition, roofSlope: 'left'}});
-    const eaves = (group: CanvasGroup) => getCanvasGroupObjects(group).filter((part) => part instanceof Line && part.width > 100);
-    expect(eaves(highSide)).toHaveLength(0);
-    expect(eaves(lowSide)).toHaveLength(1);
-    expect(eaves(lowSide)[0].width).toBeCloseTo(610 * scale);
+    const roofBand = (group: CanvasGroup) => getCanvasGroupObjects(group)
+      .find((part) => !part.isGroundElement && part instanceof Polygon && part.width > 100)!;
+    expect(roofBand(lowSide).width).toBeCloseTo(610 * scale);
+    expect(roofBand(highSide).height - roofBand(lowSide).height).toBeCloseTo(43 * scale);
   });
 
   it('gera a escada na entrada com apenas a planta e restaura o desenho completo', async () => {
@@ -178,12 +178,16 @@ describe('vistas Fabric da Casa Resiliente', () => {
       for (const [viewType, bandHeight] of [['side1', highBandHeight], ['side2', lowBandHeight]] as const) {
         const group = createResilientHouseView({...initial, frontSide, viewType, part});
         const objects = getCanvasGroupObjects(group);
-        const band = objects.find((object) => object instanceof Polygon);
-        expect(band?.height ?? 0).toBeCloseTo(bandHeight * scale);
-        const wall = objects.find((object) => !object.isHouseBody && object instanceof Rect
-          && object.height === RESILIENT_WALL_HEIGHT * scale)!;
-        if (band) expect(band.top + band.height).toBeCloseTo(wall.top);
-        else expect(objects.find(({isHouseBody}) => isHouseBody)?.top).toBeCloseTo(wall.top);
+        const band = objects.find((object) => object instanceof Polygon)!;
+        expect(band.fill).toBe('#B6D7EC');
+        expect(band.height).toBeCloseTo(bandHeight * scale + 2 * Number(band.strokeWidth));
+        const walls = objects.filter((object) => object instanceof Polyline && !(object instanceof Polygon));
+        expect(walls).toHaveLength(1);
+        const [wall] = walls;
+        expect(wall.height).toBeCloseTo(RESILIENT_WALL_HEIGHT * scale);
+        expect(band.top + band.height).toBeCloseTo(wall.top);
+        expect(band.left).toBeCloseTo(wall.left);
+        expect(band.width).toBeCloseTo(wall.width);
         const [floor, beam] = objects.filter(({isHouseFoundation}) => isHouseFoundation);
         expect(floor.height).toBeCloseTo(HOUSE_DIMENSIONS.structure.floorHeight * scale);
         expect(beam.height).toBeCloseTo(HOUSE_DIMENSIONS.structure.floorBeamHeight * scale);
@@ -253,8 +257,15 @@ describe('vistas Fabric da Casa Resiliente', () => {
       expect(bathroomSupports.map(({pilotiId}) => pilotiId))
         .toEqual(visibleBathroomPilotis[index].map((id) => `bathroom_${id}`));
       expect(main.filter(({isHouseDoor}) => isHouseDoor)).toHaveLength(viewType === 'front' ? 1 : 0);
+      const mainWindows = main.filter((object) => object instanceof Rect && object.height === 70 * HOUSE_DEFAULTS.viewScale);
+      expect(mainWindows.map(({fill}) => fill)).toEqual(viewType === 'back' ? [] : ['#fff']);
       expect(bathroom.some(({isHouseDoor}) => isHouseDoor)).toBe(false);
-      expect(bathroom.filter(({fill}) => fill === '#e5f6fc')).toHaveLength(viewType === dockingView ? 1 : 0);
+      const bathroomWindows = bathroom.filter((object) => object instanceof Rect && object.height === 45 * HOUSE_DEFAULTS.viewScale);
+      expect(bathroomWindows.map(({fill}) => fill)).toEqual(viewType === dockingView ? ['#fff'] : []);
+      const mainJoints = main.filter((object) => object instanceof Line);
+      const bathroomJoints = bathroom.filter((object) => object instanceof Line);
+      expect(mainJoints).toHaveLength(viewType === 'front' || viewType === 'back' ? 2 : 4);
+      expect(bathroomJoints).toHaveLength(viewType === dockingView || viewType === passageView ? 1 : 0);
       const opening = bathroom.find((part) => part instanceof Rect && Math.abs(part.height - 191 * HOUSE_DEFAULTS.viewScale) < 0.01);
       expect(Boolean(opening)).toBe(viewType === passageView);
       const elevationBounds = bathroom.find(({isHouseBody}) => isHouseBody)!;
@@ -262,6 +273,21 @@ describe('vistas Fabric da Casa Resiliente', () => {
       expect(elevationBounds.width).toBeCloseTo(floor.width);
       expect(elevationBounds.left).toBeCloseTo(floor.left);
     }
+  });
+
+  it('mantém o vão da passagem inteiro nas fachadas que intersectam juntas', () => {
+    const group = createResilientHouseView({...initial, viewType: 'back', part: 'main'});
+    const objects = getCanvasGroupObjects(group);
+    const joints = objects.filter((object) => object instanceof Line);
+    const openings = objects.filter((object) => object instanceof Rect && object.height === 191 * HOUSE_DEFAULTS.viewScale);
+    expect(joints).toHaveLength(2);
+    expect(openings).toHaveLength(1);
+    const [passage] = openings;
+    expect(passage.width).toBe(80 * HOUSE_DEFAULTS.viewScale);
+    expect(joints.every((joint) => {
+      return joint.left > passage.left && joint.left < passage.left + passage.width
+        && objects.indexOf(joint) < objects.indexOf(passage);
+    })).toBe(true);
   });
 
   it('ancora as referências acima e abaixo da própria peça na planta conjunta', () => {

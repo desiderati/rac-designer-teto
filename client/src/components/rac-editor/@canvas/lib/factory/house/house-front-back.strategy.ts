@@ -1,12 +1,44 @@
-import {Canvas as FabricCanvas, Group as FabricGroup, Polygon, Polyline, Rect} from 'fabric';
+import {Canvas as FabricCanvas, Group as FabricGroup, Line, Point, Polygon, Polyline, Rect, util} from 'fabric';
 
 import {createPilotis} from '../../piloti.ts';
 import {getHouseScaleFactors} from '@/components/rac-editor/@canvas/lib/factory/house/shared.ts';
 import {HOUSE_2D_STYLE} from '@/shared/config.ts';
 import {HOUSE_DIMENSIONS} from '@/shared/types/house-dimensions.ts';
-import {CanvasGroup, CanvasObject, toCanvasObject} from '../../canvas.ts';
+import {CanvasGroup, CanvasObject, getCanvasGroupObjects, insertCanvasGroupObjects, toCanvasObject} from '../../canvas.ts';
 import {setCanvasGroupMyType} from '@/components/rac-editor/@canvas/lib/factory/elements/shared.ts';
 import type {HouseSide} from '@/shared/types/house.ts';
+
+/** Desenha as junções da capela no plano local do contorno para preservar a vista salva. */
+export function addEmergencyElevationPanelSeparators(group: CanvasGroup): void {
+  const viewType = group.houseViewType ?? group.houseView;
+  if (viewType !== 'front' && viewType !== 'back') return;
+
+  const objects = getCanvasGroupObjects(group);
+  if (objects.some(({isEmergencyPanelSeparator}) => isEmergencyPanelSeparator)) return;
+  const bodyIndex = objects.findIndex((object) => object.isHouseBody && object instanceof Polyline);
+  const body = objects[bodyIndex];
+  if (!body || !body.width || !body.height) return;
+
+  const {diagonalWidth, chapelWidth, bodyHeight, diagonalHeight} = HOUSE_DIMENSIONS.structure;
+  const widthRatio = body.width / (2 * diagonalWidth + chapelWidth);
+  const seamTop = body.height * (0.5 - diagonalHeight / bodyHeight);
+  const seamBottom = body.height / 2;
+  const transform = body.calcOwnMatrix();
+  const separators = [diagonalWidth, diagonalWidth + chapelWidth].map((offset) => {
+    const x = offset * widthRatio - body.width / 2;
+    const start = util.transformPoint(new Point(x, seamTop), transform);
+    const end = util.transformPoint(new Point(x, seamBottom), transform);
+    const separator = toCanvasObject(new Line([start.x, start.y, end.x, end.y], {
+      stroke: HOUSE_2D_STYLE.outlineStrokeColor,
+      strokeWidth: HOUSE_2D_STYLE.outlineStrokeWidth,
+      strokeUniform: true, selectable: false, evented: false,
+    }));
+    separator.isEmergencyPanelSeparator = true;
+    return separator;
+  });
+  // As aberturas devem ser pintadas por cima dos separadores.
+  insertCanvasGroupObjects(group, bodyIndex + 1, separators);
+}
 
 export function createHouseFrontBack(
   canvas: FabricCanvas,
@@ -215,5 +247,6 @@ export function createHouseFrontBack(
   const groupObj = setCanvasGroupMyType(group, 'house');
   groupObj.houseView = viewType;
   groupObj.isFlippedHorizontally = flipHorizontal;
+  addEmergencyElevationPanelSeparators(groupObj);
   return groupObj;
 }

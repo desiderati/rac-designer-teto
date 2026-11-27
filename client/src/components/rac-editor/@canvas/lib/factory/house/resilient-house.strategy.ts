@@ -1,5 +1,6 @@
-import {type Canvas as FabricCanvas, Group, Line, Polygon, Rect, Text} from 'fabric';
+import {type Canvas as FabricCanvas, Group, Line, Polygon, Polyline, Rect, Text} from 'fabric';
 import {CANVAS_ELEMENT_STYLE, CANVAS_STYLE, HOUSE_2D_STYLE, HOUSE_DEFAULTS, PILOTI_STYLE} from '@/shared/config.ts';
+import {NUMERIC_EPSILON} from '@/shared/constants.ts';
 import type {HouseSide, HouseViewType, ResilientElevationPart} from '@/shared/types/house.ts';
 import {HOUSE_DIMENSIONS} from '@/shared/types/house-dimensions.ts';
 import {
@@ -20,7 +21,8 @@ const viewFaces = {front: 'front', back: 'rear', side1: 'left', side2: 'right'} 
 const {outlineStrokeColor: outline, outlineStrokeWidth, panelBackgroundColor, surfaceBackgroundColor} = HOUSE_2D_STYLE;
 const detailStroke = {stroke: outline, strokeWidth: outlineStrokeWidth, strokeUniform: true, selectable: false, evented: false};
 const plateStyle = {...detailStroke, fill: surfaceBackgroundColor};
-const roofStyle = {...detailStroke, fill: panelBackgroundColor};
+const wallStyle = {...detailStroke, fill: panelBackgroundColor};
+const roofStyle = {...detailStroke, fill: '#B6D7EC'};
 
 function sectionLine(panel: ResilientPanel, start: number, end: number, scale: number, frontSide?: HouseSide) {
   const a = orientResilientPlanPoint(getResilientPanelPoint(panel, start), frontSide);
@@ -33,6 +35,32 @@ function openingBounds(panel: ResilientPanel) {
     start: panel.openingOffset - panel.openingWidth / 2,
     end: panel.openingOffset + panel.openingWidth / 2,
   };
+}
+
+function elevationOpenings(
+  panels: ResilientPanel[],
+  project: (point: {x: number; z: number}) => number,
+  scale: number,
+) {
+  const openings = panels.filter(({openingWidth}) => openingWidth > 0).map((panel) => {
+    const width = panel.openingWidth * scale;
+    const center = project(getResilientPanelPoint(panel, panel.openingOffset));
+    return {
+      kind: panel.kind, left: center - width / 2, width,
+      top: -(panel.sill + panel.openingHeight) * scale, height: panel.openingHeight * scale,
+    };
+  }).sort((a, b) => a.left - b.left);
+  return openings.reduce<typeof openings>((merged, opening) => {
+    const previous = merged.at(-1);
+    // Um vão de passagem pode ocupar mais de um painel nas vistas combinadas.
+    if (previous?.kind === 'passage' && opening.kind === 'passage'
+      && Math.abs(previous.left + previous.width - opening.left) < NUMERIC_EPSILON) {
+      previous.width += opening.width;
+    } else {
+      merged.push(opening);
+    }
+    return merged;
+  }, []);
 }
 
 function doorMarker(panel: ResilientPanel, scale: number, frontSide?: HouseSide): CanvasObject {
@@ -104,11 +132,11 @@ function elevationObjects(params: {
   side: HouseSide;
   frontSide?: HouseSide;
   part?: ResilientElevationPart;
+  elevationScale?: number;
 }): CanvasObject[] {
-  const {canvas, geometry, definition, face, side, frontSide, part} = params;
+  const {canvas, geometry, definition, face, side, frontSide, part, elevationScale} = params;
   const short = isResilientShortFace(face);
-  const factors = getHouseScaleFactors(canvas);
-  const scale = short ? factors.depthFactor : factors.widthFactor;
+  const scale = elevationScale ?? getHouseScaleFactors(canvas)[short ? 'depthFactor' : 'widthFactor'];
   // A elevação é sempre vista de fora da casa para dentro.
   const direction = side === 'top' || side === 'right' ? -1 : 1;
   const projectWorld = (point: {x: number; z: number}) => direction * (short ? point.z : point.x) * scale;
@@ -116,19 +144,22 @@ function elevationObjects(params: {
   const floorThickness = HOUSE_DIMENSIONS.structure.floorHeight * scale;
   const beamHeight = HOUSE_DIMENSIONS.structure.floorBeamHeight * scale;
   const panelTop = -RESILIENT_WALL_HEIGHT * scale;
+  // A telha começa 2 cm acima do fechamento no 3D. O mínimo gráfico de duas
+  // larguras de traço mantém a faixa visível nos beirais mais baixos no 2D.
+  const roofDisplayOffset = Math.max(2 * scale, 2 * outlineStrokeWidth);
   const faceDirection = face === 'front' || face === 'left' ? -1 : 1;
   const boundsZone = part === 'bathroom' ? 'bathroom' : 'body';
   const boundsRect = geometry[boundsZone];
   const width = (short ? boundsRect.depth : boundsRect.width) * scale;
-  const xSigns = part && short ? [faceDirection] : [-1, 1];
-  const zSigns = part && !short ? [faceDirection] : [-1, 1];
+  const xSigns = short ? [faceDirection] : [-1, 1];
+  const zSigns = short ? [-1, 1] : [faceDirection];
   const bodyTop = Math.max(...xSigns.flatMap((xSign) => zSigns.map((zSign) =>
     getResilientRoofHeight(boundsZone,
       boundsRect.x + xSign * boundsRect.width / 2,
       boundsRect.z + zSign * boundsRect.depth / 2,
       definition,
     ),
-  ))) * scale;
+  ))) * scale + roofDisplayOffset;
   const body = toCanvasObject(new Rect({
     width, height: bodyTop, left: project(boundsRect) - width / 2, top: -bodyTop,
     fill: 'transparent', strokeWidth: 0, selectable: false, evented: false,
@@ -156,50 +187,38 @@ function elevationObjects(params: {
       foundation.isHouseFoundation = true;
       elevations.push(foundation);
     }
-    const roofEdges = [wallStart, wallEnd].map((point) => {
-      const x = project(point);
-      const eave = -getResilientRoofHeight(zone, point.x, point.z, definition) * scale;
-      if (part) return {x, eave, silhouette: eave};
-
-      // Elevações combinadas mantêm a silhueta completa usada nos desenhos anteriores.
-      const far = short ? {x: 2 * rect.x - point.x, z: point.z} : {x: point.x, z: 2 * rect.z - point.z};
-      const farEdge = -getResilientRoofHeight(zone, far.x, far.z, definition) * scale;
-      return {x, eave, silhouette: Math.min(eave, farEdge)};
-    });
-    const [startEdge, endEdge] = roofEdges;
-    const roofTop = Math.min(startEdge.silhouette, endEdge.silhouette);
-    if (roofTop < panelTop) {
-      elevations.push(toCanvasObject(new Polygon([
-        {x: startEdge.x, y: startEdge.silhouette},
-        {x: endEdge.x, y: endEdge.silhouette},
-        {x: endEdge.x, y: panelTop},
-        {x: startEdge.x, y: panelTop},
-      ], part ? {...roofStyle, left: wallLeft, top: roofTop} : roofStyle)));
+    const wallRight = wallLeft + wallWidth;
+    // O polígono da cobertura fornece o traço superior da fachada.
+    elevations.push(toCanvasObject(new Polyline([
+      {x: wallLeft, y: panelTop},
+      {x: wallLeft, y: 0},
+      {x: wallRight, y: 0},
+      {x: wallRight, y: panelTop},
+    ], {...wallStyle, left: wallLeft, top: panelTop})));
+    const seams = panels.slice(1).map((panel) => project(getResilientPanelPoint(panel, -panel.width / 2)));
+    if (zone === 'bathroom' && short === isResilientShortFace(definition.bathroomDock)) {
+      // A face larga do anexo ocupa dois módulos; a estreita ocupa um.
+      seams.push(project(rect));
     }
-    if (roofEdges.some(({eave, silhouette}) => eave > silhouette)) {
-      elevations.push(toCanvasObject(new Line([startEdge.x, startEdge.eave, endEdge.x, endEdge.eave], detailStroke)));
+    for (const x of seams) {
+      elevations.push(toCanvasObject(new Line([x, panelTop, x, 0], {...detailStroke, left: x, top: panelTop})));
     }
-    for (const panel of panels) {
-      const start = project(getResilientPanelPoint(panel, -panel.width / 2));
-      const end = project(getResilientPanelPoint(panel, panel.width / 2));
-      elevations.push(toCanvasObject(new Rect({
-        ...roofStyle, left: Math.min(start, end), top: panelTop,
-        width: panel.width * scale, height: RESILIENT_WALL_HEIGHT * scale,
-      })));
-      if (panel.openingWidth > 0) {
-        const openingCenter = project(getResilientPanelPoint(panel, panel.openingOffset));
-        const openingWidth = panel.openingWidth * scale;
-        const opening = toCanvasObject(new Rect({
-          ...plateStyle, left: openingCenter - openingWidth / 2, top: -(panel.sill + panel.openingHeight) * scale,
-          width: openingWidth, height: panel.openingHeight * scale,
-          fill: panel.kind === 'window' ? '#e5f6fc' : surfaceBackgroundColor,
-        }));
-        if (panel.kind === 'door') {
-          opening.isHouseDoor = true;
-          opening.myType = 'door';
-        }
-        elevations.push(opening);
+    const [startEdge, endEdge] = [wallStart, wallEnd].map((point) => ({
+      x: project(point),
+      y: -getResilientRoofHeight(zone, point.x, point.z, definition) * scale - roofDisplayOffset,
+    }));
+    elevations.push(toCanvasObject(new Polygon([
+      startEdge, endEdge,
+      {x: endEdge.x, y: panelTop},
+      {x: startEdge.x, y: panelTop},
+    ], {...roofStyle, left: wallLeft, top: Math.min(startEdge.y, endEdge.y)})));
+    for (const {kind, ...geometry} of elevationOpenings(panels, project, scale)) {
+      const opening = toCanvasObject(new Rect({...plateStyle, ...geometry}));
+      if (kind === 'door') {
+        opening.isHouseDoor = true;
+        opening.myType = 'door';
       }
+      elevations.push(opening);
     }
   }
 
@@ -234,6 +253,7 @@ export function createResilientHouseView(params: {
   frontSide?: HouseSide;
   side?: HouseSide;
   part?: ResilientElevationPart;
+  elevationScale?: number;
 }): CanvasGroup {
   const {canvas, viewType, frontSide} = params;
   const definition = params.houseDefinition ?? DEFAULT_RESILIENT_DEFINITION;
@@ -241,7 +261,7 @@ export function createResilientHouseView(params: {
   const face = viewType === 'top' ? undefined : viewFaces[viewType];
   const side = face ? params.side ?? getResilientPlanSide(face, frontSide) : undefined;
   const elements = face && side
-    ? elevationObjects({canvas, geometry, definition, face, side, frontSide, part: params.part})
+    ? elevationObjects({canvas, geometry, definition, face, side, frontSide, part: params.part, elevationScale: params.elevationScale})
     : planObjects(geometry, frontSide);
   const group = new Group(elements, {
     left: canvas.getWidth() / 2, top: canvas.getHeight() / 2,

@@ -52,6 +52,7 @@ type CanvasProperties = {
   groundViewLeftX?: number;
   groundViewRightX?: number;
   isHouseBody?: boolean;
+  isEmergencyPanelSeparator?: boolean;
   isResilientBathroomFootprint?: boolean;
   isHouseFoundation?: boolean;
   isHouseBorderEdge?: boolean;
@@ -416,6 +417,7 @@ export const canvasObjectProps = [
   'groundViewLeftX',
   'groundViewRightX',
   'isHouseBody',
+  'isEmergencyPanelSeparator',
   'isResilientBathroomFootprint',
   'isHouseFoundation',
   'isHouseBorderEdge',
