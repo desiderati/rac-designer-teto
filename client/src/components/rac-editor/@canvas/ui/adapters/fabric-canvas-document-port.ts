@@ -1,7 +1,7 @@
 import {Canvas as FabricCanvas, FabricImage, FabricObject, util} from 'fabric';
 import {isCanvasGroup} from '../../lib/canvas.ts';
 import {applyCurrentHouseDataToGroups} from '../../lib/house-visual-runtime.ts';
-import {getPlanPilotiNameLabelPosition, getPlanPilotiNivelLabelPosition} from '../../lib/piloti-plan-label.ts';
+import {getPlanPilotiNameBackgroundColor, getPlanPilotiNameLabelPosition, getPlanPilotiNivelLabelPosition} from '../../lib/piloti-plan-label.ts';
 import {refreshResilientElevationDetails, restoreResilientElevationGroups} from '../../lib/house-view-groups.ts';
 import {applyFieldAnalysisContraventamentos} from '../../lib/field-analysis-contraventamentos.ts';
 import {canonicalizeProtectedImageSource, isProtectedImageSource, resolveProtectedImageSource} from '@/shared/lib/protected-image.ts';
@@ -580,7 +580,7 @@ function resolvePlanChildren(document: HouseDrawingElementDocument): HouseDrawin
     && second.style.strokeWidth === 0 && second.style.selectable === false && second.style.evented === false
     && circles.some(({id}) => getBathroomPilotiPlanLabel(id) !== undefined)
     ? second : undefined;
-  const positionedNames = positionPlanDoorMarkers(children, circles).map((child) => {
+  const positionedNames = positionPlanDoorMarkers(children, circles).map((child): HouseDrawingElementDocument => {
     const {geometry, metadata} = child;
     if (metadata?.isResilientBathroomFootprint === true || child === legacyBathroomFootprint) {
       return {
@@ -592,7 +592,11 @@ function resolvePlanChildren(document: HouseDrawingElementDocument): HouseDrawin
     const id = metadata?.pilotiId;
     if (metadata?.isPilotiNameLabel !== true || typeof id !== 'string') return child;
     const label = bathroomLabels.get(id);
-    const named = label && label !== child.text ? {...child, text: label} : child;
+    const named = {
+      ...child,
+      text: label ?? child.text,
+      style: {...child.style, backgroundColor: getPlanPilotiNameBackgroundColor(id)},
+    };
     const circle = circlesById.get(id);
     if (!circle?.radius || typeof geometry?.height !== 'number') return named;
     const labelAbove = getBathroomPilotiPlanLabelAbove(label) ?? id.endsWith('_2');
@@ -604,7 +608,7 @@ function resolvePlanChildren(document: HouseDrawingElementDocument): HouseDrawin
     return {
       ...named,
       geometry: {...geometry, ...position},
-      style: {...child.style, originX: 'center', originY: 'center'},
+      style: {...named.style, originX: 'center', originY: 'center'},
     };
   });
   const names = new Map(positionedNames.filter(({metadata}) => metadata?.isPilotiNameLabel === true)
@@ -629,10 +633,10 @@ function resolvePlanChildren(document: HouseDrawingElementDocument): HouseDrawin
     };
   });
   const lastBraceIndex = positionedChildren.map(({metadata}) => metadata?.isContraventamento).lastIndexOf(true);
-  const levelLabels = positionedChildren.filter(({metadata, style}, index) =>
-    index < lastBraceIndex && metadata?.isPilotiNivelText === true && style?.visible === true);
-  const orderedChildren = levelLabels.length
-    ? [...positionedChildren.filter((child) => !levelLabels.includes(child)), ...levelLabels]
+  const isPilotiLabel = ({metadata}: HouseDrawingElementDocument) =>
+    metadata?.isPilotiNameLabel === true || metadata?.isPilotiNivelText === true;
+  const orderedChildren = positionedChildren.some((child, index) => index < lastBraceIndex && isPilotiLabel(child))
+    ? [...positionedChildren.filter((child) => !isPilotiLabel(child)), ...positionedChildren.filter(isPilotiLabel)]
     : positionedChildren;
   if (!positionedChildren.some(({metadata}) => metadata?.isPilotiNameLabel === true
     && typeof metadata.pilotiId === 'string' && bathroomLabels.has(metadata.pilotiId))) {
@@ -1174,11 +1178,11 @@ function drawSafe2DElement(
     case 'text':
     case 'textbox':
       if (element.text) {
-        if (element.style?.originX === 'center'
-          && (element.metadata?.isPilotiNameLabel || element.metadata?.isPilotiNivelText)) {
+        const isPilotiLabel = element.metadata?.isPilotiNameLabel || element.metadata?.isPilotiNivelText;
+        if (isPilotiLabel && element.style?.originX === 'center') {
           context.textAlign = 'center';
         }
-        if (element.metadata?.isPilotiNivelText && typeof element.style?.backgroundColor === 'string') {
+        if (isPilotiLabel && typeof element.style?.backgroundColor === 'string') {
           context.save();
           context.fillStyle = element.style.backgroundColor;
           context.fillRect(-width / 2, -height / 2, width, height);

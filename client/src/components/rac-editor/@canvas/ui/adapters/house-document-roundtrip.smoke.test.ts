@@ -1,5 +1,5 @@
 import {describe, expect, it, vi} from 'vitest';
-import {Canvas, FabricImage, Polygon, Text, util} from 'fabric';
+import {Canvas, FabricImage, Group, Polygon, Rect, Text, util} from 'fabric';
 import {createHouseTop} from '@/components/rac-editor/@canvas/lib/factory/house/house-top.strategy.ts';
 import {getCanvasGroupObjects, toCanvasGroup, toCanvasObject, type CanvasGroup} from '@/components/rac-editor/@canvas/lib/canvas.ts';
 import {createConfiguredHouseViewGroup} from '@/components/rac-editor/@canvas/lib/house-view-groups.ts';
@@ -7,14 +7,14 @@ import {createFabricCanvasDocumentPort} from './fabric-canvas-document-port.ts';
 import {EditorHouseVisualRuntime} from '@/components/rac-editor/lib/editor-house-visual-runtime.ts';
 import {createHouse3DProjectionFromCanvasHouse} from '@/components/rac-editor/@canvas/lib/house-3d-projection.ts';
 import {normalizeHouseDrawingViewer3D, type HouseDrawingCanvasDocument} from '@/shared/types/house-drawing-document.ts';
-import {PILOTI_CORNER_ID, PILOTI_CORNER_IDS} from '@/shared/config.ts';
+import {HOUSE_2D_STYLE, PILOTI_CORNER_ID, PILOTI_CORNER_IDS} from '@/shared/config.ts';
 import type {HouseState} from '@/shared/types/house.ts';
 import {DEFAULT_RESILIENT_DEFINITION, getResilientGeometry} from '@/shared/types/resilient-house.ts';
 import {DEFAULT_HOUSE_PILOTI} from '@/shared/types/house.ts';
 
 const PIXEL = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVQIHWP4z8DwHwAFgAI/ScL/nwAAAABJRU5ErkJggg==';
 
-it('restaura os níveis legados dentro da planta ao carregar somente o documento visual', async () => {
+it('restaura os IDs e níveis acima do contraventamento ao carregar somente o documento visual', async () => {
   const canvas = new Canvas(document.createElement('canvas'), {width: 1000, height: 700});
   const plant = createHouseTop(canvas);
   plant.set({left: 210, top: 280, scaleX: 1.2, scaleY: 0.9, angle: 15});
@@ -28,6 +28,7 @@ it('restaura os níveis legados dentro da planta ao carregar somente o documento
       metadata: {isContraventamento: true},
     });
     for (const child of children) {
+      if (child.metadata?.isPilotiNameLabel && child.style) delete child.style.backgroundColor;
       const id = child.metadata?.pilotiId;
       if (child.metadata?.isPilotiNivelText !== true || typeof id !== 'string' || !PILOTI_CORNER_IDS.includes(id)) continue;
       child.text = 'Nível = 0,45';
@@ -43,6 +44,12 @@ it('restaura os níveis legados dentro da planta ao carregar somente o documento
     const objects = getCanvasGroupObjects(restored);
     const braceIndex = objects.findIndex((object) => object.isContraventamento);
     expect(braceIndex).toBeGreaterThanOrEqual(0);
+    const names = objects.filter(({isPilotiNameLabel}) => isPilotiNameLabel);
+    expect(names).toHaveLength(12);
+    for (const name of names) {
+      expect(name.backgroundColor).toBe(HOUSE_2D_STYLE.surfaceBackgroundColor);
+      expect(objects.indexOf(name)).toBeGreaterThan(braceIndex);
+    }
     for (const id of PILOTI_CORNER_IDS) {
       const name = objects.find((object) => object.pilotiId === id && object.isPilotiNameLabel)!;
       const level = objects.find((object) => object.pilotiId === id && object.isPilotiNivelText)!;
@@ -54,6 +61,45 @@ it('restaura os níveis legados dentro da planta ao carregar somente o documento
       expect(gap).toBeGreaterThan(0);
     }
   } finally {
+    await canvas.dispose();
+  }
+});
+
+it('renderiza o fundo do ID sobre a viga na captura 2D de contingência do PDF', async () => {
+  const canvas = new Canvas(document.createElement('canvas'), {width: 240, height: 240});
+  const centered = {originX: 'center', originY: 'center', strokeWidth: 0} as const;
+  const body = new Rect({...centered, width: 160, height: 160, fill: HOUSE_2D_STYLE.surfaceBackgroundColor});
+  const label = toCanvasObject(new Text('B2', {...centered, fontSize: 20, fill: '#222222'}));
+  label.myType = 'pilotiNameLabel';
+  label.pilotiId = 'piloti_1_1';
+  label.isPilotiNameLabel = true;
+  const brace = toCanvasObject(new Rect({...centered, width: 140, height: 26, fill: '#b88149'}));
+  brace.isContraventamento = true;
+  const plant = toCanvasGroup(new Group([body, label, brace], {...centered, left: 120, top: 120}));
+  plant.myType = 'house';
+  plant.houseViewType = 'top';
+  canvas.add(plant);
+
+  const fabricExport = vi.spyOn(Canvas.prototype, 'toDataURL').mockImplementation(() => {
+    throw new DOMException('A captura Fabric indisponível neste teste.', 'SecurityError');
+  });
+  const toDataURL = HTMLCanvasElement.prototype.toDataURL;
+  let pixels: number[][] = [];
+  const fallbackExport = vi.spyOn(HTMLCanvasElement.prototype, 'toDataURL')
+    .mockImplementation(function(this: HTMLCanvasElement, ...args) {
+      const context = this.getContext('2d')!;
+      pixels = [120, 155].map((x) => Array.from(context.getImageData(x, 110, 1, 1).data));
+      return toDataURL.apply(this, args);
+    });
+  const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+  try {
+    await expect(createFabricCanvasDocumentPort(canvas).exportSafeImageDataUrl()).resolves.toMatch(/^data:image\/png/);
+    expect(fabricExport).toHaveBeenCalledTimes(2);
+    expect(pixels).toEqual([[255, 255, 255, 255], [184, 129, 73, 255]]);
+  } finally {
+    warn.mockRestore();
+    fallbackExport.mockRestore();
+    fabricExport.mockRestore();
     await canvas.dispose();
   }
 });

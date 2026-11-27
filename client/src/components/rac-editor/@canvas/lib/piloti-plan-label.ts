@@ -1,8 +1,15 @@
 import {HOUSE_2D_STYLE, HOUSE_DEFAULTS, PILOTI_CORNER_ID, PILOTI_CORNER_IDS, PILOTI_STYLE} from '@/shared/config.ts';
+import {getBathroomPilotiPlanLabel} from '@/shared/lib/resilient-plan.ts';
 import {formatNivel} from '@/shared/types/piloti.ts';
 import type {CanvasObject} from './canvas.ts';
 
 const NAME_LABEL_GAP_RATIO = .3;
+
+export function getPlanPilotiNameBackgroundColor(pilotiId: string): string {
+  return getBathroomPilotiPlanLabel(pilotiId)
+    ? HOUSE_2D_STYLE.bathroomPlanBackgroundColor
+    : HOUSE_2D_STYLE.surfaceBackgroundColor;
+}
 
 export function getPlanPilotiNameLabelPosition(params: {
   centerX: number;

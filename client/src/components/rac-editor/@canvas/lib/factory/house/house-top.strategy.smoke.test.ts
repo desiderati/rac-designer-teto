@@ -6,6 +6,8 @@ import type {CanvasObject} from '../../canvas.ts';
 import {updatePilotiHeight, updatePilotiMaster} from '../../piloti.ts';
 import {HOUSE_2D_STYLE} from '@/shared/config.ts';
 import {applyPilotiDataToGroup} from '@/components/rac-editor/@canvas/lib/piloti-visual.ts';
+import {applyFieldAnalysisContraventamentos} from '@/components/rac-editor/@canvas/lib/field-analysis-contraventamentos.ts';
+import {styleFieldAnalysisPilotis} from '@/components/rac-editor/@canvas/lib/field-analysis-preview-style.ts';
 import {
   calculateTopSlopeIndicatorGeometry,
   createTopSlopeIndicatorObjects,
@@ -79,7 +81,7 @@ describe('house-top.strategy.ts', () => {
     expect(masterCircle?.strokeUniform).toBe(true);
   });
 
-  it.each([
+  const floorPlans = [
     {model: 'Emergencial', create: () => createHouseTop({width: 1000, height: 800} as FabricCanvas)},
     {
       model: 'Resiliente',
@@ -87,7 +89,9 @@ describe('house-top.strategy.ts', () => {
         canvas: {getWidth: () => 1000, getHeight: () => 800} as FabricCanvas, viewType: 'top', frontSide: 'right',
       }),
     },
-  ])('posiciona os níveis logo após A1/A4 e antes de C1/C4 na planta $model', ({create}) => {
+  ];
+
+  it.each(floorPlans)('posiciona os níveis logo após A1/A4 e antes de C1/C4 na planta $model', ({create}) => {
     const group = create();
     const assertPlacement = (expectedNivel: string) => {
       const objects = group.getCanvasObjects();
@@ -119,6 +123,28 @@ describe('house-top.strategy.ts', () => {
     assertPlacement('0,30');
     updatePilotiMaster(group, 'piloti_0_0', true, 0.6);
     assertPlacement('0,60');
+  });
+
+  it.each(floorPlans)('protege os IDs dos pilotis sobre as vigas na planta $model e na prévia', ({create}) => {
+    for (const preview of [false, true]) {
+      const group = create();
+      if (preview) styleFieldAnalysisPilotis(group, 'piloti_0_1');
+      applyFieldAnalysisContraventamentos(group, [
+        {originPilotiId: 'piloti_0_1', destinationPilotiId: 'piloti_2_1', side: 'bottom', isAuto: false},
+        {originPilotiId: 'piloti_1_0', destinationPilotiId: 'piloti_1_2', side: 'left', isAuto: false},
+      ]);
+      const objects = group.getCanvasObjects();
+      expect(objects.filter(({isContraventamento}) => isContraventamento)).toHaveLength(2);
+      const lastBrace = objects.map(({isContraventamento}) => isContraventamento).lastIndexOf(true);
+      const labels = objects.filter(({isPilotiNameLabel, isPilotiNivelText, visible}) =>
+        visible && (isPilotiNameLabel || isPilotiNivelText));
+      expect(labels).toHaveLength(objects.filter(({isPilotiCircle}) => isPilotiCircle).length + 4);
+      for (const label of labels) {
+        expect(label.backgroundColor).toBe(label.pilotiId?.startsWith('bathroom_')
+          ? HOUSE_2D_STYLE.bathroomPlanBackgroundColor : HOUSE_2D_STYLE.surfaceBackgroundColor);
+        expect(objects.indexOf(label)).toBeGreaterThan(lastBrace);
+      }
+    }
   });
 
   it('renderiza a seta de desnível atrás da vista planta quando os níveis variam', () => {

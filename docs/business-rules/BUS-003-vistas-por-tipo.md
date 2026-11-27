@@ -24,9 +24,10 @@ remoção.
 4. Quadrado aberto.
 
 Na planta, os identificadores ficam próximos dos círculos dos pilotis. Os rótulos de nível ficam
-dentro do corpo da casa, abaixo dos identificadores A1 e A4 e acima de C1 e C4. Essa posição vale no
-Canvas, nas plantas de Análise de Campo e do editor de pilotis, na prévia da listagem e no desenho
-dos PDFs da RAC, inclusive os exportados em ZIP.
+dentro do corpo da casa, abaixo dos identificadores A1 e A4 e acima de C1 e C4. Os identificadores e
+os níveis têm fundo opaco e ficam acima dos contraventamentos. Os IDs usam a cor do piso da
+respectiva área. Essas regras valem no Canvas, nas plantas de Análise de Campo e do editor de
+pilotis, na prévia da listagem e no desenho dos PDFs da RAC, inclusive os exportados em ZIP.
 
 Na planta, o marcador da porta acompanha o vão de entrada. Quando há espaço, o traço de sua borda
 interna prolonga a linha da fachada. O marcador pode cobrir uma pequena faixa do anel do piloti. Com

@@ -14,7 +14,7 @@ import {setCanvasGroupMyType} from '@/components/rac-editor/@canvas/lib/factory/
 import {formatPilotiHeight, getPilotiName} from '@/shared/types/piloti.ts';
 import {HOUSE_BASE_HEIGHT, HOUSE_BASE_WIDTH} from '@/shared/constants.ts';
 import {refreshTopSlopeIndicator} from '@/components/rac-editor/@canvas/lib/house-top-slope-indicator.ts';
-import {getPlanPilotiNameLabelPosition, setPlanPilotiNivelLabel} from '../../piloti-plan-label.ts';
+import {getPlanPilotiNameBackgroundColor, getPlanPilotiNameLabelPosition, setPlanPilotiNivelLabel} from '../../piloti-plan-label.ts';
 
 export function createHouseTop(canvas: FabricCanvas): CanvasGroup {
 
@@ -243,6 +243,7 @@ export function createHouseTopPilotis(
       fontFamily: CANVAS_STYLE.fontFamily,
       fontWeight: 'bold',
       fill: PILOTI_STYLE.nameFontColor,
+      backgroundColor: getPlanPilotiNameBackgroundColor(pilotiId),
       originX: 'center',
       originY: 'center',
       selectable: false,
