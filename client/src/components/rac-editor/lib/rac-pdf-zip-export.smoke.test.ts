@@ -266,6 +266,23 @@ describe('rac-pdf-zip-export.ts', () => {
     expect(zipExportMocks.createRacPdfReportDocument).toHaveBeenCalledTimes(2);
   });
 
+  it('gera outro PDF para o ZIP quando a preferência dos IDs mudou desde a exportação individual', async () => {
+    zipExportMocks.createRacPdfReportDocument.mockReturnValue({output: () => new ArrayBuffer(4)});
+    const constructionSite = createConstructionSite({houses: [createHouse('house_1', 'family_1', 'draft')]});
+    const args = {
+      constructionSite,
+      jsPDF: vi.fn() as never,
+      renderCanvasImageDataUrl: vi.fn(async () => 'data:image/png;base64,canvas'),
+      renderHouse3DImageDataUrl: async () => 'data:image/png;base64,3d',
+    };
+    await buildRacPdfHouseExport({...args, houseId: 'house_1', showPilotiLabelsOnTopView: true});
+    await buildRacPdfZipExport({...args, JSZip, showPilotiLabelsOnTopView: false});
+    await buildRacPdfZipExport({...args, JSZip, showPilotiLabelsOnTopView: false});
+
+    expect(args.renderCanvasImageDataUrl).toHaveBeenCalledTimes(2);
+    expect(zipExportMocks.createRacPdfReportDocument).toHaveBeenCalledTimes(2);
+  });
+
   it('inclui relatório de falhas quando parte das casas não exporta', async () => {
     zipExportMocks.createRacPdfReportDocument.mockReturnValue({
       output: vi.fn(() => new ArrayBuffer(4)),

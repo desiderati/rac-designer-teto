@@ -31,8 +31,10 @@ tela com planta e editor inline; não adota o painel lateral com abas do Canvas.
 - Manter título do piloti, navegação entre pilotis e acesso às vistas conforme a tela existente. A
   seleção na planta atualiza os controles do mesmo piloti; não criar uma seleção independente.
 
-- Preservar destaque azul da seleção, mestre em tom de madeira, níveis nos cantos, porta,
-  contraventamentos e desenho do desnível.
+- Exibir o tamanho e o nível dentro de cada círculo, com o nível menor logo abaixo. Preservar o
+  destaque azul da seleção, o mestre em tom de madeira, a porta, os contraventamentos e o desenho do
+  desnível. Os IDs externos acompanham a preferência em **Configurações** e ficam ao lado dos
+  círculos em telas estreitas.
 
 - Após os controles, manter apenas os recuos normais da tela. Não reservar espaço para uma barra de
   confirmação ausente nem impor uma altura mínima ao card que crie espaço inferior vazio.

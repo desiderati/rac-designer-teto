@@ -12,8 +12,11 @@ it('A-014 mantém mini planta e materiais sem o bloco textual dispensado na V-00
   render(<HouseMaterialsSummary familyName='Teste' house={house} materials={{stairBeams: 2}}/>);
   fireEvent.click(screen.getByRole('button', {name: 'Resumo da Casa de Teste'}));
   const summary = within(screen.getByRole('dialog', {name: 'Resumo da Casa'}));
-  expect(summary.getByRole('img', {name: 'Mini planta da casa, sem identificadores de pilotis'})).toBeVisible();
-  expect(summary.queryByText(/^[ABC][1-4]$/)).not.toBeInTheDocument();
+  expect(summary.getByRole('img', {name: 'Mini planta da casa'})).toBeVisible();
+  expect(summary.getByText('A1')).toBeVisible();
+  expect(summary.getByText('B1')).toBeVisible();
+  expect(summary.queryByText('C1')).not.toBeInTheDocument();
+  expect(summary.getAllByText('0,20')).toHaveLength(2);
   expect(summary.queryByText(/Tipo da casa|Tamanho da casa|Pilotis .* m:/)).not.toBeInTheDocument();
   expect(summary.queryByText('Tipo 6')).not.toBeInTheDocument();
   expect(summary.queryByText('Grande')).not.toBeInTheDocument();
@@ -39,7 +42,7 @@ it.each([
   render(<HouseMaterialsSummary familyName='Porta' house={house} materials={{asphaltBlanket: true}}/>);
   fireEvent.click(screen.getByRole('button', {name: 'Resumo da Casa de Porta'}));
   const summary = within(screen.getByRole('dialog', {name: 'Resumo da Casa'}));
-  expect(summary.getByRole('img', {name: `Mini planta da casa, sem identificadores de pilotis, porta no lado ${label}`})).toBeVisible();
+  expect(summary.getByRole('img', {name: `Mini planta da casa, porta no lado ${label}`})).toBeVisible();
   expect(summary.getByText('Porta', {exact: true})).toBeVisible();
   expect(summary.getByText('Manta Asfáltica')).toBeVisible();
   expect(summary.queryByText(/Tipo da casa|Tamanho da casa|Pilotis .* m:/)).not.toBeInTheDocument();

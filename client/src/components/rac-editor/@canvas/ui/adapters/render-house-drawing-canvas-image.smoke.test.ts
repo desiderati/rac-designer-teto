@@ -77,6 +77,21 @@ describe('render-house-drawing-canvas-image.ts', () => {
     expect(mocks.FabricCanvas).toHaveBeenCalledTimes(2);
   });
 
+  it('usa capturas distintas para o mesmo desenho com e sem IDs dos pilotis', async () => {
+    const exportCapture = vi.fn(async ({showPilotiLabelsOnTopView}: {showPilotiLabelsOnTopView?: boolean}) => ({
+      imageDataUrl: showPilotiLabelsOnTopView ? 'data:image/png;base64,with-id' : 'data:image/png;base64,without-id',
+      hasOmittedRasterSources: false,
+    }));
+    mocks.createPort.mockReturnValue({
+      loadCanvasDocument: vi.fn().mockResolvedValue(true), exportSafeImageDataUrlWithStatus: exportCapture,
+    });
+    const shown = await renderHouseDrawingCanvasImageDataUrl(house, {showPilotiLabelsOnTopView: true});
+    const hidden = await renderHouseDrawingCanvasImageDataUrl(house, {showPilotiLabelsOnTopView: false});
+    expect(shown.imageDataUrl).not.toBe(hidden.imageDataUrl);
+    expect(await renderHouseDrawingCanvasImageDataUrl(house, {showPilotiLabelsOnTopView: false})).toBe(hidden);
+    expect(exportCapture).toHaveBeenCalledTimes(2);
+  });
+
   it('não deixa a captura antiga apagar nova promessa após limpeza do cache', async () => {
     const oldCapture = deferred<{imageDataUrl: string; hasOmittedRasterSources: boolean}>();
     const newCapture = deferred<{imageDataUrl: string; hasOmittedRasterSources: boolean}>();

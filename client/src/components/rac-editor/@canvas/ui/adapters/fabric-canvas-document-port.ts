@@ -1,7 +1,13 @@
 import {Canvas as FabricCanvas, FabricImage, FabricObject, util} from 'fabric';
 import {isCanvasGroup} from '../../lib/canvas.ts';
 import {applyCurrentHouseDataToGroups} from '../../lib/house-visual-runtime.ts';
-import {getPlanPilotiNameBackgroundColor, getPlanPilotiNameLabelPosition, getPlanPilotiNivelLabelPosition} from '../../lib/piloti-plan-label.ts';
+import {
+  containPlanPilotiCenter,
+  getPlanPilotiNameBackgroundColor,
+  getPlanPilotiNameLabelPosition,
+  getPlanPilotiValueLayout,
+  PLAN_PILOTI_RADIUS_FACTOR,
+} from '../../lib/piloti-plan-label.ts';
 import {refreshResilientElevationDetails, restoreResilientElevationGroups} from '../../lib/house-view-groups.ts';
 import {applyFieldAnalysisContraventamentos} from '../../lib/field-analysis-contraventamentos.ts';
 import {canonicalizeProtectedImageSource, isProtectedImageSource, resolveProtectedImageSource} from '@/shared/lib/protected-image.ts';
@@ -19,7 +25,7 @@ import {bindDirtRoadScaling} from '@/components/rac-editor/@canvas/lib/factory/e
 import {bindWallCanvasGroupScaling} from '@/components/rac-editor/@canvas/lib/factory/elements/wall.strategy.ts';
 import {bindStairsCanvasGroupScaling} from '@/components/rac-editor/@canvas/lib/factory/elements/stairs.strategy.ts';
 import {positionShapeLabel} from '@/components/rac-editor/@canvas/lib/factory/elements/shape-label-layout.ts';
-import type {CanvasDocumentPort} from '@/components/rac-editor/@canvas/ports/CanvasDocumentPort.ts';
+import type {CanvasDocumentPort, CanvasImageExportOptions} from '@/components/rac-editor/@canvas/ports/CanvasDocumentPort.ts';
 import {
   CANVAS_HEIGHT,
   CANVAS_WIDTH,
@@ -27,8 +33,6 @@ import {
 import {
   CANVAS_STYLE,
   HOUSE_2D_STYLE,
-  PILOTI_CORNER_ID,
-  PILOTI_CORNER_IDS,
   PILOTI_MASTER_STYLE,
   PILOTI_STYLE,
 } from '@/shared/config.ts';
@@ -45,6 +49,8 @@ import {
 } from '@/shared/types/house-drawing-document.ts';
 import {getBathroomPilotiPlanLabel, getBathroomPilotiPlanLabelAbove, getBathroomPilotiPlanLabels} from '@/shared/lib/resilient-plan.ts';
 import {offsetTopDoorMarkerFromPilotis} from '@/shared/lib/house-door-geometry.ts';
+import {DEFAULT_HOUSE_PILOTI} from '@/shared/types/house.ts';
+import {formatNivel, formatPilotiHeight} from '@/shared/types/piloti.ts';
 
 const geometryKeys = [
   'left',
@@ -112,7 +118,7 @@ const EXTERNAL_IMAGE_PROBE_TIMEOUT_MS = 2500;
 const TRANSPARENT_IMAGE_DATA_URL = 'data:image/gif;base64,R0lGODlhAQABAAD/ACwAAAAAAQABAAACADs=';
 
 const metadataKeys = canvasObjectProps.filter((key) => key !== 'myType' && key !== 'editorObjectId');
-const exportVisualStyleKeys = ['fill', 'stroke', 'strokeWidth', 'strokeUniform', 'hoverCursor'] as const;
+const exportVisualStyleKeys = ['fill', 'stroke', 'strokeWidth', 'strokeUniform', 'hoverCursor', 'visible'] as const;
 
 interface ExportVisualSnapshot {
   object: CanvasObject;
@@ -492,7 +498,8 @@ async function sanitizeElementStyleForSafeExport(
 }
 
 function getPlanPilotiCircles(children: HouseDrawingElementDocument[]) {
-  return children.flatMap(({geometry, metadata, style}) => {
+  return children.flatMap((element) => {
+    const {geometry, metadata, style} = element;
     if (metadata?.isPilotiCircle !== true || typeof metadata.pilotiId !== 'string'
       || typeof geometry?.left !== 'number' || typeof geometry.top !== 'number') return [];
     const radius = geometry.radius ?? (geometry.width ?? 0) / 2;
@@ -502,7 +509,7 @@ function getPlanPilotiCircles(children: HouseDrawingElementDocument[]) {
     const centerY = geometry.top + (style?.originY === 'center' ? 0 : style?.originY === 'bottom' ? -radiusY : radiusY);
     const scale = Math.max(Math.abs(geometry.scaleX ?? 1), Math.abs(geometry.scaleY ?? 1));
     const stroke = readFiniteNumber(style?.strokeWidth) * (style?.strokeUniform === true ? 1 : scale);
-    return [{id: metadata.pilotiId, x: centerX, z: centerY, radius: radiusY, paintedRadius: Math.max(radiusX, radiusY) + stroke / 2}];
+    return [{id: metadata.pilotiId, x: centerX, z: centerY, radius: radiusY, paintedRadius: Math.max(radiusX, radiusY) + stroke / 2, element, stroke, baseRadius: radius}];
   });
 }
 
@@ -564,23 +571,53 @@ function positionPlanDoorMarkers(children: HouseDrawingElementDocument[], circle
   ];
 }
 
+function isPlanDocument({kind, metadata}: HouseDrawingElementDocument): boolean {
+  return kind === 'house' && (metadata?.houseViewType === 'top' || metadata?.houseView === 'top');
+}
+
 function resolvePlanChildren(document: HouseDrawingElementDocument): HouseDrawingElementDocument[] | undefined {
-  const {children, metadata} = document;
-  if (!children || document.kind !== 'house' || (metadata?.houseViewType !== 'top' && metadata?.houseView !== 'top')) {
+  const {children} = document;
+  if (!children || !isPlanDocument(document)) {
     return children;
   }
 
-  const circles = getPlanPilotiCircles(children);
-  const circlesById = new Map(circles.map((circle) => [circle.id, circle]));
-  const bathroomLabels = getBathroomPilotiPlanLabels(circles);
+  const storedCircles = getPlanPilotiCircles(children);
+  const levelsById = new Map(children.filter(({metadata}) => metadata?.isPilotiNivelText === true)
+    .map((element) => [element.metadata.pilotiId, element]));
+  const body = getPlanRect(children.find(({metadata}) => metadata?.isHouseBody === true));
   // A fábrica antiga gravava a planta do banheiro como o retângulo branco logo após o corpo da casa.
   const [first, second] = children;
   const legacyBathroomFootprint = first?.metadata?.isHouseBody === true
     && second?.kind === 'rect' && second.shape === 'rect' && second.style?.fill === HOUSE_2D_STYLE.surfaceBackgroundColor
     && second.style.strokeWidth === 0 && second.style.selectable === false && second.style.evented === false
-    && circles.some(({id}) => getBathroomPilotiPlanLabel(id) !== undefined)
+    && storedCircles.some(({id}) => getBathroomPilotiPlanLabel(id) !== undefined)
     ? second : undefined;
-  const positionedNames = positionPlanDoorMarkers(children, circles).map((child): HouseDrawingElementDocument => {
+  const bathroom = getPlanRect(children.find(({metadata}) => metadata?.isResilientBathroomFootprint === true) ?? legacyBathroomFootprint);
+  const migratedCircles = new Map(storedCircles.map((circle) => {
+    const {id, element, baseRadius, stroke} = circle;
+    if (/^-?\d+,\d{2}$/.test(levelsById.get(id)?.text ?? '') || baseRadius <= 0) return [element, element];
+
+    const radius = baseRadius * PLAN_PILOTI_RADIUS_FACTOR;
+    const visualRadius = (circle.paintedRadius - stroke / 2) * PLAN_PILOTI_RADIUS_FACTOR;
+    const bounds = getBathroomPilotiPlanLabel(id) ? bathroom : body;
+    const center = {x: circle.x, y: circle.z};
+    const {x, y} = bounds ? containPlanPilotiCenter(center, visualRadius, {
+      left: bounds.x - bounds.width / 2,
+      top: bounds.y - bounds.height / 2,
+      width: bounds.width,
+      height: bounds.height,
+    }, Math.max(stroke, PILOTI_STYLE.selectedStrokeWidthTopView)) : center;
+    return [element, {
+      ...element,
+      geometry: {...element.geometry, left: x, top: y, radius, width: radius * 2, height: radius * 2},
+      style: {...element.style, originX: 'center', originY: 'center'},
+    } satisfies HouseDrawingElementDocument];
+  }));
+  const migratedChildren = children.map((child) => migratedCircles.get(child) ?? child);
+  const circles = getPlanPilotiCircles(migratedChildren);
+  const circlesById = new Map(circles.map((circle) => [circle.id, circle]));
+  const bathroomLabels = getBathroomPilotiPlanLabels(circles);
+  const positionedNames = positionPlanDoorMarkers(migratedChildren, circles).map((child): HouseDrawingElementDocument => {
     const {geometry, metadata} = child;
     if (metadata?.isResilientBathroomFootprint === true || child === legacyBathroomFootprint) {
       return {
@@ -590,14 +627,22 @@ function resolvePlanChildren(document: HouseDrawingElementDocument): HouseDrawin
       };
     }
     const id = metadata?.pilotiId;
-    if (metadata?.isPilotiNameLabel !== true || typeof id !== 'string') return child;
+    if (typeof id !== 'string') return child;
+    const circle = circlesById.get(id);
+    if (metadata?.isPilotiHitArea === true && circle?.radius) {
+      return {
+        ...child,
+        geometry: {...geometry, left: circle.x, top: circle.z},
+        style: {...child.style, originX: 'center', originY: 'center'},
+      };
+    }
+    if (metadata?.isPilotiNameLabel !== true) return child;
     const label = bathroomLabels.get(id);
     const named = {
       ...child,
       text: label ?? child.text,
       style: {...child.style, backgroundColor: getPlanPilotiNameBackgroundColor(id)},
     };
-    const circle = circlesById.get(id);
     if (!circle?.radius || typeof geometry?.height !== 'number') return named;
     const labelAbove = getBathroomPilotiPlanLabelAbove(label) ?? id.endsWith('_2');
     const position = getPlanPilotiNameLabelPosition({
@@ -611,34 +656,55 @@ function resolvePlanChildren(document: HouseDrawingElementDocument): HouseDrawin
       style: {...named.style, originX: 'center', originY: 'center'},
     };
   });
-  const names = new Map(positionedNames.filter(({metadata}) => metadata?.isPilotiNameLabel === true)
-    .map(({metadata, geometry}) => [metadata?.pilotiId, geometry]));
-  const positionedChildren = positionedNames.map((child) => {
-    const {geometry, metadata} = child;
-    const id = metadata?.pilotiId;
-    if (metadata?.isPilotiNivelText !== true || typeof id !== 'string' || !PILOTI_CORNER_IDS.includes(id)) return child;
-    const name = names.get(id);
-    if (typeof name?.left !== 'number' || typeof name.top !== 'number'
-      || typeof name.height !== 'number' || typeof geometry?.height !== 'number') return child;
-    const position = getPlanPilotiNivelLabelPosition({
-      nameLeft: name.left, nameTop: name.top,
-      nameHeight: name.height * Math.abs(name.scaleY ?? 1),
-      levelHeight: geometry.height * Math.abs(geometry.scaleY ?? 1),
-      isTopCorner: id === PILOTI_CORNER_ID.topLeft || id === PILOTI_CORNER_ID.topRight,
-    });
-    return {
-      ...child,
-      geometry: {...geometry, ...position},
-      style: {...child.style, backgroundColor: HOUSE_2D_STYLE.surfaceBackgroundColor},
-    };
+  const sizesById = new Map(children.filter(({metadata}) => metadata?.isPilotiText === true)
+    .map((element) => [element.metadata.pilotiId, element]));
+  const positionedValues = circles.filter(({radius}) => radius > 0).flatMap((circle): HouseDrawingElementDocument[] => {
+    const {id, x, z, radius, element} = circle;
+    const {sizeOffsetY, levelOffsetY, sizeFontSize, levelFontSize} = getPlanPilotiValueLayout(radius);
+    const level = levelsById.get(id);
+    const size = sizesById.get(id);
+    const parsedLevel = Number.parseFloat((level?.text ?? '').replace(/^Nível\s*=\s*/i, '').replace(',', '.'));
+    const nivel = readFiniteNumber(element.metadata?.pilotiNivel, Number.isFinite(parsedLevel) ? parsedLevel : DEFAULT_HOUSE_PILOTI.nivel);
+    const height = readFiniteNumber(element.metadata?.pilotiHeight, Number.NaN);
+    const style = {visible: true, originX: 'center', originY: 'center', selectable: false, evented: false, fontFamily: CANVAS_STYLE.fontFamily};
+    return [{
+      ...size,
+      id: size?.id ?? `${element.id}-size`,
+      kind: 'pilotiText', shape: 'itext',
+      text: Number.isFinite(height) ? formatPilotiHeight(height) : (size?.text || formatPilotiHeight(DEFAULT_HOUSE_PILOTI.height)),
+      metadata: {...size?.metadata, pilotiId: id, isPilotiText: true},
+      geometry: {left: x, top: z + sizeOffsetY},
+      style: {fill: PILOTI_STYLE.strokeColor, ...size?.style, ...style, fontSize: sizeFontSize},
+    }, {
+      ...level,
+      id: level?.id ?? `${element.id}-level`,
+      kind: 'pilotiNivelText', shape: 'itext',
+      text: formatNivel(nivel),
+      metadata: {...level?.metadata, pilotiId: id, isPilotiNivelText: true},
+      geometry: {left: x, top: z + levelOffsetY},
+      style: {...level?.style, ...style, backgroundColor: 'transparent', fill: PILOTI_MASTER_STYLE.strokeColor, fontSize: levelFontSize, fontWeight: 'bold'},
+    }];
   });
-  const lastBraceIndex = positionedChildren.map(({metadata}) => metadata?.isContraventamento).lastIndexOf(true);
-  const isPilotiLabel = ({metadata}: HouseDrawingElementDocument) =>
-    metadata?.isPilotiNameLabel === true || metadata?.isPilotiNivelText === true;
-  const orderedChildren = positionedChildren.some((child, index) => index < lastBraceIndex && isPilotiLabel(child))
-    ? [...positionedChildren.filter((child) => !isPilotiLabel(child)), ...positionedChildren.filter(isPilotiLabel)]
-    : positionedChildren;
-  if (!positionedChildren.some(({metadata}) => metadata?.isPilotiNameLabel === true
+  const isPilotiName = ({metadata}: HouseDrawingElementDocument) => metadata?.isPilotiNameLabel === true;
+  const isPilotiCircle = ({metadata}: HouseDrawingElementDocument) => metadata?.isPilotiCircle === true;
+  const isReplacedValue = ({metadata}: HouseDrawingElementDocument) =>
+    typeof metadata?.pilotiId === 'string' && circlesById.has(metadata.pilotiId)
+    && (metadata.isPilotiText === true || metadata.isPilotiNivelText === true);
+  const base = positionedNames.filter((element) => !isPilotiName(element) && !isPilotiCircle(element) && !isReplacedValue(element));
+  const firstBrace = base.findIndex(({metadata}) => metadata?.isContraventamento === true);
+  const isHitArea = ({metadata}: HouseDrawingElementDocument) => metadata?.isPilotiHitArea === true;
+  const surface = firstBrace === -1 ? base : [
+    ...base.slice(0, firstBrace),
+    ...base.slice(firstBrace).filter(isHitArea),
+    ...base.slice(firstBrace).filter((element) => !isHitArea(element)),
+  ];
+  const orderedChildren = [
+    ...surface,
+    ...positionedNames.filter(isPilotiCircle),
+    ...positionedValues,
+    ...positionedNames.filter(isPilotiName),
+  ];
+  if (!positionedNames.some(({metadata}) => metadata?.isPilotiNameLabel === true
     && typeof metadata.pilotiId === 'string' && bathroomLabels.has(metadata.pilotiId))) {
     return orderedChildren;
   }
@@ -705,6 +771,7 @@ function collectExportVisualObjects(canvas: FabricCanvas): CanvasObject[] {
         object.isPilotiCircle
         || object.isPilotiRect
         || object.isHouseBorderEdge
+        || (object.isPilotiNameLabel && (group.houseViewType === 'top' || group.houseView === 'top'))
       ));
     });
 }
@@ -826,8 +893,13 @@ function captureExportVisualState(canvas: FabricCanvas): ExportVisualSnapshot[] 
   }));
 }
 
-function applyCleanExportVisualState(canvas: FabricCanvas): void {
+function applyCleanExportVisualState(canvas: FabricCanvas, options?: CanvasImageExportOptions): void {
   collectExportVisualObjects(canvas).forEach((object) => {
+    if (object.isPilotiNameLabel && options?.showPilotiLabelsOnTopView !== undefined) {
+      object.set({visible: options.showPilotiLabelsOnTopView});
+      object.dirty = true;
+      return;
+    }
     if (object.isPilotiCircle || object.isPilotiRect) {
       const isRect = Boolean(object.isPilotiRect);
       const isMaster = Boolean(object.pilotiIsMaster);
@@ -1178,7 +1250,7 @@ function drawSafe2DElement(
     case 'text':
     case 'textbox':
       if (element.text) {
-        const isPilotiLabel = element.metadata?.isPilotiNameLabel || element.metadata?.isPilotiNivelText;
+        const isPilotiLabel = element.metadata?.isPilotiNameLabel || element.metadata?.isPilotiNivelText || element.metadata?.isPilotiText;
         if (isPilotiLabel && element.style?.originX === 'center') {
           context.textAlign = 'center';
         }
@@ -1251,7 +1323,18 @@ async function exportDocumentFromFreshCanvas(
   }
 }
 
-async function exportSafeImageDataUrlWithStatus(canvas: FabricCanvas): Promise<{
+function withPlanPilotiNameVisibility(element: HouseDrawingElementDocument, visible: boolean): HouseDrawingElementDocument {
+  if (!element.children) return element;
+  const isPlan = isPlanDocument(element);
+  return {
+    ...element,
+    children: element.children.map((child) => isPlan && child.metadata?.isPilotiNameLabel === true
+      ? {...child, style: {...child.style, visible}}
+      : withPlanPilotiNameVisibility(child, visible)),
+  };
+}
+
+async function exportSafeImageDataUrlWithStatus(canvas: FabricCanvas, options?: CanvasImageExportOptions): Promise<{
   imageDataUrl: string | null;
   hasOmittedRasterSources: boolean;
 }> {
@@ -1259,7 +1342,12 @@ async function exportSafeImageDataUrlWithStatus(canvas: FabricCanvas): Promise<{
   const canvasDocument = sourcePort.exportCanvasDocument();
   if (!canvasDocument) return {imageDataUrl: null, hasOmittedRasterSources: false};
 
-  const {document: safeDocument, hasOmittedRasterSources} = await sanitizeCanvasDocumentForSafeExport(canvasDocument);
+  const showIds = options?.showPilotiLabelsOnTopView;
+  const exportDocument = showIds === undefined ? canvasDocument : {
+    ...canvasDocument,
+    objects: canvasDocument.objects.map((element) => withPlanPilotiNameVisibility(element, showIds)),
+  };
+  const {document: safeDocument, hasOmittedRasterSources} = await sanitizeCanvasDocumentForSafeExport(exportDocument);
   const width = canvas.getWidth() || CANVAS_WIDTH;
   const height = canvas.getHeight() || CANVAS_HEIGHT;
   const isolated = createIsolatedCanvas(width, height);
@@ -1359,13 +1447,13 @@ export function createFabricCanvasDocumentPort(canvas: FabricCanvas): CanvasDocu
       return true;
     },
 
-    exportImageDataUrl: () => {
+    exportImageDataUrl: (options) => {
       const activeObject = canvas.getActiveObject();
       const visualSnapshot = captureExportVisualState(canvas);
 
       try {
         canvas.discardActiveObject();
-        applyCleanExportVisualState(canvas);
+        applyCleanExportVisualState(canvas, options);
         canvas.renderAll();
         return canvas.toDataURL();
       } finally {
@@ -1377,8 +1465,8 @@ export function createFabricCanvasDocumentPort(canvas: FabricCanvas): CanvasDocu
       }
     },
 
-    exportSafeImageDataUrl: async () => (await exportSafeImageDataUrlWithStatus(canvas)).imageDataUrl,
-    exportSafeImageDataUrlWithStatus: () => exportSafeImageDataUrlWithStatus(canvas),
+    exportSafeImageDataUrl: async (options) => (await exportSafeImageDataUrlWithStatus(canvas, options)).imageDataUrl,
+    exportSafeImageDataUrlWithStatus: (options) => exportSafeImageDataUrlWithStatus(canvas, options),
 
     prepareImageAssetsForExport: () => prepareImageAssetsForExport(canvas),
   };

@@ -65,6 +65,7 @@ export function useConstructionSiteManagementController({
     houseDrawingDocumentPort,
     constructionSiteManagementPort,
     houseIllustrationPort,
+    settingsPort,
   } = useEditorPorts();
 
   const renderPersistedHouseIllustration = useCallback(async (house: PersistedHouseRecord, signal?: AbortSignal) => {
@@ -238,13 +239,15 @@ export function useConstructionSiteManagementController({
         return;
       }
 
+      const {showPilotiLabelsOnTopView} = settingsPort.getSettings();
       const result = await task.wait(buildRacPdfHouseExport({
         signal: task.signal,
         onProgress: task.update,
         constructionSite: targetConstructionSite,
         houseId,
         jsPDF,
-        renderCanvasImageDataUrl: renderHouseDrawingCanvasImageDataUrl,
+        showPilotiLabelsOnTopView,
+        renderCanvasImageDataUrl: (house) => renderHouseDrawingCanvasImageDataUrl(house, {showPilotiLabelsOnTopView}),
         renderHouse3DImageDataUrl: renderPersistedHouseIllustration,
       }));
 
@@ -268,7 +271,7 @@ export function useConstructionSiteManagementController({
     } finally {
       if (houseExportTask.current === task) houseExportTask.current = null;
     }
-  }, [constructionSiteManagementPort, flushActiveHouseDocumentSave, renderPersistedHouseIllustration]);
+  }, [constructionSiteManagementPort, flushActiveHouseDocumentSave, renderPersistedHouseIllustration, settingsPort]);
 
   const exportConstructionRacsZip = useCallback(async (constructionSiteId?: string) => {
     if (zipExportTask.current) return;
@@ -291,13 +294,15 @@ export function useConstructionSiteManagementController({
 
       const {default: JSZip} = await task.wait(import('jszip'));
 
+      const {showPilotiLabelsOnTopView} = settingsPort.getSettings();
       const result = await task.wait(buildRacPdfZipExport({
         signal: task.signal,
         onProgress: task.update,
         constructionSite: targetConstructionSite,
         JSZip,
         jsPDF,
-        renderCanvasImageDataUrl: renderHouseDrawingCanvasImageDataUrl,
+        showPilotiLabelsOnTopView,
+        renderCanvasImageDataUrl: (house) => renderHouseDrawingCanvasImageDataUrl(house, {showPilotiLabelsOnTopView}),
         renderHouse3DImageDataUrl: renderPersistedHouseIllustration,
       }));
 
@@ -320,7 +325,7 @@ export function useConstructionSiteManagementController({
     } finally {
       if (zipExportTask.current === task) zipExportTask.current = null;
     }
-  }, [constructionSiteManagementPort, flushActiveHouseDocumentSave, renderPersistedHouseIllustration]);
+  }, [constructionSiteManagementPort, flushActiveHouseDocumentSave, renderPersistedHouseIllustration, settingsPort]);
 
   const createConstructionSite = useCallback(async (input: CreateConstructionSiteInput) => {
     await runDocumentMutation(() => {

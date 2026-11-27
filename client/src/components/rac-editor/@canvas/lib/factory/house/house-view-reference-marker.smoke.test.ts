@@ -114,7 +114,8 @@ describe('house-view-reference-marker.ts', () => {
 
     expect(marker.type).toBeUndefined();
     expect(marker.text).toBe('Frontal');
-    expect(marker.fontSize).toBe(8);
+    expect(marker.originY).toBe('bottom');
+    expect(marker.fontSize).toBe(14);
     expect(marker.myType).toBe('houseViewReferenceMarker');
     expect(marker.isHouseViewReferenceMarker).toBe(true);
     expect(marker.houseViewReferenceMarkerCode).toBe('1');
@@ -148,6 +149,7 @@ describe('house-view-reference-marker.ts', () => {
     expect(bottom.marker.houseViewReferenceMarkerSide).toBe('bottom');
     expect(bottom.marker.getObjects().some((object: any) => object.text === '1')).toBe(false);
     expect(bottom.labelText.fontSize).toBe(10.5);
+    expect(bottom.labelText.fill).toBe('#9ca3af');
 
     expect(top.triangle.angle).toBe(180);
     expect(top.labelText.angle).toBe(0);
@@ -203,10 +205,10 @@ describe('house-view-reference-marker.ts', () => {
     expect(topMarker.top).toBeCloseTo(75.24);
     expect(frontElevationMarker.text).toBe('Frontal');
     expect(sideElevationMarker.text).toBe('Lateral Esquerda');
-    expect(frontElevationMarker.fontSize).toBeCloseTo(9.6);
-    expect(frontElevationMarker.top).toBe(-12);
+    expect(frontElevationMarker.fontSize).toBeCloseTo(16.8);
+    expect(frontElevationMarker.top).toBe(-6);
     expect(sideElevationMarker.top).toBeLessThan(0);
-    expect(sideElevationMarker.fontSize).toBe(8);
+    expect(sideElevationMarker.fontSize).toBe(14);
   });
 
   it('dimensiona a label superior pela largura da propria vista elevada', () => {
@@ -235,10 +237,10 @@ describe('house-view-reference-marker.ts', () => {
 
     expect(smallMarker.text).toBe('Frontal');
     expect(largeMarker.text).toBe('Posterior');
-    expect(smallMarker.fontSize).toBe(8);
-    expect(largeMarker.fontSize).toBe(16);
-    expect(smallMarker.top).toBe(-10);
-    expect(largeMarker.top).toBe(-20);
+    expect(smallMarker.fontSize).toBe(14);
+    expect(largeMarker.fontSize).toBe(28);
+    expect(smallMarker.top).toBe(-5);
+    expect(largeMarker.top).toBe(-10);
   });
 
   it('mantem a mesma escala de label quando vistas de 3m e 6m compartilham a mesma escala visual', () => {
@@ -269,8 +271,29 @@ describe('house-view-reference-marker.ts', () => {
 
     expect(frontMarker.text).toBe('Frontal');
     expect(sideMarker.text).toBe('Lateral Esquerda');
-    expect(frontMarker.fontSize).toBe(8);
-    expect(sideMarker.fontSize).toBe(8);
+    expect(frontMarker.fontSize).toBe(14);
+    expect(sideMarker.fontSize).toBe(14);
+  });
+
+  it('usa a projeção da Resiliente nas vistas combinadas antigas', () => {
+    const front = createMockGroup([{isHouseBody: true, left: 0, top: 0, width: 195, height: 160}]);
+    const side = createMockGroup([{isHouseBody: true, left: 0, top: 0, width: 396.5, height: 160}]);
+    refreshHouseViewReferenceMarkersInViews({
+      houseType: 'resiliente18',
+      topViews: [],
+      elevationViews: {
+        front: [{instanceId: 'front_1', side: 'left', group: front}],
+        back: [],
+        side1: [{instanceId: 'side1_2', side: 'top', group: side}],
+        side2: [],
+      },
+    });
+
+    for (const group of [front, side]) {
+      const marker = group.getCanvasObjects().find((object) => object.isHouseViewReferenceMarker) as
+        CanvasObject & {fontSize: number};
+      expect(marker.fontSize).toBeCloseTo(18.2);
+    }
   });
 
   it('rotula laterais pela orientacao relativa da fachada ou porta na planta', () => {

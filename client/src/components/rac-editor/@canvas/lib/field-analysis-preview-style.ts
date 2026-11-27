@@ -1,15 +1,18 @@
 import {Circle, type Text} from 'fabric';
-import {HOUSE_2D_STYLE} from '@/shared/config.ts';
+import {PILOTI_VISUAL_FEEDBACK_COLORS} from '@/shared/config.ts';
 import {getBathroomPilotiPlanLabel, getBathroomPilotiPlanLabelAbove} from '@/shared/lib/resilient-plan.ts';
 import type {CanvasObject} from './canvas.ts';
 import type {createConfiguredHouseViewGroup} from './house-view-groups.ts';
 import {refreshTopDoorMarkerClearance} from './house-top-view-door-marker.ts';
-import {getMaxPlanPilotiNameLabelHeight, getPlanPilotiNameLabelPosition, getPlanPilotiNivelLabelPosition} from './piloti-plan-label.ts';
+import {containPlanPilotiCenter, getMaxPlanPilotiNameLabelHeight, getPlanPilotiNameLabelPosition, getPlanPilotiValueLayout} from './piloti-plan-label.ts';
 
-export function layoutFieldAnalysisLabels(group: ReturnType<typeof createConfiguredHouseViewGroup>) {
+export function layoutFieldAnalysisLabels(
+  group: ReturnType<typeof createConfiguredHouseViewGroup>,
+  {scale = 1, useSideLabels = false}: {scale?: number; useSideLabels?: boolean} = {},
+) {
   const objects = group.getObjects() as CanvasObject[];
   const circles = objects.filter((object) => object.isPilotiCircle && object instanceof Circle);
-  const names = new Map(objects.filter((object) => object.isPilotiNameLabel)
+  const names = new Map(objects.filter((object) => object.isPilotiNameLabel && object.visible)
     .map((object) => [object.pilotiId, object as CanvasObject & Text]));
   const levels = new Map(objects.filter((object) => object.isPilotiNivelText && object.visible)
     .map((object) => [object.pilotiId, object]));
@@ -20,10 +23,21 @@ export function layoutFieldAnalysisLabels(group: ReturnType<typeof createConfigu
 
   for (const circle of circles) {
     const radius = (circle as unknown as Circle).radius;
-    const isRowA = circle.pilotiId?.startsWith('piloti_') === true && circle.pilotiId.endsWith('_0');
+    const level = levels.get(circle.pilotiId);
+    if (level) {
+      // A fonte pode crescer em escala reduzida até o limite da faixa inferior do círculo.
+      const {levelFontSize} = getPlanPilotiValueLayout(radius);
+      level.set({fontSize: Math.max(levelFontSize, Math.min(7.56 / scale, radius * .54))});
+    }
     const name = names.get(circle.pilotiId);
     if (!name) continue;
     const bathroomLabelAbove = getBathroomPilotiPlanLabelAbove(name.text);
+    if (bathroomLabelAbove === undefined && useSideLabels) {
+      const direction = circle.pilotiId?.startsWith('piloti_3_') ? -1 : 1;
+      name.set({left: circle.left + direction * (radius + name.width / 2 + 2 / scale),
+        top: circle.top + direction * 7 / scale});
+      continue;
+    }
     if (bathroomLabelAbove !== undefined && bathroomRowSpacing > 0) {
       // Dividir a faixa entre as duas linhas mantém os textos separados mesmo após ampliar a fonte.
       const maxHeight = getMaxPlanPilotiNameLabelHeight(bathroomRowSpacing / 2 - radius - 1);
@@ -33,26 +47,8 @@ export function layoutFieldAnalysisLabels(group: ReturnType<typeof createConfigu
     }
     name.set(getPlanPilotiNameLabelPosition({
       centerX: circle.left, centerY: circle.top, radius, nameHeight: name.height,
-      labelAbove: bathroomLabelAbove ?? !isRowA,
+      labelAbove: bathroomLabelAbove ?? circle.pilotiId?.endsWith('_2') ?? false,
     }));
-    const nivel = levels.get(circle.pilotiId);
-    if (nivel) {
-      nivel.set(getPlanPilotiNivelLabelPosition({
-        nameLeft: name.left, nameTop: name.top, nameHeight: name.height,
-        levelHeight: nivel.height, isTopCorner: isRowA,
-      }));
-    }
-  }
-
-  // Uma fonte ampliada na prévia compacta pode ocupar a faixa entre A e B.
-  for (const circle of circles) {
-    const id = circle.pilotiId;
-    if (id !== 'piloti_0_1' && id !== 'piloti_3_1') continue;
-    const name = names.get(id);
-    const levelAbove = levels.get(id.replace(/_1$/, '_0'));
-    if (!name || !levelAbove || name.top - name.height / 2 > levelAbove.top + levelAbove.height / 2) continue;
-    const offset = (circle as unknown as Circle).radius + 4 + name.width / 2;
-    name.set({left: circle.left + (id === 'piloti_0_1' ? offset : -offset), top: circle.top});
   }
   objects.forEach((object) => object.setCoords());
 }
@@ -60,37 +56,37 @@ export function layoutFieldAnalysisLabels(group: ReturnType<typeof createConfigu
 export function styleFieldAnalysisPilotis(group: ReturnType<typeof createConfiguredHouseViewGroup>, selectedPilotiId?: string) {
   const objects = group.getObjects() as CanvasObject[];
   const circles = objects.filter((object) => object.isPilotiCircle && object instanceof Circle);
+  const houseFootprint = objects.find((object) => object.isHouseBody);
   const bathroomFootprint = objects.find((object) => object.isResilientBathroomFootprint);
-  const bathroomCenter = bathroomFootprint?.getRelativeCenterPoint();
   const selectionStrokeWidth = 4;
 
   for (const circle of circles) {
     const radius = (circle as unknown as Circle).radius;
     const row = Number(circle.pilotiId?.split('_')[2]);
-    const delta = radius * .75;
-    const dy = row === 0 ? delta : row === 2 ? -delta : 0;
     const bathroom = getBathroomPilotiPlanLabel(circle.pilotiId ?? '') !== undefined;
     const previewRadius = radius * (bathroom ? 1.25 : 1.75);
-    let left = circle.left;
-    let top = circle.top + dy;
-    if (bathroom && bathroomFootprint && bathroomCenter) {
+    const radiusIncrease = previewRadius - radius;
+    const dy = row === 0 ? radiusIncrease : row === 2 ? -radiusIncrease : 0;
+    const footprint = bathroom ? bathroomFootprint : houseFootprint;
+    let center = {x: circle.left, y: circle.top + dy};
+    if (footprint) {
       // Reservar espaço para o traço da seleção mantém o centro estável ao trocar de apoio.
-      const inset = previewRadius + (Math.max(circle.strokeWidth, selectionStrokeWidth) + HOUSE_2D_STYLE.outlineStrokeWidth) / 2;
-      const halfWidth = bathroomFootprint.width / 2 - inset;
-      const halfHeight = bathroomFootprint.height / 2 - inset;
-      left = Math.max(bathroomCenter.x - halfWidth, Math.min(left, bathroomCenter.x + halfWidth));
-      top = Math.max(bathroomCenter.y - halfHeight, Math.min(top, bathroomCenter.y + halfHeight));
+      const {x, y} = footprint.getRelativeCenterPoint();
+      const {width, height} = footprint;
+      center = containPlanPilotiCenter(center, previewRadius, {left: x - width / 2, top: y - height / 2, width, height},
+        Math.max(circle.strokeWidth, selectionStrokeWidth));
     }
 
+    const {x: left, y: top} = center;
     circle.set({radius: previewRadius, left, top,
-      ...(circle.pilotiId === selectedPilotiId ? {stroke: '#3b82f6', strokeWidth: selectionStrokeWidth} : {})});
+      ...(circle.pilotiId === selectedPilotiId ? {stroke: PILOTI_VISUAL_FEEDBACK_COLORS.focusedStrokeColor, strokeWidth: selectionStrokeWidth} : {})});
+    const {sizeOffsetY, levelOffsetY, sizeFontSize, levelFontSize} = getPlanPilotiValueLayout(previewRadius);
     for (const object of objects.filter((item) => item.pilotiId === circle.pilotiId)) {
       if (object.isPilotiText) {
-        const text = object as CanvasObject & {fontSize: number};
-        const position = bathroom ? {left, top} : {top: text.top + dy};
-        text.set({...position, fontSize: text.fontSize * (bathroom ? 1.2 : 1.35), fontWeight: 'bold'});
+        object.set({left, top: top + sizeOffsetY, fontSize: sizeFontSize, fontWeight: 'bold'});
       }
-      if (bathroom && object.isPilotiHitArea) object.set({left, top});
+      if (object.isPilotiNivelText) object.set({left, top: top + levelOffsetY, fontSize: levelFontSize});
+      if (object.isPilotiHitArea) object.set({left, top});
     }
   }
   objects.filter((object) => object.isPilotiNameLabel).forEach((object) => {

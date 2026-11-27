@@ -3,7 +3,7 @@ import {Group as FabricGroup, Rect, Text, Triangle} from 'fabric';
 import {CANVAS_STYLE, HOUSE_2D_STYLE, HOUSE_DEFAULTS} from '@/shared/config.ts';
 import {getSavedResilientFrontSide, orientResilientPlanPoint, type ResilientViewState} from '@/shared/lib/resilient-plan.ts';
 import {HOUSE_DIMENSIONS} from '@/shared/types/house-dimensions.ts';
-import {getResilientGeometry} from '@/shared/types/resilient-house.ts';
+import {DEFAULT_RESILIENT_DEFINITION, getResilientGeometry} from '@/shared/types/resilient-house.ts';
 import {
   HouseRuntimeViewInstance,
   HouseSide,
@@ -50,10 +50,9 @@ const PLAN_MARKER_WIDTH = 42;
 const PLAN_MARKER_HEIGHT = 18;
 const PLAN_MARKER_EDGE_GAP = 12;
 const PLAN_MARKER_LABEL_GAP = 9;
-const ELEVATION_LABEL_OFFSET = 20;
+const ELEVATION_LABEL_GAP = 10;
 const PLAN_MARKER_LABEL_FONT_SIZE = 10.5;
-const ELEVATION_LABEL_FONT_SIZE = 16;
-const ELEVATION_LABEL_SCALE = HOUSE_DEFAULTS.viewScale;
+const ELEVATION_LABEL_FONT_SIZE = 14;
 const ACCENT_COLOR = '#d97706';
 const MUTED_COLOR = '#9ca3af';
 const ELEVATION_VIEW_TYPES: Exclude<HouseViewType, 'top'>[] = ['front', 'back', 'side1', 'side2'];
@@ -97,12 +96,12 @@ export function createHouseElevationReferenceLabel({
   scale,
 }: HouseViewReferenceMarkerArgs): CanvasObject {
   const text = new Text(label, {
-    fontSize: ELEVATION_LABEL_FONT_SIZE * scale,
+    fontSize: ELEVATION_LABEL_FONT_SIZE * Math.max(1, scale / HOUSE_DEFAULTS.viewScale),
     fontFamily: CANVAS_STYLE.fontFamily,
     fontWeight: 'bold',
     fill: HOUSE_2D_STYLE.outlineStrokeColor,
     originX: 'center',
-    originY: 'center',
+    originY: 'bottom',
     left,
     top,
     selectable: false,
@@ -236,6 +235,12 @@ export function refreshHouseViewReferenceMarkersInViews(params: {
     refreshGroupBounds(group);
   }
 
+  const isResilient = params.houseType === 'resiliente18';
+  const hasBathroomView = references.some(({part}) => part === 'bathroom');
+  const resilientGeometry = hasBathroomView
+    ? getResilientGeometry(params.resilientPlan?.houseDefinition ?? DEFAULT_RESILIENT_DEFINITION)
+    : undefined;
+
   for (const reference of references) {
     const group = reference.group;
     hasChanges = removeHouseViewReferenceMarkersFromGroup(group) || hasChanges;
@@ -243,7 +248,11 @@ export function refreshHouseViewReferenceMarkersInViews(params: {
     const objects = getCanvasGroupObjects(group);
     const bounds = calculateObjectBounds(objects);
     const bodyBounds = calculateElevationBodyBounds(objects) ?? bounds;
-    const scale = reference.part ? ELEVATION_LABEL_SCALE : calculateElevationReferenceScale(reference.viewType, bodyBounds.width);
+    const frontOrBack = reference.viewType === 'front' || reference.viewType === 'back';
+    const projectsWidth = isResilient ? !frontOrBack : frontOrBack;
+    const dimensions = reference.part === 'bathroom' ? resilientGeometry?.bathroom : HOUSE_DIMENSIONS.footprint;
+    const nominalSpan = projectsWidth ? dimensions?.width : dimensions?.depth;
+    const scale = calculateElevationReferenceScale(bodyBounds.width, nominalSpan);
     const labelBounds = reference.part ? bodyBounds : bounds;
     addObjectToGroup(
       group,
@@ -251,7 +260,7 @@ export function refreshHouseViewReferenceMarkersInViews(params: {
         label: reference.label,
         left: labelBounds.left + labelBounds.width / 2,
         sequence: reference.sequence,
-        top: bounds.top - ELEVATION_LABEL_OFFSET * scale,
+        top: bounds.top - ELEVATION_LABEL_GAP * scale,
         scale,
       }),
     );
@@ -322,16 +331,9 @@ function calculateReferenceScale(width: number, height: number): number {
   return Number.isFinite(scale) && scale > 0 ? scale : HOUSE_DEFAULTS.viewScale;
 }
 
-function calculateElevationReferenceScale(
-  viewType: Exclude<HouseViewType, 'top'>,
-  width: number,
-): number {
-  const baseWidth =
-    viewType === 'front' || viewType === 'back'
-      ? HOUSE_DIMENSIONS.footprint.width
-      : HOUSE_DIMENSIONS.footprint.depth;
-  const scale = width / baseWidth;
-  return Number.isFinite(scale) && scale > 0 ? scale : ELEVATION_LABEL_SCALE;
+function calculateElevationReferenceScale(width: number, nominalSpan?: number): number {
+  const scale = nominalSpan ? width / nominalSpan : 0;
+  return Number.isFinite(scale) && scale > 0 ? scale : HOUSE_DEFAULTS.viewScale;
 }
 
 function calculateObjectBounds(objects: CanvasObject[]): {

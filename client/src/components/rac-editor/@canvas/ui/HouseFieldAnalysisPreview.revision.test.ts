@@ -4,48 +4,95 @@ import {definedPilotis} from '@/test/defined-pilotis.ts';
 import {HouseAggregate} from '@/domain/house/house.aggregate.ts';
 import {getAllPilotiIds} from '@/shared/types/piloti.ts';
 import {DEFAULT_HOUSE_PILOTI} from '@/shared/types/house.ts';
-import {HOUSE_2D_STYLE} from '@/shared/config.ts';
-import {describe, expect, it} from 'vitest';
-import type {Canvas as FabricCanvas} from 'fabric';
+import {HOUSE_2D_STYLE, PILOTI_MASTER_STYLE} from '@/shared/config.ts';
+import {describe, expect, it, vi} from 'vitest';
+import {Canvas as FabricCanvas, type Group} from 'fabric';
+import {createElement} from 'react';
+import {render, screen} from '@testing-library/react';
+import {EditorPortsContext, type EditorPorts} from '@/bootstrap/editor-bootstrap.ts';
+import {createDefaultSettingsPort} from '@/bootstrap/editor-infra-ports.ts';
 import {createHouseTop} from '../lib/factory/house/house-top.strategy.ts';
 import {createResilientHouseView} from '../lib/factory/house/resilient-house.strategy.ts';
-import {DEFAULT_RESILIENT_DEFINITION} from '@/shared/types/resilient-house.ts';
+import {DEFAULT_RESILIENT_DEFINITION, getResilientGeometry} from '@/shared/types/resilient-house.ts';
 import {applyFieldAnalysisContraventamentos} from '../lib/field-analysis-contraventamentos.ts';
 import {layoutFieldAnalysisLabels, styleFieldAnalysisPilotis} from '../lib/field-analysis-preview-style.ts';
+import {getPlanPilotiValueLayout} from '../lib/piloti-plan-label.ts';
+import {HouseFieldAnalysisPreview} from './HouseFieldAnalysisPreview.tsx';
 
 describe('A-008 projeção isolada da Análise de Campo', () => {
-  it('separa os IDs por linha e destaca as alturas sem sobrepor os círculos', () => {
+  it.each(['tipo6', 'resiliente18'] as const)('lê a preferência salva ao reabrir $0 e preserva as medidas a 360 px', (houseType) => {
+    const resilient = houseType === 'resiliente18';
+    const definition = {...DEFAULT_RESILIENT_DEFINITION, bathroomDock: 'front' as const};
+    const pilotiIds = resilient ? getResilientGeometry(definition).supports.map(({id}) => id) : getAllPilotiIds();
+    const house = HouseAggregate.createInitialHouseState({id: 'test', pilotiIds, defaultPiloti: DEFAULT_HOUSE_PILOTI, defaultTerrainType: 1});
+    house.houseType = houseType;
+    if (resilient) house.houseDefinition = definition;
+    const draft = {house, selectedPilotiHeights: [1], contraventamentos: []};
+    const settingsPort = createDefaultSettingsPort();
+    const previous = settingsPort.getSettings().showPilotiLabelsOnTopView;
+    const ports = {settingsPort} as EditorPorts;
+    const plan = createElement(EditorPortsContext.Provider, {value: ports}, createElement(HouseFieldAnalysisPreview, {draft}));
+    const add = vi.spyOn(FabricCanvas.prototype, 'add');
+    const width = vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(360);
+    vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} });
+    const paint = () => (add.mock.lastCall![0] as Group).getObjects() as CanvasObject[];
+    try {
+      settingsPort.updateSetting('showPilotiLabelsOnTopView', true);
+      const opened = render(plan);
+      expect(paint().filter((object) => object.isPilotiNameLabel && object.visible)).toHaveLength(pilotiIds.length);
+      opened.unmount();
+      settingsPort.updateSetting('showPilotiLabelsOnTopView', false);
+      const reopened = render(plan);
+      expect(paint().filter((object) => object.isPilotiNameLabel && object.visible)).toHaveLength(0);
+      expect(paint().filter((object) => object.isPilotiText && object.visible)).toHaveLength(pilotiIds.length);
+      expect(paint().filter((object) => object.isPilotiNivelText && object.visible)).toHaveLength(pilotiIds.length);
+      for (const button of screen.getAllByRole('button', {name: /^Selecionar piloti /})) {
+        expect(button).toBeEnabled();
+        expect(Number.parseFloat(button.style.width)).toBeGreaterThanOrEqual(44);
+      }
+      for (const circle of paint().filter((object) => object.isPilotiCircle && object.pilotiId?.startsWith('bathroom_'))) {
+        const level = paint().find((object) => object.isPilotiNivelText && object.pilotiId === circle.pilotiId)!;
+        expect(Math.hypot(level.width / 2, level.top + level.height / 2 - circle.top)).toBeLessThan(Number(circle.radius));
+      }
+      reopened.unmount();
+    } finally {
+      settingsPort.updateSetting('showPilotiLabelsOnTopView', previous);
+      add.mockRestore();
+      width.mockRestore();
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('mantém tamanho e nível dentro do círculo e dispõe os IDs ao lado em largura compacta', () => {
     const group = createHouseTop({width: 960, height: 600} as FabricCanvas);
     const circles = styleFieldAnalysisPilotis(group);
     const objects = group.getObjects() as CanvasObject[];
     // A prévia compacta aumenta a fonte após calcular o zoom.
-    for (const label of objects.filter((object) => object.isPilotiNameLabel || object.isPilotiNivelText)) {
+    for (const label of objects.filter((object) => object.isPilotiNameLabel)) {
       const {fontSize} = label as CanvasObject & {fontSize: number};
       label.set({fontSize: fontSize * 1.8});
     }
-    layoutFieldAnalysisLabels(group);
+    layoutFieldAnalysisLabels(group, {scale: 1.5, useSideLabels: true});
     for (const circle of circles) {
       const label = objects.find((object) => object.isPilotiNameLabel && object.pilotiId === circle.pilotiId)!;
       const height = objects.find((object) => object.isPilotiText && object.pilotiId === circle.pilotiId)!;
-      const isRowA = circle.pilotiId!.endsWith('_0');
-      const isMiddleCornerColumn = circle.pilotiId === 'piloti_0_1' || circle.pilotiId === 'piloti_3_1';
-      if (isRowA) expect(label.top - label.height / 2).toBeGreaterThan(circle.top + Number(circle.radius));
-      else if (isMiddleCornerColumn) {
-        expect(label.top).toBeCloseTo(circle.top);
-        expect(Math.abs(label.left - circle.left) - label.width / 2).toBeGreaterThan(Number(circle.radius));
-      }
-      else expect(label.top + label.height / 2).toBeLessThan(circle.top - Number(circle.radius));
       const nivel = objects.find((object) => object.isPilotiNivelText && object.pilotiId === circle.pilotiId)!;
-      if (nivel.visible) {
-        expect(nivel.left).toBeCloseTo(label.left);
-        if (isRowA) expect(nivel.top - nivel.height / 2).toBeGreaterThan(label.top + label.height / 2);
-        else expect(nivel.top + nivel.height / 2).toBeLessThan(label.top - label.height / 2);
-      }
+      const radius = Number(circle.radius);
+      const {sizeOffsetY, levelOffsetY, sizeFontSize} = getPlanPilotiValueLayout(radius);
+      const direction = circle.pilotiId!.startsWith('piloti_3_') ? -1 : 1;
+      expect((label.left - circle.left) * direction - label.width / 2).toBeGreaterThan(radius);
+      expect((label.top - circle.top) * direction).toBeGreaterThan(0);
+      expect(height.left).toBeCloseTo(circle.left);
+      expect(height.top).toBeCloseTo(circle.top + sizeOffsetY);
+      expect(height).toHaveProperty('fontSize', sizeFontSize);
       expect(height).toHaveProperty('fontWeight', 'bold');
+      expect(nivel.visible).toBe(true);
+      expect(nivel.left).toBeCloseTo(circle.left);
+      expect(nivel.top).toBeCloseTo(circle.top + levelOffsetY);
+      expect((nivel as CanvasObject & {fontSize: number}).fontSize).toBeLessThan(sizeFontSize);
+      expect(nivel).toHaveProperty('text', '0,20');
+      expect(nivel.fill).toBe(PILOTI_MASTER_STYLE.strokeColor);
     }
-    const rowA = objects.filter(o => o.isPilotiNameLabel && o.pilotiId!.endsWith('_0'));
-    expect(rowA).toHaveLength(4);
-    rowA.forEach(label => expect(label.top).toBeCloseTo(rowA[0].top));
   });
 
   it('A-002/A-010 atualiza os pilotis de vistas existentes sem mover o grupo ou objetos externos', () => {
@@ -62,19 +109,20 @@ describe('A-008 projeção isolada da Análise de Campo', () => {
     expect((group.getObjects() as CanvasObject[]).find((object) => object.isPilotiCircle && object.pilotiId === 'piloti_3_2')!.pilotiHeight).toBe(2.5);
   });
 
-  it('amplia 1,75× e preserva a tangência e a grade; o Canvas mantém o tamanho original', () => {
+  it('amplia 1,75× dentro da casa, mantendo os centros na respectiva coluna', () => {
     const canvas = {width: 960, height: 600} as FabricCanvas;
     const original = createHouseTop(canvas);
     const projection = createHouseTop(canvas);
     const before = (original.getObjects() as CanvasObject[]).filter((object) => object.isPilotiCircle) as (CanvasObject & {radius: number})[];
     const circles = styleFieldAnalysisPilotis(projection, 'piloti_3_2');
+    const house = (projection.getObjects() as CanvasObject[]).find((object) => object.isHouseBody)!;
+    const {y: centerY} = house.getRelativeCenterPoint();
     expect(circles).toHaveLength(12);
     for (const circle of circles) {
       const previous = before.find((entry) => entry.pilotiId === circle.pilotiId)!;
       expect(circle.radius).toBeCloseTo(previous.radius * 1.75);
       expect(circle.left).toBe(previous.left);
-      if (circle.pilotiId!.endsWith('_0')) expect(circle.top - Number(circle.radius)).toBeCloseTo(previous.top - previous.radius);
-      if (circle.pilotiId!.endsWith('_2')) expect(circle.top + Number(circle.radius)).toBeCloseTo(previous.top + previous.radius);
+      expect(Math.abs(circle.top - centerY) + Number(circle.radius) + circle.strokeWidth / 2).toBeLessThan(house.height / 2);
       if (circle.pilotiId!.endsWith('_1')) expect(circle.top).toBe(previous.top);
     }
     expect(circles.find((circle) => circle.pilotiId === 'piloti_3_2')!.stroke).toBe('#3b82f6');
@@ -95,7 +143,7 @@ describe('A-008 projeção isolada da Análise de Campo', () => {
       .sort((a, b) => a.text.localeCompare(b.text));
     const circles = styleFieldAnalysisPilotis(group, names[0]?.pilotiId);
     for (const name of names) name.set({fontSize: name.fontSize * 2});
-    layoutFieldAnalysisLabels(group);
+    layoutFieldAnalysisLabels(group, {scale: .7, useSideLabels: true});
 
     const footprint = objects.find((object) => object.isResilientBathroomFootprint)!.getBoundingRect();
     const wallHalf = HOUSE_2D_STYLE.outlineStrokeWidth / 2;
@@ -104,13 +152,18 @@ describe('A-008 projeção isolada da Análise de Campo', () => {
     for (const [index, name] of names.entries()) {
       const circle = circles.find((object) => object.pilotiId === name.pilotiId)!;
       const value = objects.find((object) => object.pilotiId === name.pilotiId && object.isPilotiText)!;
+      const level = objects.find((object) => object.pilotiId === name.pilotiId && object.isPilotiNivelText)!;
       const hitArea = objects.find((object) => object.pilotiId === name.pilotiId && object.isPilotiHitArea)!;
       const {left, top, width, height} = circle.getBoundingRect();
       expect(left).toBeGreaterThanOrEqual(footprint.left + wallHalf - tolerance);
       expect(left + width).toBeLessThanOrEqual(footprint.left + footprint.width - wallHalf + tolerance);
       expect(top).toBeGreaterThanOrEqual(footprint.top + wallHalf - tolerance);
       expect(top + height).toBeLessThanOrEqual(footprint.top + footprint.height - wallHalf + tolerance);
-      expect(value.getCenterPoint()).toEqual(circle.getCenterPoint());
+      expect(value.left).toBeCloseTo(circle.left);
+      expect(value.top).toBeCloseTo(circle.top + getPlanPilotiValueLayout(Number(circle.radius)).sizeOffsetY);
+      expect(level.visible).toBe(true);
+      expect(level.left).toBeCloseTo(circle.left);
+      expect(Math.hypot(level.width / 2, level.top + level.height / 2 - circle.top)).toBeLessThan(Number(circle.radius));
       expect(hitArea.getCenterPoint()).toEqual(circle.getCenterPoint());
       const offset = index < 2 ? name.top - circle.top : circle.top - name.top;
       expect(name.left).toBeCloseTo(circle.left);

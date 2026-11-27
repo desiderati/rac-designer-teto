@@ -1,6 +1,8 @@
 import {layoutFieldAnalysisLabels, styleFieldAnalysisPilotis} from '../lib/field-analysis-preview-style.ts';
-import {useEffect, useRef, useState} from 'react';
+import {useContext, useEffect, useRef, useState} from 'react';
 import {Canvas, Circle, util} from 'fabric';
+import {EditorPortsContext} from '@/bootstrap/editor-bootstrap.ts';
+import {APP_SETTINGS_DEFAULTS} from '@/shared/config.ts';
 import type {HouseFieldAnalysisDraft} from '@/shared/types/house-field-analysis.ts';
 import type {CanvasObject} from '../lib/canvas.ts';
 import {createConfiguredHouseViewGroup} from '../lib/house-view-groups.ts';
@@ -11,10 +13,6 @@ import {getResilientBathroomPlanLabels, getSavedResilientFrontSide} from '@/shar
 import {createResizeObserverScheduler} from '@/shared/lib/resize-observer-scheduler.ts';
 
 interface Target {id: string; x: number; y: number; diameter: number}
-
-
-
-
 
 /** Projeção isolada: nunca altera o documento nem a geometria real da casa. */
 export function HouseFieldAnalysisPreview({
@@ -27,6 +25,8 @@ export function HouseFieldAnalysisPreview({
 }) {
   const containerRef = useRef<HTMLDivElement>(null);
   const [targets, setTargets] = useState<Target[]>([]);
+  const ports = useContext(EditorPortsContext);
+  const showPilotiIds = ports?.settingsPort.getSettings().showPilotiLabelsOnTopView ?? APP_SETTINGS_DEFAULTS.showPilotiLabelsOnTopView;
   const house = draft.house;
   const frontSide = house.houseType === 'resiliente18'
     ? getSavedResilientFrontSide(house)
@@ -51,9 +51,11 @@ export function HouseFieldAnalysisPreview({
     ));
     const objects = group.getObjects() as CanvasObject[];
     objects.forEach((object) => {
-      if (object.pilotiId && !includesPiloti(object.pilotiId)) object.set({visible: false});
+      if ((object.pilotiId && !includesPiloti(object.pilotiId)) || (object.isPilotiNameLabel && !showPilotiIds)) {
+        object.set({visible: false});
+      }
     });
-    const labels = objects.filter((object) => object.visible && (object.isPilotiNameLabel || object.isPilotiText || object.isPilotiNivelText))
+    const labels = objects.filter((object) => object.visible && object.isPilotiNameLabel)
       .map((label) => ({label, fontSize: Number((label as CanvasObject & {fontSize: number}).fontSize)}));
     const visibleBounds = () => {
       const bounds = objects.filter((object) => object.visible && (compact || !object.isPilotiHitArea))
@@ -78,8 +80,8 @@ export function HouseFieldAnalysisPreview({
       let bounds = visibleBounds();
       let scale = fitScale(bounds);
       for (let pass = 0; pass < 2; pass++) {
-        labels.forEach(({label, fontSize}) => label.set({fontSize: Math.max(fontSize, (label.isPilotiText ? 12 : 10) / scale)}));
-        layoutFieldAnalysisLabels(group);
+        labels.forEach(({label, fontSize}) => label.set({fontSize: Math.max(fontSize, 10.8 / scale)}));
+        layoutFieldAnalysisLabels(group, {scale, useSideLabels: width < 540});
         bounds = visibleBounds();
         scale = fitScale(bounds);
       }
@@ -91,10 +93,15 @@ export function HouseFieldAnalysisPreview({
         (width - bounds.width * scale) / 2 - bounds.left * scale,
         (height - bounds.height * scale) / 2 - bounds.top * scale]);
       canvas.requestRenderAll();
-      setTargets(circles.filter((circle) => circle.visible).map((circle) => {
+      const anchors = circles.filter((circle) => circle.visible).map((circle) => {
         const point = util.transformPoint(circle.getCenterPoint(), canvas.viewportTransform);
-        return {id: circle.pilotiId!, x: point.x, y: point.y,
-          diameter: Math.max(44, (circle as unknown as Circle).radius * 4 * scale)};
+        return {id: circle.pilotiId!, x: point.x, y: point.y, diameter: (circle as unknown as Circle).radius * 4 * scale};
+      });
+      setTargets(anchors.map((anchor) => {
+        // O alvo quadrado do botão deve terminar antes de competir com o do piloti vizinho.
+        const spacing = Math.min(...anchors.filter((other) => anchor !== other)
+          .map((other) => Math.max(Math.abs(anchor.x - other.x), Math.abs(anchor.y - other.y))));
+        return {...anchor, diameter: Math.max(44, Math.min(anchor.diameter, Math.floor(spacing)))};
       }));
     };
     fit();
@@ -107,7 +114,7 @@ export function HouseFieldAnalysisPreview({
       scheduler.cancel();
       void canvas.dispose().then(() => element.remove());
     };
-  }, [compact, draft, frontSide, selectedPilotiId, visiblePilotiIds]);
+  }, [compact, draft, frontSide, selectedPilotiId, showPilotiIds, visiblePilotiIds]);
   return <div ref={containerRef} aria-label='Planta da casa: selecione um piloti' className='relative w-full min-w-0 overflow-hidden'>
     {targets.map(({id, x, y, diameter}) => <button key={id} type='button' aria-label={`Selecionar piloti ${getPilotiName(id, bathroomLabels)}`}
       aria-pressed={id === selectedPilotiId}

@@ -49,6 +49,7 @@ interface BuildRacPdfZipExportArgs {
   JSZip: new () => JSZip;
   jsPDF: JsPdfConstructor;
   renderCanvasImageDataUrl: RacPdfZipCanvasRenderer;
+  showPilotiLabelsOnTopView?: boolean;
   renderHouse3DImageDataUrl: RacPdfHouse3DRenderer;
   generatedAt?: Date;
   onProgress?: (step: RacPdfExportStepId, houseId: string, index: number, total: number) => void;
@@ -60,6 +61,7 @@ interface BuildRacPdfHouseExportArgs {
   houseId: string;
   jsPDF: JsPdfConstructor;
   renderCanvasImageDataUrl: RacPdfZipCanvasRenderer;
+  showPilotiLabelsOnTopView?: boolean;
   renderHouse3DImageDataUrl: RacPdfHouse3DRenderer;
   generatedAt?: Date;
   onProgress?: (step: RacPdfExportStepId, houseId: string, index: number, total: number) => void;
@@ -84,6 +86,7 @@ export async function buildRacPdfHouseExport({
   jsPDF,
   generatedAt = new Date(),
   renderCanvasImageDataUrl,
+  showPilotiLabelsOnTopView,
   renderHouse3DImageDataUrl,
 }: BuildRacPdfHouseExportArgs): Promise<RacPdfHouseExportResult> {
   throwIfPdfExportAborted(signal);
@@ -95,7 +98,7 @@ export async function buildRacPdfHouseExport({
   }
 
   assertHouseReadyForPdf(constructionSite, house.id);
-  const fingerprint = getRacPdfFingerprint(constructionSite, house.id);
+  const fingerprint = getRacPdfFingerprint(constructionSite, house.id, showPilotiLabelsOnTopView);
   const cached = fingerprint && getCachedRacPdf(constructionSite, house.id, fingerprint);
   if (cached) {
     progress('create-preview');
@@ -158,6 +161,7 @@ export async function buildRacPdfZipExport({
   jsPDF,
   generatedAt = new Date(),
   renderCanvasImageDataUrl,
+  showPilotiLabelsOnTopView,
   renderHouse3DImageDataUrl,
 }: BuildRacPdfZipExportArgs): Promise<RacPdfZipExportResult> {
   throwIfPdfExportAborted(signal);
@@ -177,7 +181,7 @@ export async function buildRacPdfZipExport({
     progress('capture-canvas');
     try {
       assertHouseReadyForPdf(constructionSite, house.id);
-      const fingerprint = getRacPdfFingerprint(constructionSite, house.id);
+      const fingerprint = getRacPdfFingerprint(constructionSite, house.id, showPilotiLabelsOnTopView);
       const cached = fingerprint && getCachedRacPdf(constructionSite, house.id, fingerprint);
       if (cached) {
         zip.file(toUniqueZipFileName(cached.fileName, usedFileNames), cached.blob);

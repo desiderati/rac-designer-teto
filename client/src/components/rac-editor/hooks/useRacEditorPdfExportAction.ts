@@ -85,7 +85,7 @@ export function useRacEditorPdfExportAction({
   onBeforeExportPdf,
   onAfterExportPdf,
 }: UseRacEditorPdfExportActionArgs) {
-  const {constructionSiteManagementPort, houseIllustrationPort} = useEditorPorts();
+  const {constructionSiteManagementPort, houseIllustrationPort, settingsPort} = useEditorPorts();
   const [pdfExportChecklist, setPdfExportChecklist] = useState<RacPdfExportChecklist | null>(null);
   const [isPdfExportChecklistOpen, setIsPdfExportChecklistOpen] = useState(false);
   const [isPdfExporting, setIsPdfExporting] = useState(false);
@@ -154,7 +154,9 @@ export function useRacEditorPdfExportAction({
       const house = constructionSite.houses.find((entry) => (
         entry.id === constructionSite.constructionSite.activeHouseId && entry.status !== 'archived'
       )) ?? constructionSite.houses.find((entry) => entry.status !== 'archived');
-      const fingerprint = house ? getRacPdfFingerprint(constructionSite, house.id) : null;
+      const {showPilotiLabelsOnTopView} = settingsPort.getSettings();
+      const captureOptions = {showPilotiLabelsOnTopView};
+      const fingerprint = house ? getRacPdfFingerprint(constructionSite, house.id, showPilotiLabelsOnTopView) : null;
       const cached = !force && house && fingerprint
         ? getCachedRacPdf(constructionSite, house.id, fingerprint)
         : null;
@@ -174,21 +176,21 @@ export function useRacEditorPdfExportAction({
       let canvasImageDataUrl: string | null = null;
       let hasOmittedRasterSources = false;
       if (house && !house.drawingDocument.house?.views.top.length) {
-        const capture = await task.wait(renderHouseDrawingCanvasImageDataUrl(house));
+        const capture = await task.wait(renderHouseDrawingCanvasImageDataUrl(house, captureOptions));
         canvasImageDataUrl = capture.imageDataUrl;
         hasOmittedRasterSources = capture.hasOmittedRasterSources;
       } else if (canvasPort?.exportSafeImageDataUrlWithStatus) {
-        const capture = await task.wait(canvasPort.exportSafeImageDataUrlWithStatus());
+        const capture = await task.wait(canvasPort.exportSafeImageDataUrlWithStatus(captureOptions));
         canvasImageDataUrl = capture.imageDataUrl;
         hasOmittedRasterSources = capture.hasOmittedRasterSources;
       } else if (canvasPort?.exportSafeImageDataUrl) {
-        canvasImageDataUrl = await task.wait(canvasPort.exportSafeImageDataUrl());
+        canvasImageDataUrl = await task.wait(canvasPort.exportSafeImageDataUrl(captureOptions));
       } else {
         // Compatibilidade com portas antigas e doubles de teste. O adapter
         // Fabric atual sempre segue o caminho isolado acima.
         const restoreCanvasImages = await canvasPort?.prepareImageAssetsForExport?.();
         try {
-          canvasImageDataUrl = canvasPort?.exportImageDataUrl() ?? null;
+          canvasImageDataUrl = canvasPort?.exportImageDataUrl(captureOptions) ?? null;
         } finally {
           restoreCanvasImages?.();
         }
@@ -306,7 +308,7 @@ export function useRacEditorPdfExportAction({
         setIsPdfExporting(false);
       }
     }
-  }, [buildCurrentChecklist, canvasRef, constructionSiteManagementPort, house3DPdfSnapshotRef, houseIllustrationPort]);
+  }, [buildCurrentChecklist, canvasRef, constructionSiteManagementPort, house3DPdfSnapshotRef, houseIllustrationPort, settingsPort]);
 
   const handleSavePDF = useCallback(async () => {
     recordPdfExportTelemetry('checklist_started');

@@ -1,26 +1,34 @@
+import {useContext} from 'react';
+import {EditorPortsContext} from '@/bootstrap/editor-bootstrap.ts';
 import {getHouseSideLabel, type HousePiloti, type HouseState} from '@/shared/types/house.ts';
-import {HOUSE_2D_STYLE} from '@/shared/config.ts';
+import {APP_SETTINGS_DEFAULTS, HOUSE_2D_STYLE, PILOTI_MASTER_STYLE} from '@/shared/config.ts';
 import {
   DEFAULT_RESILIENT_DEFINITION, getResilientGeometry, type ResilientDefinition,
 } from '@/shared/types/resilient-house.ts';
-import {getResilientPanelPoint, getResilientPlanSide, isResilientShortFace, orientResilientPlanPoint} from '@/shared/lib/resilient-plan.ts';
-import {formatPilotiHeight, getAllPilotiIds} from '@/shared/types/piloti.ts';
+import {getBathroomPilotiPlanLabelAbove, getResilientBathroomPlanLabels, getResilientPanelPoint, getResilientPlanSide, isResilientShortFace, orientResilientPlanPoint} from '@/shared/lib/resilient-plan.ts';
+import {formatNivel, formatPilotiHeight, getAllPilotiIds, getPilotiName} from '@/shared/types/piloti.ts';
 import {calculateRenderedDoorGeometryForTopMarker, calculateTopDoorPlacement, offsetTopDoorMarkerFromPilotis, resolveTopDoorMarkerSide} from '@/shared/lib/house-door-geometry.ts';
+import {getPlanPilotiNameBackgroundColor, getPlanPilotiNameLabelPosition, getPlanPilotiValueLayout, PLAN_PILOTI_RADIUS_FACTOR} from '@/components/rac-editor/@canvas/lib/piloti-plan-label.ts';
 
-/** Esquema de consulta: não expõe IDs nem altera a definição ou o Canvas da casa. */
+/** Esquema de consulta da configuração salva. */
 export function HousePlanMiniature({pilotis, house}: {
   pilotis: Record<string, HousePiloti>;
   house?: Pick<HouseState, 'houseType' | 'sideMappings' | 'preAssignedSides' | 'houseDefinition'>;
 }) {
+  const ports = useContext(EditorPortsContext);
+  const showPilotiIds = ports?.settingsPort.getSettings().showPilotiLabelsOnTopView ?? APP_SETTINGS_DEFAULTS.showPilotiLabelsOnTopView;
   if (house?.houseType === 'resiliente18') {
     return <ResilientPlanMiniature
       pilotis={pilotis}
       definition={house.houseDefinition ?? DEFAULT_RESILIENT_DEFINITION}
       mirrored={house.sideMappings.right === 'front' || house.preAssignedSides.front === 'right'}
+      showPilotiIds={showPilotiIds}
     />;
   }
 
   const bodyWidth = 256, bodyHeight = 146;
+  const circleRadius = 12 * PLAN_PILOTI_RADIUS_FACTOR;
+  const inset = circleRadius + 1;
   const doorMarkerSide = house ? resolveTopDoorMarkerSide(house) : null;
   const doorGeometry = calculateRenderedDoorGeometryForTopMarker({doorMarkerSide, bodyWidth, bodyHeight});
   const door = calculateTopDoorPlacement({doorMarkerSide, ...doorGeometry, bodyWidth, bodyHeight});
@@ -29,7 +37,7 @@ export function HousePlanMiniature({pilotis, house}: {
     const piloti = pilotis[id];
     if (!piloti || piloti.height <= 0) return [];
     const [, column, row] = id.split('_').map(Number);
-    return [{id, piloti, x: 30 + column * (220 / 3), y: 26 + row * 59, radius: 12.5}];
+    return [{id, piloti, x: 30 + column * (220 / 3), y: 12 + inset + row * (bodyHeight / 2 - inset), radius: circleRadius + .5}];
   });
   const vertical = doorMarkerSide === 'left' || doorMarkerSide === 'right';
   const markerWidth = (vertical ? 14 : doorGeometry.doorWidth) + 1;
@@ -44,33 +52,33 @@ export function HousePlanMiniature({pilotis, house}: {
   const top = marker ? Math.min(0, marker.y - markerHeight / 2 - 1) : 0;
   const bottom = marker ? Math.max(170, marker.y + markerHeight / 2 + 1) : 170;
 
-  return <svg role='img' aria-label={`Mini planta da casa, sem identificadores de pilotis${doorDescription}`}
+  return <svg role='img' aria-label={`Mini planta da casa${doorDescription}`}
     viewBox={`${left} ${top} ${right - left} ${bottom - top}`} className='w-full text-slate-700'>
     <rect x='12' y='12' width='256' height='146' fill='white' stroke='currentColor'/>
     {marker ? <g transform={`translate(${marker.x}, ${marker.y}) rotate(${vertical ? 90 : 0})`}>
       <rect x={-doorGeometry.doorWidth / 2} y='-7' width={doorGeometry.doorWidth} height='14' fill='#d4a574' stroke='#92400e'/>
       <text textAnchor='middle' dominantBaseline='central' fontSize='9' fill='currentColor'>Porta</text>
     </g> : null}
-    {supports.map(({id, piloti, x, y}) => <g key={id}>
-      <circle cx={x} cy={y} r='12' fill={piloti.isMaster ? '#d4a574' : 'white'} stroke='currentColor'/>
-      <text x={x} y={y} textAnchor='middle' dominantBaseline='central' fontSize='9' fill='currentColor'>{formatPilotiHeight(piloti.height)}</text>
-    </g>)}
+    {supports.map(({id, piloti, x, y}) => <MiniaturePiloti key={id} id={id} piloti={piloti} x={x} y={y}
+      name={showPilotiIds ? getPilotiName(id) : undefined} radius={circleRadius} strokeWidth={1}/>)}
   </svg>;
 }
 
 
-function ResilientPlanMiniature({pilotis, definition, mirrored}: {
+function ResilientPlanMiniature({pilotis, definition, mirrored, showPilotiIds}: {
   pilotis: Record<string, HousePiloti>;
   definition: ResilientDefinition;
   mirrored: boolean;
+  showPilotiIds: boolean;
 }) {
   const geometry = getResilientGeometry(definition);
   const frontSide = mirrored ? 'right' : 'left';
   const body = orientResilientPlanPoint(geometry.body, frontSide);
   const bathroom = orientResilientPlanPoint(geometry.bathroom, frontSide);
+  const bathroomLabels = getResilientBathroomPlanLabels(definition, frontSide);
   const rectangles = [body, bathroom];
   const margin = 32;
-  const circleRadius = 23;
+  const circleRadius = 23 * PLAN_PILOTI_RADIUS_FACTOR;
   const circleStroke = 2;
   const outlineStroke = 3;
   const paintedRadius = circleRadius + circleStroke / 2;
@@ -111,9 +119,36 @@ function ResilientPlanMiniature({pilotis, definition, mirrored}: {
       stroke='currentColor' strokeWidth={outlineStroke}/>)}
     {marker ? <rect x={marker.x - doorWidth / 2} y={marker.y - doorDepth / 2} width={doorWidth}
       height={doorDepth} fill='#d4a574' stroke='#92400e' strokeWidth={2}/> : null}
-    {supports.map(({id, piloti, x, y}) => <g key={id}>
-      <circle cx={x} cy={y} r={circleRadius} fill={piloti.isMaster ? '#d4a574' : 'white'} stroke='currentColor' strokeWidth={circleStroke}/>
-      <text x={x} y={y} textAnchor='middle' dominantBaseline='central' fontSize={18} fill='currentColor'>{formatPilotiHeight(piloti.height)}</text>
-    </g>)}
+    {supports.map(({id, piloti, x, y}) => <MiniaturePiloti key={id} id={id} piloti={piloti} x={x} y={y}
+      name={showPilotiIds ? getPilotiName(id, bathroomLabels) : undefined} radius={circleRadius} strokeWidth={circleStroke}
+      labelAbove={bathroom.depth > bathroom.width && bathroomLabels.has(id)
+        ? getBathroomPilotiPlanLabelAbove(bathroomLabels.get(id)) : undefined}/>)}
   </svg>;
+}
+
+function MiniaturePiloti({id, piloti, x, y, radius, strokeWidth, name, labelAbove}: {
+  id: string; piloti: HousePiloti; x: number; y: number; radius: number; strokeWidth: number;
+  name?: string; labelAbove?: boolean;
+}) {
+  const {sizeOffsetY, levelOffsetY, sizeFontSize, levelFontSize} = getPlanPilotiValueLayout(radius);
+  const nameFontSize = radius * .65;
+  const nameWidth = name ? nameFontSize * .69 * name.length + strokeWidth * 2 : 0;
+  const nameHeight = nameFontSize * 1.2;
+  const direction = id.startsWith('piloti_3_') || name === 'BA2' || name === 'BA4' ? -1 : 1;
+  const label = labelAbove === undefined
+    ? {left: x + direction * (radius + nameWidth / 2 + strokeWidth * 2), top: y + direction * radius * .45}
+    : getPlanPilotiNameLabelPosition({centerX: x, centerY: y, radius, nameHeight, labelAbove});
+  return <g textAnchor='middle' dominantBaseline='central' fill='currentColor'>
+    <circle cx={x} cy={y} r={radius} fill={piloti.isMaster ? PILOTI_MASTER_STYLE.fillColor : 'white'}
+      stroke='currentColor' strokeWidth={strokeWidth}/>
+    <text x={x} y={y + sizeOffsetY} fontSize={sizeFontSize}>{formatPilotiHeight(piloti.height)}</text>
+    <text x={x} y={y + levelOffsetY} fontSize={levelFontSize} fontWeight='bold' fill={PILOTI_MASTER_STYLE.strokeColor}>
+      {formatNivel(piloti.nivel)}
+    </text>
+    {name && <>
+      <rect x={label.left - nameWidth / 2} y={label.top - nameHeight / 2} width={nameWidth} height={nameHeight}
+        fill={getPlanPilotiNameBackgroundColor(id)}/>
+      <text x={label.left} y={label.top} fontSize={nameFontSize} fontWeight='bold'>{name}</text>
+    </>}
+  </g>;
 }

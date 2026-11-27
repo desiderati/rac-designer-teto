@@ -13,6 +13,7 @@ import {
 } from '@/shared/lib/resilient-plan.ts';
 import {type CanvasGroup, type CanvasObject, toCanvasObject} from '../../canvas.ts';
 import {createPilotiRect, createPilotiStripeOverlay} from '../../piloti.ts';
+import {containPlanPilotiCenter, PLAN_PILOTI_RADIUS_FACTOR} from '../../piloti-plan-label.ts';
 import {refreshTopDoorMarkerClearance} from '../../house-top-view-door-marker.ts';
 import {setCanvasGroupMyType} from '../elements/shared.ts';
 import {createHouseTopPilotis} from './house-top.strategy.ts';
@@ -91,10 +92,11 @@ function doorMarker(panel: ResilientPanel, scale: number, frontSide?: HouseSide)
 
 function planObjects(geometry: ResilientGeometry, frontSide?: HouseSide): CanvasObject[] {
   const scale = HOUSE_DEFAULTS.viewScale;
-  const footprints = [geometry.body, geometry.bathroom].map((rect, index) => {
-    const {x, z} = orientResilientPlanPoint(rect, frontSide);
+  const radius = HOUSE_DIMENSIONS.piloti.radius * scale * PLAN_PILOTI_RADIUS_FACTOR;
+  const planRectangles = [geometry.body, geometry.bathroom].map((rect) => orientResilientPlanPoint(rect, frontSide));
+  const footprints = planRectangles.map(({x, z, width, depth}, index) => {
     const object = toCanvasObject(new Rect({
-      ...plateStyle, left: x * scale, top: z * scale, width: rect.width * scale, height: rect.depth * scale,
+      ...plateStyle, left: x * scale, top: z * scale, width: width * scale, height: depth * scale,
       fill: index === 0 ? surfaceBackgroundColor : bathroomPlanBackgroundColor,
       strokeWidth: 0, originX: 'center', originY: 'center',
     }));
@@ -124,9 +126,21 @@ function planObjects(geometry: ResilientGeometry, frontSide?: HouseSide): Canvas
   const labels = getBathroomPilotiPlanLabels(projectedSupports);
   const supports = projectedSupports.map(({id, x, z}) => {
     const label = labels.get(id);
-    return {id, x: x * scale, y: z * scale, labelAbove: getBathroomPilotiPlanLabelAbove(label) ?? z > 0, label};
+    const footprint = planRectangles[label ? 1 : 0];
+    const bounds = {
+      left: (footprint.x - footprint.width / 2) * scale,
+      top: (footprint.z - footprint.depth / 2) * scale,
+      width: footprint.width * scale,
+      height: footprint.depth * scale,
+    };
+    return {
+      id,
+      ...containPlanPilotiCenter({x: x * scale, y: z * scale}, radius, bounds),
+      labelAbove: getBathroomPilotiPlanLabelAbove(label) ?? z > 0,
+      label,
+    };
   });
-  return [...footprints, ...walls, ...createHouseTopPilotis(supports, scale, HOUSE_DIMENSIONS.piloti.radius * scale)];
+  return [...footprints, ...walls, ...createHouseTopPilotis(supports, scale, radius)];
 }
 
 function elevationObjects(params: {

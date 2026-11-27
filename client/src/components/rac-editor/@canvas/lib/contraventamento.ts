@@ -59,8 +59,9 @@ function getTopViewPilotiGeometry(group: CanvasGroup, col: number, row: number) 
 
 function insertTopViewBrace(group: CanvasGroup, brace: Rect): void {
   const objects = getCanvasGroupObjects(group);
-  const firstLabel = objects.findIndex((object) => object.isPilotiNameLabel || (object.isPilotiNivelText && object.visible));
-  insertCanvasGroupObjects(group, firstLabel < 0 ? objects.length : firstLabel, [brace], {requestRender: true});
+  const firstPilotiMarker = objects.findIndex((object) =>
+    object.isPilotiCircle || object.isPilotiText || object.isPilotiNameLabel || object.isPilotiNivelText);
+  insertCanvasGroupObjects(group, firstPilotiMarker < 0 ? objects.length : firstPilotiMarker, [brace], {requestRender: true});
 }
 
 /**

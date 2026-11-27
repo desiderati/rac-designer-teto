@@ -2,6 +2,7 @@ import {Group as FabricGroup, Line, Rect} from 'fabric';
 import {HousePiloti, HouseRuntimeViewInstance, HouseSide, HouseType, HouseViewType} from '@/shared/types/house.ts';
 import {CANVAS_ELEMENT_STYLE, HOUSE_2D_STYLE} from '@/shared/config.ts';
 import {HOUSE_DIMENSIONS} from '@/shared/types/house-dimensions.ts';
+import {DEFAULT_RESILIENT_DEFINITION, getResilientGeometry} from '@/shared/types/resilient-house.ts';
 import {
   calculateRenderedDoorGeometryForTopMarker,
   calculateTopDoorMarkerBodySize,
@@ -39,6 +40,8 @@ interface ElevationViewsAutoStairsResult {
   hasChanges: boolean;
   metricsBySide: Partial<Record<HouseSide, StairMetrics>>;
 }
+
+const resilientGeometry = getResilientGeometry(DEFAULT_RESILIENT_DEFINITION);
 
 export function refreshAutoStairsInViews(params: {
   houseType: HouseType;
@@ -226,7 +229,7 @@ function refreshTopViewAutoStairs(params: {
       bodyWidth,
       bodyHeight,
       stairSpan: stairWidth,
-      axisBounds: resilient ? resolvePlanSupportAxisBounds(group, doorSide, bodyCenter) : undefined,
+      axisBounds: resilient ? resolveResilientSupportAxisBounds(doorSide, bodyWidth, bodyHeight) : undefined,
       stairCenter:
         doorSide === 'left' || doorSide === 'right'
           ? Number(placement.targetTop ?? 0)
@@ -275,17 +278,16 @@ function refreshTopViewAutoStairs(params: {
   return hasChanges;
 }
 
-function resolvePlanSupportAxisBounds(group: CanvasGroup, side: HouseSide, bodyCenter: {x: number; y: number}) {
+function resolveResilientSupportAxisBounds(side: HouseSide, bodyWidth: number, bodyHeight: number) {
   const ids = resolveAxisCornerIds({side, reverseAxis: false});
-  const objects = getCanvasGroupObjects(group);
-  const left = objects.find((object) => object.isPilotiCircle && object.pilotiId === ids.leftId);
-  const right = objects.find((object) => object.isPilotiCircle && object.pilotiId === ids.rightId);
+  // Os apoios da casa principal são fixos em todas as configurações.
+  const left = resilientGeometry.supports.find(({id}) => id === ids.leftId);
+  const right = resilientGeometry.supports.find(({id}) => id === ids.rightId);
   if (!left || !right) return undefined;
-  const axis = side === 'left' || side === 'right' ? 'y' : 'x';
-  return {
-    left: left.getRelativeCenterPoint()[axis] - bodyCenter[axis],
-    right: right.getRelativeCenterPoint()[axis] - bodyCenter[axis],
-  };
+  const vertical = side === 'left' || side === 'right';
+  const axis = vertical ? 'z' : 'x';
+  const scale = vertical ? bodyHeight / resilientGeometry.body.depth : bodyWidth / resilientGeometry.body.width;
+  return {left: left[axis] * scale, right: right[axis] * scale};
 }
 
 function removeAutoStairsFromGroup(group: CanvasGroup): boolean {

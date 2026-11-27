@@ -1,5 +1,6 @@
-import {useEffect, useMemo, useRef, useState, type ReactNode} from 'react';
+import {useContext, useEffect, useMemo, useRef, useState, type ReactNode} from 'react';
 import {PanelsTopLeft, LoaderCircle, Menu, RotateCw, X} from 'lucide-react';
+import {EditorPortsContext} from '@/bootstrap/editor-bootstrap.ts';
 import {HoverCard, HoverCardContent, HoverCardTrigger} from '@/components/ui/hover-card.tsx';
 import {ModalFrame} from '@/components/ui/ModalFrame.tsx';
 import {usePersistFn} from '@/hooks/usePersistFn.ts';
@@ -35,10 +36,13 @@ export function HousePhotoPreviewTrigger({
   guidedTourId,
 }: HousePhotoPreviewTriggerProps) {
   const [dialogOpen, setDialogOpen] = useState(false);
+  const settingsPort = useContext(EditorPortsContext)?.settingsPort;
+  const showPilotiLabelsOnTopView = settingsPort?.getSettings?.().showPilotiLabelsOnTopView;
   const previewIdentity = useMemo(() => ({
     houseId: house.id, document: house.drawingDocument, updatedAt: house.updatedAt, version: house.version,
+    showPilotiLabelsOnTopView,
   }),
-    [house.id, house.updatedAt, house.version, house.drawingDocument]);
+    [house.id, house.updatedAt, house.version, house.drawingDocument, showPilotiLabelsOnTopView]);
   const [preview, setPreview] = useState({identity: previewIdentity, imageDataUrl: null as string | null, isLoading: false, loadError: false});
   const previewRequests = useRef({generation: 0});
   const [actionMenuOpen, setActionMenuOpen] = useState(false);
@@ -63,7 +67,7 @@ export function HousePhotoPreviewTrigger({
     const generation = ++previewRequests.current.generation;
     setPreview({identity: previewIdentity, imageDataUrl: null, isLoading: true, loadError: false});
     try {
-      const result = await renderHouseDrawingCanvasImageDataUrl(house);
+      const result = await renderHouseDrawingCanvasImageDataUrl(house, {showPilotiLabelsOnTopView});
       if (previewRequests.current.generation === generation) {
         setPreview({identity: previewIdentity, imageDataUrl: result.imageDataUrl, isLoading: false, loadError: false});
       }

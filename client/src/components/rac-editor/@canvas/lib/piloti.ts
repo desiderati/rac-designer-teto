@@ -1,7 +1,6 @@
 import {Canvas as FabricCanvas, Path, Polygon, Polyline, Rect} from 'fabric';
 import {DEFAULT_HOUSE_PILOTI} from '@/shared/types/house.ts';
 import {
-  PILOTI_CORNER_IDS,
   PILOTI_MASTER_STYLE,
   PILOTI_STYLE,
   PILOTI_VISUAL_FEEDBACK_COLORS
@@ -319,11 +318,6 @@ export function updatePilotiMaster(
           obj.set('strokeWidth', obj.isPilotiRect ? PILOTI_STYLE.strokeWidth : PILOTI_STYLE.strokeWidthTopView);
           obj.set('strokeUniform', true);
         }
-        // Keep nivel text visible for corner pilotis even when losing master status
-        if (obj.isPilotiNivelText && !PILOTI_CORNER_IDS.includes(obj.pilotiId)) {
-          obj.set('text', '');
-          obj.set('visible', false);
-        }
       }
     });
   }
@@ -352,7 +346,6 @@ export function updatePilotiMaster(
       if (obj.isPilotiNivelText) {
         setPlanPilotiNivelLabel(obj, nivel, {
           circle: objects.find((object) => object.pilotiId === pilotiId && object.isPilotiCircle),
-          nameLabel: objects.find((object) => object.pilotiId === pilotiId && object.isPilotiNameLabel),
         });
       }
     }

@@ -59,7 +59,7 @@ describe('SettingsModal.tsx', () => {
       'Permitir a definição das alturas dos pilotis ao inserir uma casa',
     )).not.toBeChecked();
     expect(screen.getByLabelText('Mostrar escada na vista planta')).not.toBeChecked();
-    expect(screen.getByLabelText('Mostrar labels dos pilotis na vista planta')).toBeChecked();
+    expect(screen.getByLabelText('Mostrar IDs dos pilotis na vista planta')).toBeChecked();
     expect(screen.getByLabelText('Mostrar rótulos nos menus laterais do canvas')).toBeChecked();
   });
 
@@ -84,11 +84,11 @@ describe('SettingsModal.tsx', () => {
     expect(screen.queryByText(/Desative para preservar alturas/i)).not.toBeInTheDocument();
   });
 
-  it('permite configurar a visibilidade das labels dos pilotis na vista planta', async () => {
+  it('permite configurar a visibilidade dos IDs dos pilotis na vista planta', async () => {
     const user = userEvent.setup();
     const {updateSetting} = renderSettingsModal();
 
-    await user.click(screen.getByLabelText('Mostrar labels dos pilotis na vista planta'));
+    await user.click(screen.getByLabelText('Mostrar IDs dos pilotis na vista planta'));
     await user.click(screen.getByRole('button', {name: 'Confirmar'}));
 
     expect(updateSetting).toHaveBeenCalledWith('showPilotiLabelsOnTopView', false);

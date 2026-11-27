@@ -130,8 +130,8 @@ não pode ser usada como área visível para esse cálculo.
     - A superfície editável do desenho deve ter quinas arredondadas e recortar seu conteúdo dentro desse limite.
 
 2. Identificação de pilotis na planta
-    - A planta deve exibir por padrão o código de todos os 12 pilotis.
-    - A exibição desses códigos pode ser ativada ou desativada na modal de configurações do editor.
+    - A planta exibe por padrão os IDs dos pilotis da casa e do banheiro quando houver.
+    - Tamanho, nível e visibilidade dos IDs seguem as [regras da planta](BUS-003-vistas-por-tipo.md).
     - Os pilotis das linhas `A*` e `B*` exibem o código abaixo do círculo.
     - Os pilotis da linha `C*` exibem o código acima do círculo.
     - A identificação não deve ser selecionável nem interferir na edição de altura, nível, mestre ou contraventamento.

@@ -8,9 +8,10 @@ import {
   getHouse3DViewerPreferencesStorageKey,
   readHouse3DViewerPreferences,
 } from '@/components/rac-editor/@viewer-3d/lib/viewer-preferences.ts';
+import {APP_SETTINGS_DEFAULTS} from '@/shared/config.ts';
 
 // Incrementar quando o layout, os textos fixos ou a captura do PDF mudarem.
-const RAC_PDF_CACHE_VERSION = 15;
+const RAC_PDF_CACHE_VERSION = 16;
 
 interface CachedRacPdf {
   fingerprint: string;
@@ -30,7 +31,11 @@ function cacheKey(constructionSite: ConstructionSiteState, houseId: string): str
 }
 
 /** Projeção das entradas efetivamente consumidas pelo relatório e pelas duas capturas. */
-export function getRacPdfFingerprint(constructionSite: ConstructionSiteState, houseId: string): string | null {
+export function getRacPdfFingerprint(
+  constructionSite: ConstructionSiteState,
+  houseId: string,
+  showPilotiLabelsOnTopView: boolean = APP_SETTINGS_DEFAULTS.showPilotiLabelsOnTopView,
+): string | null {
   const house = constructionSite.houses.find((entry) => entry.id === houseId && entry.status !== 'archived');
   if (!house) return null;
 
@@ -45,6 +50,7 @@ export function getRacPdfFingerprint(constructionSite: ConstructionSiteState, ho
 
   return stableStringify({
     cacheVersion: RAC_PDF_CACHE_VERSION,
+    showPilotiLabelsOnTopView,
     constructionSiteId: constructionSite.constructionSite.id,
     houseId: house.id,
     constructionCode: constructionSite.constructionSite.externalCode,

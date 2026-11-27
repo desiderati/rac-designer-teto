@@ -4,7 +4,7 @@ import {createHouseTop} from './house-top.strategy.ts';
 import {createResilientHouseView} from './resilient-house.strategy.ts';
 import type {CanvasObject} from '../../canvas.ts';
 import {updatePilotiHeight, updatePilotiMaster} from '../../piloti.ts';
-import {HOUSE_2D_STYLE} from '@/shared/config.ts';
+import {HOUSE_2D_STYLE, HOUSE_DEFAULTS, PILOTI_MASTER_STYLE} from '@/shared/config.ts';
 import {applyPilotiDataToGroup} from '@/components/rac-editor/@canvas/lib/piloti-visual.ts';
 import {applyFieldAnalysisContraventamentos} from '@/components/rac-editor/@canvas/lib/field-analysis-contraventamentos.ts';
 import {styleFieldAnalysisPilotis} from '@/components/rac-editor/@canvas/lib/field-analysis-preview-style.ts';
@@ -91,26 +91,37 @@ describe('house-top.strategy.ts', () => {
     },
   ];
 
-  it.each(floorPlans)('posiciona os níveis logo após A1/A4 e antes de C1/C4 na planta $model', ({create}) => {
+  it.each(floorPlans)('posiciona altura e nível dentro de todos os pilotis da planta $model', ({create}) => {
     const group = create();
     const assertPlacement = (expectedNivel: string) => {
       const objects = group.getCanvasObjects();
-      const body = objects.find(({isHouseBody}) => isHouseBody)!.getBoundingRect();
       const levels = objects.filter(({isPilotiNivelText, visible}) => isPilotiNivelText && visible);
-      expect(levels).toHaveLength(4);
+      expect(levels).toHaveLength(objects.filter(({isPilotiCircle}) => isPilotiCircle).length);
       for (const level of levels) {
-        const name = objects.find(({isPilotiNameLabel, pilotiId}) => isPilotiNameLabel && pilotiId === level.pilotiId)!;
-        const direction = name.text?.startsWith('A') ? 1 : -1;
-        const distance = (level.top - name.top) * direction;
-        expect(level.left).toBeCloseTo(name.left);
-        expect(distance).toBeCloseTo((name.height + level.height) / 2 + level.height * .2);
-        const bounds = level.getBoundingRect();
-        expect(bounds.left).toBeGreaterThan(body.left);
-        expect(bounds.left + bounds.width).toBeLessThan(body.left + body.width);
-        expect(bounds.top).toBeGreaterThan(body.top);
-        expect(bounds.top + bounds.height).toBeLessThan(body.top + body.height);
+        const circle = objects.find(({isPilotiCircle, pilotiId}) => isPilotiCircle && pilotiId === level.pilotiId)!;
+        const size = objects.find(({isPilotiText, pilotiId}) => isPilotiText && pilotiId === level.pilotiId)!;
+        const footprint = objects.find((object) => level.pilotiId?.startsWith('bathroom_')
+          ? object.isResilientBathroomFootprint : object.isHouseBody)!.getBoundingRect();
+        const radius = Number(circle.radius);
+        expect(radius).toBeCloseTo(HOUSE_DEFAULTS.pilotiRadius * HOUSE_DEFAULTS.viewScale * 1.24);
+        expect(level.left).toBeCloseTo(circle.left);
+        expect(size.left).toBeCloseTo(circle.left);
+        expect(size.top).toBeCloseTo(circle.top - .34 * radius);
+        expect(level.top).toBeCloseTo(circle.top + .39 * radius);
+        expect((level as CanvasObject & {fontSize: number}).fontSize).toBeCloseTo(5.3 * .6875);
+        expect(level.fill).toBe(PILOTI_MASTER_STYLE.strokeColor);
+        expect(level.text).toMatch(/^\d+,\d{2}$/);
+        const bounds = circle.getBoundingRect();
+        expect(bounds.left).toBeGreaterThan(footprint.left);
+        expect(bounds.left + bounds.width).toBeLessThan(footprint.left + footprint.width);
+        expect(bounds.top).toBeGreaterThan(footprint.top);
+        expect(bounds.top + bounds.height).toBeLessThan(footprint.top + footprint.height);
+        for (const value of [size, level]) {
+          expect(value.top - value.height / 2).toBeGreaterThan(circle.top - radius);
+          expect(value.top + value.height / 2).toBeLessThan(circle.top + radius);
+        }
       }
-      expect(levels.find(({pilotiId}) => pilotiId === 'piloti_0_0')?.text).toBe(`Nível = ${expectedNivel}`);
+      expect(levels.find(({pilotiId}) => pilotiId === 'piloti_0_0')?.text).toBe(expectedNivel);
     };
     assertPlacement('0,20');
     const legacyLevel = group.getCanvasObjects().find(({isPilotiNivelText, pilotiId}) =>
@@ -135,14 +146,20 @@ describe('house-top.strategy.ts', () => {
       ]);
       const objects = group.getCanvasObjects();
       expect(objects.filter(({isContraventamento}) => isContraventamento)).toHaveLength(2);
+      const firstBrace = objects.findIndex(({isContraventamento}) => isContraventamento);
       const lastBrace = objects.map(({isContraventamento}) => isContraventamento).lastIndexOf(true);
-      const labels = objects.filter(({isPilotiNameLabel, isPilotiNivelText, visible}) =>
-        visible && (isPilotiNameLabel || isPilotiNivelText));
-      expect(labels).toHaveLength(objects.filter(({isPilotiCircle}) => isPilotiCircle).length + 4);
+      expect(objects.slice(firstBrace).some(({isPilotiHitArea}) => isPilotiHitArea)).toBe(false);
+      const labels = objects.filter(({isPilotiNameLabel, visible}) => visible && isPilotiNameLabel);
+      expect(labels).toHaveLength(objects.filter(({isPilotiCircle}) => isPilotiCircle).length);
       for (const label of labels) {
         expect(label.backgroundColor).toBe(label.pilotiId?.startsWith('bathroom_')
           ? HOUSE_2D_STYLE.bathroomPlanBackgroundColor : HOUSE_2D_STYLE.surfaceBackgroundColor);
-        expect(objects.indexOf(label)).toBeGreaterThan(lastBrace);
+      }
+      const markers = objects.filter(({isPilotiCircle, isPilotiText, isPilotiNivelText, isPilotiNameLabel, visible}) =>
+        visible && (isPilotiCircle || isPilotiText || isPilotiNivelText || isPilotiNameLabel));
+      expect(markers).toHaveLength(labels.length * 4);
+      for (const marker of markers) {
+        expect(objects.indexOf(marker)).toBeGreaterThan(lastBrace);
       }
     }
   });

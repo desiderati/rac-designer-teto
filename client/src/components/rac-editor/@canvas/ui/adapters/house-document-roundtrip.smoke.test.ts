@@ -7,7 +7,8 @@ import {createFabricCanvasDocumentPort} from './fabric-canvas-document-port.ts';
 import {EditorHouseVisualRuntime} from '@/components/rac-editor/lib/editor-house-visual-runtime.ts';
 import {createHouse3DProjectionFromCanvasHouse} from '@/components/rac-editor/@canvas/lib/house-3d-projection.ts';
 import {normalizeHouseDrawingViewer3D, type HouseDrawingCanvasDocument} from '@/shared/types/house-drawing-document.ts';
-import {HOUSE_2D_STYLE, PILOTI_CORNER_ID, PILOTI_CORNER_IDS} from '@/shared/config.ts';
+import {HOUSE_2D_STYLE, PILOTI_CORNER_IDS, PILOTI_MASTER_STYLE} from '@/shared/config.ts';
+import {getPlanPilotiValueLayout, PLAN_PILOTI_RADIUS_FACTOR} from '../../lib/piloti-plan-label.ts';
 import type {HouseState} from '@/shared/types/house.ts';
 import {DEFAULT_RESILIENT_DEFINITION, getResilientGeometry} from '@/shared/types/resilient-house.ts';
 import {DEFAULT_HOUSE_PILOTI} from '@/shared/types/house.ts';
@@ -27,13 +28,26 @@ it('restaura os IDs e níveis acima do contraventamento ao carregar somente o do
       id: 'brace', kind: 'rect', shape: 'rect', geometry: {left: -100, top: 0, width: 4, height: 90},
       metadata: {isContraventamento: true},
     });
+    const legacyCornerRadii = new Map<string, number>();
+    const intermediateId = 'piloti_1_0';
     for (const child of children) {
       if (child.metadata?.isPilotiNameLabel && child.style) delete child.style.backgroundColor;
       const id = child.metadata?.pilotiId;
-      if (child.metadata?.isPilotiNivelText !== true || typeof id !== 'string' || !PILOTI_CORNER_IDS.includes(id)) continue;
-      child.text = 'Nível = 0,45';
-      child.geometry = {...child.geometry, left: 0, top: id.endsWith('_0') ? -200 : 200};
+      if (typeof id !== 'string') continue;
+      if (child.metadata?.isPilotiCircle && id === intermediateId) child.metadata.pilotiNivel = .82;
+      if (!PILOTI_CORNER_IDS.includes(id)) continue;
+      if (child.metadata?.isPilotiCircle && child.geometry?.radius) {
+        const radius = child.geometry.radius / PLAN_PILOTI_RADIUS_FACTOR;
+        child.geometry = {...child.geometry, radius, width: radius * 2, height: radius * 2};
+        delete child.metadata.pilotiNivel;
+        legacyCornerRadii.set(id, radius);
+      }
+      if (child.metadata?.isPilotiNivelText) {
+        child.text = 'Nível = 0,45';
+        child.geometry = {...child.geometry, left: 0, top: id.endsWith('_0') ? -200 : 200};
+      }
     }
+    saved.objects[0].children = children.filter(({metadata}) => !(metadata?.pilotiId === intermediateId && metadata?.isPilotiNivelText));
     const body = (group: CanvasGroup) => getCanvasGroupObjects(group).find((object) => object.isHouseBody)!;
     const originalCenter = body(plant).getCenterPoint();
     expect(await port.loadCanvasDocument(saved)).toBe(true);
@@ -51,15 +65,27 @@ it('restaura os IDs e níveis acima do contraventamento ao carregar somente o do
       expect(objects.indexOf(name)).toBeGreaterThan(braceIndex);
     }
     for (const id of PILOTI_CORNER_IDS) {
-      const name = objects.find((object) => object.pilotiId === id && object.isPilotiNameLabel)!;
+      const circle = objects.find((object) => object.pilotiId === id && object.isPilotiCircle)!;
+      const size = objects.find((object) => object.pilotiId === id && object.isPilotiText)!;
       const level = objects.find((object) => object.pilotiId === id && object.isPilotiNivelText)!;
-      const isTop = id === PILOTI_CORNER_ID.topLeft || id === PILOTI_CORNER_ID.topRight;
-      expect(level).toMatchObject({text: 'Nível = 0,45', visible: true});
-      expect(objects.indexOf(level)).toBeGreaterThan(braceIndex);
-      expect(level.left).toBeCloseTo(name.left);
-      const gap = (level.top - name.top) * (isTop ? 1 : -1) - (level.height + name.height) / 2;
-      expect(gap).toBeGreaterThan(0);
+      expect(circle.radius).toBeCloseTo(legacyCornerRadii.get(id)! * PLAN_PILOTI_RADIUS_FACTOR);
+      const layout = getPlanPilotiValueLayout(circle.radius!);
+      expect(level).toMatchObject({text: '0,45', visible: true, fill: PILOTI_MASTER_STYLE.strokeColor, fontSize: layout.levelFontSize});
+      expect(size).toMatchObject({text: '1,0', visible: true, fontSize: layout.sizeFontSize});
+      expect(level.left).toBeCloseTo(circle.left);
+      expect(level.top).toBeCloseTo(circle.top + layout.levelOffsetY);
+      expect(size.top).toBeCloseTo(circle.top + layout.sizeOffsetY);
+      expect(objects.indexOf(circle)).toBeGreaterThan(braceIndex);
+      expect(objects.indexOf(size)).toBeGreaterThan(objects.indexOf(circle));
+      expect(objects.indexOf(level)).toBeGreaterThan(objects.indexOf(circle));
     }
+    expect(objects.find(({pilotiId, isPilotiNivelText}) => pilotiId === intermediateId && isPilotiNivelText)?.text).toBe('0,82');
+
+    const radiusById = (group: CanvasGroup) => getCanvasGroupObjects(group).filter(({isPilotiCircle}) => isPilotiCircle)
+      .map(({pilotiId, radius}) => [pilotiId, radius]);
+    const reSerialized = port.exportCanvasDocument()!;
+    expect(await port.loadCanvasDocument(reSerialized)).toBe(true);
+    expect(radiusById(toCanvasGroup(canvas.getObjects()[0])!)).toEqual(radiusById(restored));
   } finally {
     await canvas.dispose();
   }
@@ -96,9 +122,51 @@ it('renderiza o fundo do ID sobre a viga na captura 2D de contingência do PDF',
     await expect(createFabricCanvasDocumentPort(canvas).exportSafeImageDataUrl()).resolves.toMatch(/^data:image\/png/);
     expect(fabricExport).toHaveBeenCalledTimes(2);
     expect(pixels).toEqual([[255, 255, 255, 255], [184, 129, 73, 255]]);
+    await expect(createFabricCanvasDocumentPort(canvas).exportSafeImageDataUrl({showPilotiLabelsOnTopView: false})).resolves.toMatch(/^data:image\/png/);
+    expect(pixels).toEqual([[184, 129, 73, 255], [184, 129, 73, 255]]);
+    expect(label.visible).toBe(true);
   } finally {
     warn.mockRestore();
     fallbackExport.mockRestore();
+    fabricExport.mockRestore();
+    await canvas.dispose();
+  }
+});
+
+it('mantém tamanho e nível do piloti na captura 2D com IDs ocultos', async () => {
+  const canvas = new Canvas(document.createElement('canvas'), {width: 500, height: 400});
+  const plant = createHouseTop(canvas);
+  canvas.add(plant);
+  const objects = getCanvasGroupObjects(plant);
+  const circle = objects.find(({pilotiId, isPilotiCircle}) => pilotiId === 'piloti_0_0' && isPilotiCircle)!;
+  circle.pilotiHeight = 2.2;
+  circle.pilotiNivel = .87;
+  const fabricExport = vi.spyOn(Canvas.prototype, 'toDataURL').mockImplementation(() => {
+    throw new DOMException('A captura Fabric indisponível neste teste.', 'SecurityError');
+  });
+  const contextPrototype = Object.getPrototypeOf(document.createElement('canvas').getContext('2d')!);
+  const fillText = vi.spyOn(contextPrototype, 'fillText');
+  const toDataURL = HTMLCanvasElement.prototype.toDataURL;
+  let paintedText: unknown[] = [];
+  const fallbackExport = vi.spyOn(HTMLCanvasElement.prototype, 'toDataURL')
+    .mockImplementation(function(this: HTMLCanvasElement, ...args) {
+      const context = this.getContext('2d');
+      paintedText = fillText.mock.calls.filter((_, index) => fillText.mock.contexts[index] === context).map(([text]) => text);
+      return toDataURL.apply(this, args);
+    });
+  const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+  try {
+    const port = createFabricCanvasDocumentPort(canvas);
+    await expect(port.exportSafeImageDataUrl({showPilotiLabelsOnTopView: false})).resolves.toMatch(/^data:image\/png/);
+    expect(paintedText).toEqual(expect.arrayContaining(['2,2', '0,87']));
+    expect(paintedText).not.toContain('A1');
+    expect(paintedText).not.toContain('Nível = 0,87');
+    await expect(port.exportSafeImageDataUrl({showPilotiLabelsOnTopView: true})).resolves.toMatch(/^data:image\/png/);
+    expect(paintedText).toEqual(expect.arrayContaining(['A1', '2,2', '0,87']));
+  } finally {
+    warn.mockRestore();
+    fallbackExport.mockRestore();
+    fillText.mockRestore();
     fabricExport.mockRestore();
     await canvas.dispose();
   }

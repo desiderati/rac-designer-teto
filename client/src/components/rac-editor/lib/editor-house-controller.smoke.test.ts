@@ -294,7 +294,7 @@ describe('editor house controller', () => {
     const nivelText = createMockObject({
       pilotiId: 'piloti_0_0',
       isPilotiNivelText: true,
-      text: 'Nível = 0,20',
+      text: '0,20',
     });
     objects.push(circle, heightText, nivelText);
 
@@ -304,7 +304,7 @@ describe('editor house controller', () => {
     expect(circle.pilotiHeight).toBe(1.5);
     expect(circle.pilotiNivel).toBe(0.5);
     expect(heightText.text).toBe('1,5');
-    expect(nivelText.text).toBe('Nível = 0,50');
+    expect(nivelText.text).toBe('0,50');
   });
 
   it('notifies subscribers when the family name changes', () => {

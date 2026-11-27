@@ -6,6 +6,7 @@ import {Canvas as FabricCanvas} from 'fabric';
 import type {PersistedHouseRecord} from '@/shared/types/construction-site.ts';
 import {CANVAS_STYLE} from '@/shared/config.ts';
 import {CANVAS_HEIGHT, CANVAS_WIDTH} from '@/shared/constants.ts';
+import type {CanvasImageExportOptions} from '@/components/rac-editor/@canvas/ports/CanvasDocumentPort.ts';
 import {
   createFabricCanvasDocumentPort,
   sanitizeCanvasDocumentForSafeExport,
@@ -28,7 +29,7 @@ function fingerprint(value: string): string {
   return (hash >>> 0).toString(16);
 }
 
-function getHouseDrawingImageCacheKey(house: PersistedHouseRecord): string {
+function getHouseDrawingImageCacheKey(house: PersistedHouseRecord, options?: CanvasImageExportOptions): string {
   return [
     house.id,
     house.version,
@@ -37,6 +38,7 @@ function getHouseDrawingImageCacheKey(house: PersistedHouseRecord): string {
     house.drawingDocument.canvas.schemaVersion,
     fingerprint(JSON.stringify(house.drawingDocument.canvas)),
     fingerprint(JSON.stringify(house.drawingDocument.house ?? null)),
+    options?.showPilotiLabelsOnTopView,
   ].join(':');
 }
 
@@ -44,12 +46,12 @@ export function clearHouseDrawingCanvasImageCache(): void {
   houseDrawingImageCache.clear();
 }
 
-export async function renderHouseDrawingCanvasImageDataUrl(house: PersistedHouseRecord): Promise<HouseDrawingCanvasImageCapture> {
-  const cacheKey = getHouseDrawingImageCacheKey(house);
+export async function renderHouseDrawingCanvasImageDataUrl(house: PersistedHouseRecord, options?: CanvasImageExportOptions): Promise<HouseDrawingCanvasImageCapture> {
+  const cacheKey = getHouseDrawingImageCacheKey(house, options);
   const cached = houseDrawingImageCache.get(cacheKey);
   if (cached) return cached;
 
-  const rendering = renderHouseDrawingCanvasImageDataUrlUncached(house).then(
+  const rendering = renderHouseDrawingCanvasImageDataUrlUncached(house, options).then(
     (capture) => {
       if (capture.hasOmittedRasterSources && houseDrawingImageCache.get(cacheKey) === rendering) {
         houseDrawingImageCache.delete(cacheKey);
@@ -71,7 +73,7 @@ export async function renderHouseDrawingCanvasImageDataUrl(house: PersistedHouse
   return rendering;
 }
 
-async function renderHouseDrawingCanvasImageDataUrlUncached(house: PersistedHouseRecord): Promise<HouseDrawingCanvasImageCapture> {
+async function renderHouseDrawingCanvasImageDataUrlUncached(house: PersistedHouseRecord, options?: CanvasImageExportOptions): Promise<HouseDrawingCanvasImageCapture> {
   const canvasElement = document.createElement('canvas');
   canvasElement.width = CANVAS_WIDTH;
   canvasElement.height = CANVAS_HEIGHT;
@@ -120,10 +122,10 @@ async function renderHouseDrawingCanvasImageDataUrlUncached(house: PersistedHous
     }
 
     const capture = port.exportSafeImageDataUrlWithStatus
-      ? await port.exportSafeImageDataUrlWithStatus()
+      ? await port.exportSafeImageDataUrlWithStatus(options)
       : {imageDataUrl: port.exportSafeImageDataUrl
-        ? await port.exportSafeImageDataUrl()
-        : port.exportImageDataUrl(), hasOmittedRasterSources: false};
+        ? await port.exportSafeImageDataUrl(options)
+        : port.exportImageDataUrl(options), hasOmittedRasterSources: false};
     if (!capture.imageDataUrl) {
       throw new Error('Não foi possível capturar a imagem do canvas.');
     }

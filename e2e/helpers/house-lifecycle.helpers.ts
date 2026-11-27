@@ -18,6 +18,28 @@ export async function expectViews(page: Page, expected: string[]) {
   }).toEqual([...expected].sort());
 }
 
+export async function expectReadableViewLabels(page: Page, elevationCount: number) {
+  const labels = await page.evaluate(() => {
+    const house = (window as DebugWindow).__racDebug?.getHouse();
+    if (!house) throw new Error('Casa ausente');
+    const markers = (group: CanvasGroup) => group.getCanvasObjects()
+      .filter(object => object.isHouseViewReferenceMarker && object.visible !== false);
+    const fontSizes = (objects: CanvasObject[]) => objects.flatMap((object) => {
+      const {fontSize} = object as CanvasObject & {fontSize?: number};
+      return typeof fontSize === 'number' ? [fontSize * object.getObjectScaling().y] : [];
+    });
+    const {top, ...elevations} = house.views;
+    return {
+      elevation: Object.values(elevations).flat().flatMap(({group}) => fontSizes(markers(group))),
+      plan: top.flatMap(({group}) => markers(group).flatMap(marker => fontSizes(marker.getObjects?.() ?? []))),
+    };
+  });
+  expect(labels.elevation).toHaveLength(elevationCount);
+  expect(labels.plan).toHaveLength(elevationCount);
+  for (const size of labels.elevation) expect(size).toBeGreaterThanOrEqual(14);
+  for (const size of labels.plan) expect(size).toBeCloseTo(5.25, 2);
+}
+
 export async function saveAndReloadHouse(page: Page, expected: string[]) {
   const before = await readViewLayout(page);
   // O editor salva automaticamente. Esperar o documento efetivo evita reload durante debounce.
@@ -68,9 +90,16 @@ export async function expectPlantAnnotations(page: Page, side: HouseSide, expect
     return {
       halfWidth: body.width * body.scaleX / 2, halfHeight: body.height * body.scaleY / 2,
       pilotis: objects!.filter(object => object.isPilotiCircle).length,
-      doors: objects!.filter(object => object.doorMarkerSide && object.visible).map(object => ({
-        side: object.doorMarkerSide, x: object.left - center.x, y: object.top - center.y,
-      })),
+      doors: objects!.filter(object => object.doorMarkerSide && object.visible).map((object) => {
+        const side = object.doorMarkerSide;
+        const horizontal = side === 'top' || side === 'bottom';
+        const outward = side === 'top' || side === 'left' ? -1 : 1;
+        const frame = object.getObjects?.().find(child => child.type === 'rect');
+        if (!frame) throw new Error('Moldura do marcador da porta ausente');
+        const position = horizontal ? object.top - center.y : object.left - center.x;
+        const halfThickness = (horizontal ? frame.height : frame.width) / 2;
+        return {side, innerEdge: position - outward * halfThickness};
+      }),
       markers: objects!.filter(object => object.isHouseViewReferenceMarker && object.visible).map(object => ({
         side: object.houseViewReferenceMarkerSide, x: object.left - center.x, y: object.top - center.y,
       })),
@@ -81,7 +110,7 @@ export async function expectPlantAnnotations(page: Page, side: HouseSide, expect
   const door = geometry.doors[0];
   expect(door.side).toBe(side);
   const horizontal = side === 'top' || side === 'bottom';
-  expect(horizontal ? door.y : door.x).toBeCloseTo(
+  expect(door.innerEdge).toBeCloseTo(
     (side === 'top' || side === 'left' ? -1 : 1) * (horizontal ? geometry.halfHeight : geometry.halfWidth), 2);
   expect(geometry.markers.map(marker => marker.side).sort()).toEqual([...expectedSides].sort());
   for (const marker of geometry.markers) {

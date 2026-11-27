@@ -2,6 +2,10 @@ import type {HouseDrawingCanvasDocument} from '@/shared/types/house-drawing-docu
 import type {HouseState} from '@/shared/types/house.ts';
 import type {FieldContraventamentoDefinition} from '@/shared/types/house-field-analysis.ts';
 
+export interface CanvasImageExportOptions {
+  showPilotiLabelsOnTopView?: boolean;
+}
+
 /**
  * Porta documental do canvas.
  *
@@ -31,7 +35,7 @@ export interface CanvasDocumentPort {
    *
    * Retorna `null` quando a implementação visual não consegue gerar imagem.
    */
-  exportImageDataUrl(): string | null;
+  exportImageDataUrl(options?: CanvasImageExportOptions): string | null;
 
   /**
    * Exporta a imagem a partir de um canvas Fabric descartável.
@@ -39,10 +43,10 @@ export interface CanvasDocumentPort {
    * A implementação deve reidratar o documento antes da primeira renderização
    * para que uma imagem externa irrecuperável não contamine o canvas editado.
    */
-  exportSafeImageDataUrl?(): Promise<string | null>;
+  exportSafeImageDataUrl?(options?: CanvasImageExportOptions): Promise<string | null>;
 
   /** Informa se a captura segura precisou omitir alguma imagem ou textura. */
-  exportSafeImageDataUrlWithStatus?(): Promise<{
+  exportSafeImageDataUrlWithStatus?(options?: CanvasImageExportOptions): Promise<{
     imageDataUrl: string | null;
     hasOmittedRasterSources: boolean;
   }>;

@@ -13,6 +13,7 @@ import type {ConstructionSiteState, PersistedHouseRecord} from '@/shared/types/c
 import type {CanvasDocumentHandle} from '@/components/rac-editor/@canvas/ports/CanvasDocumentHandle.ts';
 import type {CanvasHistoryHandle} from '@/components/rac-editor/@canvas/ports/CanvasHistoryHandle.ts';
 import type {HouseState} from '@/shared/types/house.ts';
+import {APP_SETTINGS_DEFAULTS} from '@/shared/config.ts';
 import {
   HOUSE_DRAWING_CANVAS_SCHEMA_VERSION,
   HOUSE_DRAWING_DOCUMENT_SCHEMA_VERSION,
@@ -756,9 +757,12 @@ describe('useConstructionSiteManagementController.ts', () => {
       constructionSite,
       JSZip: controllerMocks.JSZip,
       jsPDF: controllerMocks.jsPDF,
-      renderCanvasImageDataUrl: controllerMocks.renderHouseDrawingCanvasImageDataUrl,
+      showPilotiLabelsOnTopView: false,
+      renderCanvasImageDataUrl: expect.any(Function),
       renderHouse3DImageDataUrl: expect.any(Function),
     });
+    await controllerMocks.buildRacPdfZipExport.mock.calls[0][0].renderCanvasImageDataUrl(constructionSite.houses[0]);
+    expect(controllerMocks.renderHouseDrawingCanvasImageDataUrl).toHaveBeenCalledWith(constructionSite.houses[0], {showPilotiLabelsOnTopView: false});
     expect(controllerMocks.downloadBlob).toHaveBeenCalledWith(blob, 'RACS-CC2603.zip');
     expect(constructionSiteManagementPort.markHouseRacPrinted.mock.calls).toEqual([
       ['house_draft'],
@@ -801,9 +805,12 @@ describe('useConstructionSiteManagementController.ts', () => {
       constructionSite,
       houseId: 'house_draft',
       jsPDF: controllerMocks.jsPDF,
-      renderCanvasImageDataUrl: controllerMocks.renderHouseDrawingCanvasImageDataUrl,
+      showPilotiLabelsOnTopView: false,
+      renderCanvasImageDataUrl: expect.any(Function),
       renderHouse3DImageDataUrl: expect.any(Function),
     });
+    await controllerMocks.buildRacPdfHouseExport.mock.calls[0][0].renderCanvasImageDataUrl(constructionSite.houses[0]);
+    expect(controllerMocks.renderHouseDrawingCanvasImageDataUrl).toHaveBeenCalledWith(constructionSite.houses[0], {showPilotiLabelsOnTopView: false});
     expect(controllerMocks.downloadBlob).toHaveBeenCalledWith(blob, 'RAC-CC2603-FAMILIA-RASCUNHO.pdf');
     expect(constructionSiteManagementPort.markHouseRacPrinted).toHaveBeenCalledWith('house_draft');
     expect(controllerMocks.toast.warning).not.toHaveBeenCalled();
@@ -1021,7 +1028,10 @@ function createEditorPorts(overrides: Partial<EditorPorts>): EditorPorts {
       importHouseDrawingDocument: vi.fn(),
     },
     constructionSiteManagementPort: createConstructionSiteManagementPort(),
-    settingsPort: {} as EditorPorts['settingsPort'],
+    settingsPort: {
+      getSettings: vi.fn(() => ({...APP_SETTINGS_DEFAULTS, showPilotiLabelsOnTopView: false})),
+      updateSetting: vi.fn(),
+    },
     ...overrides,
   };
 }

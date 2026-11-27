@@ -5,10 +5,8 @@ import {refreshHouseViewReferenceMarkersInViews} from './factory/house/house-vie
 import {refreshTopDoorMarkersInViews} from './house-top-view-door-marker.ts';
 import {addContraventamentoBeam, addHorizontalContraventamentoBeam, removeContraventamentosFromTopView} from './contraventamento.ts';
 import {getCanvasGroupObjects, toCanvasGroup} from './canvas.ts';
-import {HOUSE_DEFAULTS} from '@/shared/config.ts';
 import {HOUSE_DIMENSIONS} from '@/shared/types/house-dimensions.ts';
 
-const radius = HOUSE_DIMENSIONS.piloti.radius * HOUSE_DEFAULTS.viewScale;
 const beamWidth = HOUSE_DIMENSIONS.contraventamento.topWidth;
 
 describe('contraventamento em planta existente com layout Fabric', () => {
@@ -30,7 +28,9 @@ describe('contraventamento em planta existente com layout Fabric', () => {
     expect(Math.abs(body.getRelativeCenterPoint().x) + Math.abs(body.getRelativeCenterPoint().y)).toBeGreaterThan(1);
     for (let round = 0; round < 3; round++) {
       for (const col of [0, 3]) for (const side of ['left', 'right'] as const) {
-        const start = circle(col, 0).getRelativeCenterPoint(), end = circle(col, 2).getRelativeCenterPoint();
+        const first = circle(col, 0);
+        const start = first.getRelativeCenterPoint(), end = circle(col, 2).getRelativeCenterPoint();
+        const radius = Number(first.radius);
         const id = addContraventamentoBeam(top, {col, row: 0}, {col, row: 2}, {side});
         const beam = objects().find(o => o.contraventamentoId === id)!;
         expect(beam.left).toBeCloseTo(start.x + (side === 'right' ? radius : -radius - beamWidth), 6);
@@ -38,7 +38,9 @@ describe('contraventamento em planta existente com layout Fabric', () => {
         expect(beam.height).toBeCloseTo(end.y - start.y, 6);
       }
       for (const row of [0, 2]) for (const side of ['top', 'bottom'] as const) {
-        const start = circle(0, row).getRelativeCenterPoint(), end = circle(3, row).getRelativeCenterPoint();
+        const first = circle(0, row);
+        const start = first.getRelativeCenterPoint(), end = circle(3, row).getRelativeCenterPoint();
+        const radius = Number(first.radius);
         const id = addHorizontalContraventamentoBeam(top, {col: 0, row}, {col: 3, row}, {side});
         const beam = objects().find(o => o.contraventamentoId === id)!;
         expect(beam.left).toBeCloseTo(start.x, 6);

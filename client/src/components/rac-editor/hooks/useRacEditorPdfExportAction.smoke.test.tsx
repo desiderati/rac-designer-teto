@@ -8,6 +8,7 @@ import {
 import {useRacEditorPdfExportAction} from '@/components/rac-editor/hooks/useRacEditorPdfExportAction.ts';
 import {getAllPilotiIds} from '@/shared/types/piloti.ts';
 import {clearRacPdfCache} from '@/components/rac-editor/lib/rac-pdf-cache.ts';
+import {APP_SETTINGS_DEFAULTS} from '@/shared/config.ts';
 
 const pdfMocks = vi.hoisted(() => ({
   buildRacPdfReportModel: vi.fn(),
@@ -487,7 +488,10 @@ describe('useRacEditorPdfExportAction.ts', () => {
 });
 
 function createWrapper(portOverrides: Partial<EditorPorts>) {
-  const ports = portOverrides as EditorPorts;
+  const ports = {
+    settingsPort: {getSettings: () => APP_SETTINGS_DEFAULTS, updateSetting: vi.fn()},
+    ...portOverrides,
+  } as EditorPorts;
 
   return function Wrapper({children}: { children: ReactNode }) {
     return (

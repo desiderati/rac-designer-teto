@@ -2,7 +2,7 @@ import {expect, test} from '@playwright/test';
 import type {HouseSide, HouseViewType} from '../client/src/shared/types/house';
 import {expectNoConsoleErrors, setupRacEditorPage, startConsoleErrorCapture, triggerHouseAction}
   from './helpers/rac-editor.helpers';
-import {expectPlantAnnotations, expectViews, inspectViewer, moveViewThroughUI, removeElevationThroughUI,
+import {expectPlantAnnotations, expectReadableViewLabels, expectViews, inspectViewer, moveViewThroughUI, removeElevationThroughUI,
   saveAndReloadHouse, type Face}
   from './helpers/house-lifecycle.helpers';
 
@@ -37,8 +37,10 @@ test.describe('Ciclo da casa pela interface e cena 3D', () => {
         await expectViews(page, expected);
         const sides = expected.filter(slot => slot !== 'top:').map(slot => slot.split(':')[1] as HouseSide);
         await expectPlantAnnotations(page, scenario.side, sides);
+        await expectReadableViewLabels(page, sides.length);
         await saveAndReloadHouse(page, expected);
         await expectPlantAnnotations(page, scenario.side, sides);
+        await expectReadableViewLabels(page, sides.length);
         await page.screenshot({path: testInfo.outputPath(`${label}-planta.png`)});
         const viewer = await inspectViewer(page, scenario.face, scenario.type);
         const screenshot = testInfo.outputPath(`${label}-3d.png`);

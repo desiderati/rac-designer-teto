@@ -3,13 +3,16 @@ import {readFile} from 'node:fs/promises';
 import {resolve, sep} from 'node:path';
 import {getDocument, OPS} from 'pdfjs-dist/legacy/build/pdf.mjs';
 import {getResilientBathroomPlanLabels, getSavedResilientFrontSide} from '../client/src/shared/lib/resilient-plan';
+import type {CanvasGroup, CanvasObject} from '../client/src/components/rac-editor/@canvas/lib/canvas';
+import type {HouseRuntimeSnapshot} from '../client/src/components/rac-editor/lib/house-runtime-snapshot';
 import type {HouseDrawingElementDocument} from '../client/src/shared/types/house-drawing-document';
 import {DEFAULT_HOUSE_PILOTI_HEIGHTS} from '../client/src/shared/types/house';
+import {formatNivel, formatPilotiHeight} from '../client/src/shared/types/piloti';
 import {
   getHouseSnapshot, getPilotiScreenPositionByDebug, openPilotiEditorByDebug, setupRacEditorPage,
   selectCanvasObjectByMyTypeByDebug, triggerElementsAction,
 } from './helpers/rac-editor.helpers';
-import {expectViews, moveViewThroughUI, readRenderedScene, saveAndReloadHouse, viewBodyScreenPoint} from './helpers/house-lifecycle.helpers';
+import {expectReadableViewLabels, expectViews, moveViewThroughUI, readRenderedScene, saveAndReloadHouse, viewBodyScreenPoint} from './helpers/house-lifecycle.helpers';
 import {readConstructionSiteDocument} from './helpers/construction-site-storage.helpers';
 
 test.use({viewport: {width: 1440, height: 1000}});
@@ -30,6 +33,12 @@ test('insere a Resiliente sem a etapa de níveis e abre os dois modos de ediçã
   await expect(page.getByRole('dialog', {name: 'Níveis dos pilotis', exact: true})).toBeHidden();
   const house = (await getHouseSnapshot(page))!;
   expect(house.pilotis.piloti_0_0).toMatchObject({isMaster: true, nivel: 0.2});
+
+  await expectPlanPilotiValues(page, true);
+  await setPlanPilotiIdsVisibility(page, false);
+  await expectPlanPilotiValues(page, false);
+  await setPlanPilotiIdsVisibility(page, true);
+  await expectPlanPilotiValues(page, true);
 
   const header = page.locator('.piloti-editor-header');
   const next = header.getByRole('button', {name: 'Próximo piloti', exact: true});
@@ -194,6 +203,7 @@ test('Resiliente conserva o encaixe frontal, o caimento e os painéis no desenho
   const bathroomElevations = ['front:right', 'side1:bottom', 'side2:top'];
   const views = ['top:', ...mainElevations, ...bathroomElevations];
   await expectViews(page, views);
+  await expectReadableViewLabels(page, mainElevations.length + bathroomElevations.length);
   const withoutBathroomBottom = ['top:', ...mainElevations, ...bathroomElevations.filter((view) => view !== 'side1:bottom')];
   await page.getByRole('button', {name: 'Excluir Item', exact: true}).click();
   await expectViews(page, withoutBathroomBottom);
@@ -205,6 +215,7 @@ test('Resiliente conserva o encaixe frontal, o caimento e os painéis no desenho
   await page.keyboard.press('Control+z');
   await expectViews(page, views);
   await saveAndReloadHouse(page, views);
+  await expectReadableViewLabels(page, mainElevations.length + bathroomElevations.length);
   const restored = await getHouseSnapshot(page);
   const definition = {
     model: 'resiliente18', doorPanel: 'right-2', windows: ['left-2', 'left-4', 'rear-2'],
@@ -225,6 +236,7 @@ test('Resiliente conserva o encaixe frontal, o caimento e os painéis no desenho
   }
   expect(Object.keys(restored!.pilotis)).toHaveLength(16);
   expect(restored?.pilotis.bathroom_3.nivel).toBe(0.35);
+  await expectPlanPilotiValues(page, true);
   await page.getByRole('button', {name: 'Visualização 3D', exact: true}).click();
   const viewer = page.getByRole('dialog', {name: 'Visualizador 3D'});
   await expect(viewer.locator('button[title="Enquadrar casa"]')).toBeEnabled();
@@ -452,6 +464,52 @@ async function setPilotiHeightPreference(page: Page, enabled: boolean) {
   await page.getByRole('button', {name: 'Configurações', exact: true}).click();
   await page.getByLabel('Permitir a definição das alturas dos pilotis ao inserir uma casa').setChecked(enabled);
   await page.getByRole('button', {name: 'Confirmar', exact: true}).click();
+}
+
+async function setPlanPilotiIdsVisibility(page: Page, visible: boolean) {
+  await page.getByRole('button', {name: 'Abrir menu da conta'}).click();
+  await page.getByRole('button', {name: 'Configurações', exact: true}).click();
+  const settings = page.getByRole('dialog', {name: 'Configurações', exact: true, includeHidden: true});
+  await settings.getByLabel('Mostrar IDs dos pilotis na vista planta', {exact: true}).setChecked(visible);
+  await settings.getByRole('button', {name: 'Confirmar', exact: true}).click();
+  await expect(settings).toBeHidden();
+}
+
+async function expectPlanPilotiValues(page: Page, idsVisible: boolean) {
+  const pilotis = (await getHouseSnapshot(page))!.pilotis;
+  await expect.poll(() => page.evaluate(() => {
+    const house = (window as Window & {
+      __racDebug?: {getHouse(): HouseRuntimeSnapshot<CanvasGroup> | null};
+    }).__racDebug?.getHouse();
+    const objects = house?.views.top[0]?.group.getCanvasObjects() ?? [];
+    return objects.filter(point => point.isPilotiCircle).map((circle) => {
+      const labels = objects.filter(point => point.pilotiId === circle.pilotiId);
+      const id = labels.find(point => point.isPilotiNameLabel);
+      const size = labels.find(point => point.isPilotiText);
+      const level = labels.find(point => point.isPilotiNivelText);
+      const box = (point?: CanvasObject) => point && ({
+        text: point.text, top: point.top, left: point.left,
+        fontSize: (point as CanvasObject & {fontSize?: number}).fontSize,
+        visible: point.visible !== false,
+      });
+      return {
+        id: circle.pilotiId,
+        idsVisible: id ? id.visible !== false : null,
+        center: {top: circle.top, left: circle.left, radius: circle.radius},
+        size: box(size), level: box(level),
+      };
+    });
+  }).then((points) => {
+    const valid = points.filter(({id, idsVisible: visible, center, size, level}) => {
+      const data = id && pilotis[id];
+      return data && size?.visible && level?.visible && visible === idsVisible
+        && size.text === formatPilotiHeight(data.height) && level.text === formatNivel(data.nivel)
+        && level.fontSize! < size.fontSize! && size.left === center.left && level.left === center.left
+        && size.top < center.top && size.top > center.top - center.radius!
+        && level.top > center.top && level.top < center.top + center.radius!;
+    });
+    return {count: points.length, valid: valid.length};
+  })).toEqual({count: 16, valid: 16});
 }
 
 async function completeResilientLevels(page: Page) {

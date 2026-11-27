@@ -182,11 +182,12 @@ handlers nativos conservam persistência e histórico ao concluir a transformaç
 
 No mobile horizontal, o acesso explícito `Editar` abre o painel lateral de pilotis. A mesma
 apresentação lateral acompanha o modo FAB por compactação de altura, preservando o roteamento nativo
-de edição no desktop. Ela reaproveita a estética da Análise de Campo: planta com pilotis maiores,
-destaque azul da seleção, mestre em tom de madeira, níveis nos cantos, porta e contraventamentos. A
-planta permanece acima das abas `Nível`, `Tamanho` e `Contraventar`; planta, abas e controles rolam
-juntos quando o conteúdo excede a altura do painel. O espaço externo da planta acrescenta 8 px acima
-e abaixo, sem reduzir seu desenho ou os alvos de toque. O painel dispensa título e X. Sua largura de
+de edição no desktop. Ela reaproveita o desenho da Análise de Campo, com tamanho e nível dentro dos
+círculos, destaque azul da seleção, mestre em tom de madeira, porta e contraventamentos. Os IDs
+externos seguem a [preferência da planta](../business-rules/BUS-003-vistas-por-tipo.md). A planta
+permanece acima das abas `Nível`, `Tamanho` e `Contraventar`. Planta, abas e controles rolam juntos
+quando o conteúdo excede a altura do painel. O espaço externo da planta acrescenta 8 px acima e
+abaixo, sem reduzir seu desenho ou os alvos de toque. O painel dispensa título e X. Sua largura de
 288 px acomoda quatro botões por linha e mantém espaço para os alvos de toque da planta, sem
 reservar metade da viewport. Até 999 px de largura, fica encostado à direita, com apenas os cantos
 esquerdos de 12 px; a partir de 1000 px, usa largura de 304 px, recuo direito de 16 px e os quatro

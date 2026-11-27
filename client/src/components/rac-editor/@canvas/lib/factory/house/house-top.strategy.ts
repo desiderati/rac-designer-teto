@@ -4,7 +4,6 @@ import {
   CANVAS_STYLE,
   HOUSE_2D_STYLE,
   HOUSE_DEFAULTS,
-  PILOTI_MASTER_STYLE,
   PILOTI_STYLE,
 } from '@/shared/config.ts';
 import {HOUSE_DIMENSIONS} from '@/shared/types/house-dimensions.ts';
@@ -14,14 +13,21 @@ import {setCanvasGroupMyType} from '@/components/rac-editor/@canvas/lib/factory/
 import {formatPilotiHeight, getPilotiName} from '@/shared/types/piloti.ts';
 import {HOUSE_BASE_HEIGHT, HOUSE_BASE_WIDTH} from '@/shared/constants.ts';
 import {refreshTopSlopeIndicator} from '@/components/rac-editor/@canvas/lib/house-top-slope-indicator.ts';
-import {getPlanPilotiNameBackgroundColor, getPlanPilotiNameLabelPosition, setPlanPilotiNivelLabel} from '../../piloti-plan-label.ts';
+import {
+  containPlanPilotiCenter,
+  getPlanPilotiNameBackgroundColor,
+  getPlanPilotiNameLabelPosition,
+  getPlanPilotiValueLayout,
+  PLAN_PILOTI_RADIUS_FACTOR,
+  setPlanPilotiNivelLabel,
+} from '../../piloti-plan-label.ts';
 
 export function createHouseTop(canvas: FabricCanvas): CanvasGroup {
 
   const s = HOUSE_DEFAULTS.viewScale;
   const w = HOUSE_BASE_WIDTH * s;
   const h = HOUSE_BASE_HEIGHT * s;
-  const rad = HOUSE_DIMENSIONS.piloti.radius * s;
+  const rad = HOUSE_DIMENSIONS.piloti.radius * s * PLAN_PILOTI_RADIUS_FACTOR;
   const cD = HOUSE_DIMENSIONS.piloti.columnSpacing * s;
   const rD = HOUSE_DIMENSIONS.piloti.rowSpacing * s;
 
@@ -134,8 +140,13 @@ export function createHouseTop(canvas: FabricCanvas): CanvasGroup {
     createDoorMarker('right'),
   );
 
+  const bounds = {left: -w / 2, top: -h / 2, width: w, height: h};
   const supports = [-1.5 * cD, -0.5 * cD, 0.5 * cD, 1.5 * cD].flatMap((x, col) =>
-    [-rD, 0, rD].map((y, row) => ({id: `piloti_${col}_${row}`, x, y, labelAbove: row === 2})),
+    [-rD, 0, rD].map((y, row) => ({
+      id: `piloti_${col}_${row}`,
+      ...containPlanPilotiCenter({x, y}, rad, bounds),
+      labelAbove: row === 2,
+    })),
   );
   houseObjects.push(...createHouseTopPilotis(supports, s, rad));
 
@@ -159,15 +170,17 @@ export function createHouseTopPilotis(
   s: number,
   rad: number,
 ): CanvasObject[] {
+  const hitAreas: CanvasObject[] = [];
   const objects: CanvasObject[] = [];
   const defaultHeight = DEFAULT_HOUSE_PILOTI.height;
   const defaultIsMaster = DEFAULT_HOUSE_PILOTI.isMaster;
   const defaultNivel = DEFAULT_HOUSE_PILOTI.nivel;
+  const {sizeOffsetY, sizeFontSize} = getPlanPilotiValueLayout(rad);
 
   for (const {id: pilotiId, x, y, labelAbove, label} of supports) {
     // Invisible hit area for mobile (larger touch target)
     const hitArea = new Circle({
-      radius: rad * 2,
+      radius: rad * 2 / PLAN_PILOTI_RADIUS_FACTOR,
       fill: 'transparent',
       stroke: 'transparent',
       strokeWidth: 0,
@@ -203,15 +216,16 @@ export function createHouseTopPilotis(
     circleObj.isPilotiCircle = true;
 
     const text = new IText(formatPilotiHeight(defaultHeight), {
-      fontSize: PILOTI_STYLE.heightFontSizeTopView * s,
+      fontSize: sizeFontSize,
       fontFamily: CANVAS_STYLE.fontFamily,
       fill: PILOTI_STYLE.strokeColor,
       originX: 'center',
       originY: 'center',
       left: x,
-      top: y,
+      top: y + sizeOffsetY,
       editable: false,
       selectable: false,
+      evented: false,
     });
 
     const textObj = toCanvasObject(text);
@@ -220,17 +234,15 @@ export function createHouseTopPilotis(
     textObj.isPilotiText = true;
 
     const nivelText = new IText('', {
-      fontSize: PILOTI_STYLE.nivelFontSizeTopView * s,
       fontFamily: CANVAS_STYLE.fontFamily,
       fontWeight: 'bold',
-      fill: PILOTI_MASTER_STYLE.strokeColor,
       originX: 'center',
       originY: 'center',
       left: x,
       top: y,
       editable: false,
       selectable: false,
-      visible: false,
+      evented: false,
     });
 
     const nivelTextObj = toCanvasObject(nivelText);
@@ -257,14 +269,10 @@ export function createHouseTopPilotis(
     nameLabelObj.myType = 'pilotiNameLabel';
     nameLabelObj.pilotiId = pilotiId;
     nameLabelObj.isPilotiNameLabel = true;
-    setPlanPilotiNivelLabel(nivelTextObj, defaultNivel, {nameLabel: nameLabelObj, circle: circleObj});
+    setPlanPilotiNivelLabel(nivelTextObj, defaultNivel, {circle: circleObj});
 
-    // Add hit area first (behind), then circle, then readable labels.
-    objects.push(hitArea);
-    objects.push(circle);
-    objects.push(text);
-    objects.push(nameLabel);
-    objects.push(nivelText);
+    hitAreas.push(hitAreaObj);
+    objects.push(circle, text, nameLabel, nivelText);
   }
-  return objects;
+  return [...hitAreas, ...objects];
 }
