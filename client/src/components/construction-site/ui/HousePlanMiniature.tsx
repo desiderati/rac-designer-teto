@@ -1,4 +1,5 @@
 import {getHouseSideLabel, type HousePiloti, type HouseState} from '@/shared/types/house.ts';
+import {HOUSE_2D_STYLE} from '@/shared/config.ts';
 import {
   DEFAULT_RESILIENT_DEFINITION, getResilientGeometry, type ResilientDefinition,
 } from '@/shared/types/resilient-house.ts';
@@ -106,7 +107,8 @@ function ResilientPlanMiniature({pilotis, definition, mirrored}: {
   return <svg role='img' aria-label={`Mini planta da Casa Resiliente com banheiro e apoios${entranceDescription}`}
     viewBox={`${left} ${top} ${right - left} ${bottom - top}`} className='w-full text-slate-700'>
     {rectangles.map((rect, index) => <rect key={index} x={rect.x - rect.width / 2} y={rect.z - rect.depth / 2}
-      width={rect.width} height={rect.depth} fill={index === 0 ? 'white' : '#eff9fc'} stroke='currentColor' strokeWidth={outlineStroke}/>)}
+      width={rect.width} height={rect.depth} fill={index === 0 ? 'white' : HOUSE_2D_STYLE.bathroomPlanBackgroundColor}
+      stroke='currentColor' strokeWidth={outlineStroke}/>)}
     {marker ? <rect x={marker.x - doorWidth / 2} y={marker.y - doorDepth / 2} width={doorWidth}
       height={doorDepth} fill='#d4a574' stroke='#92400e' strokeWidth={2}/> : null}
     {supports.map(({id, piloti, x, y}) => <g key={id}>

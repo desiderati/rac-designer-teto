@@ -128,6 +128,7 @@ describe('render-house-drawing-canvas-image.ts', () => {
     expect(exportCapture).toHaveBeenCalledOnce();
     expect(added).toHaveLength(1);
     const objects = getCanvasGroupObjects(added[0]);
+    expect(objects.find(({isResilientBathroomFootprint}) => isResilientBathroomFootprint)?.fill).toBe('#eff9fc');
     const circles = objects.filter((object) => object.isPilotiCircle);
     expect(circles).toHaveLength(16);
     expect(circles.map(({pilotiId}) => pilotiId)).toEqual(expect.arrayContaining([...BATHROOM_PILOTI_IDS]));

@@ -58,6 +58,11 @@
     border-bottom: 1px solid hsl(var(--border));
   }
 
+  .piloti-inline-card .piloti-inline-level > div {
+    max-width: 240px;
+    margin-inline: auto;
+  }
+
   .piloti-inline-card .piloti-inline-sizes {
     grid-column: 2;
   }

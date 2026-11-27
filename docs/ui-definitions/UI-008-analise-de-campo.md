@@ -50,9 +50,9 @@ largura da janela.
 | Até 407 px      | Três grupos empilhados; contraventamento em quatro colunas na última linha. |
 
 Na composição larga, o grupo de nível ocupa a faixa de 190 a 240 px. Tamanhos ocupam 264 px e
-contraventamentos 136 px; o espaço entre grupos se adapta à área restante. Nas composições mais
-estreitas, o nível usa a linha disponível. Não esticar os botões para compensar espaço livre. O
-tamanho dos botões permanece estável durante o redimensionamento.
+contraventamentos 136 px; o espaço entre grupos se adapta à área restante. Quando o nível ocupa uma
+linha própria, o controle fica centralizado com largura de até 240 px e os espaços laterais se
+ajustam à largura do card. O tamanho dos botões permanece estável durante o redimensionamento.
 
 Os botões de tamanho e contraventamento do editor inline mantêm 60 × 60 px. Tamanhos usam quatro
 colunas; contraventamentos usam duas na composição larga/intermediária e quatro quando empilhados.

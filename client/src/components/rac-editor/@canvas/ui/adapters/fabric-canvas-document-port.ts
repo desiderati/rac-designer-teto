@@ -43,7 +43,7 @@ import {
   type JsonObject,
   type JsonValue,
 } from '@/shared/types/house-drawing-document.ts';
-import {getBathroomPilotiPlanLabelAbove, getBathroomPilotiPlanLabels} from '@/shared/lib/resilient-plan.ts';
+import {getBathroomPilotiPlanLabel, getBathroomPilotiPlanLabelAbove, getBathroomPilotiPlanLabels} from '@/shared/lib/resilient-plan.ts';
 import {offsetTopDoorMarkerFromPilotis} from '@/shared/lib/house-door-geometry.ts';
 
 const geometryKeys = [
@@ -573,8 +573,22 @@ function resolvePlanChildren(document: HouseDrawingElementDocument): HouseDrawin
   const circles = getPlanPilotiCircles(children);
   const circlesById = new Map(circles.map((circle) => [circle.id, circle]));
   const bathroomLabels = getBathroomPilotiPlanLabels(circles);
+  // A fábrica antiga gravava a planta do banheiro como o retângulo branco logo após o corpo da casa.
+  const [first, second] = children;
+  const legacyBathroomFootprint = first?.metadata?.isHouseBody === true
+    && second?.kind === 'rect' && second.shape === 'rect' && second.style?.fill === HOUSE_2D_STYLE.surfaceBackgroundColor
+    && second.style.strokeWidth === 0 && second.style.selectable === false && second.style.evented === false
+    && circles.some(({id}) => getBathroomPilotiPlanLabel(id) !== undefined)
+    ? second : undefined;
   const positionedNames = positionPlanDoorMarkers(children, circles).map((child) => {
     const {geometry, metadata} = child;
+    if (metadata?.isResilientBathroomFootprint === true || child === legacyBathroomFootprint) {
+      return {
+        ...child,
+        metadata: {...metadata, isResilientBathroomFootprint: true},
+        style: {...child.style, fill: HOUSE_2D_STYLE.bathroomPlanBackgroundColor},
+      };
+    }
     const id = metadata?.pilotiId;
     if (metadata?.isPilotiNameLabel !== true || typeof id !== 'string') return child;
     const label = bathroomLabels.get(id);
@@ -627,8 +641,9 @@ function resolvePlanChildren(document: HouseDrawingElementDocument): HouseDrawin
 
   // Plantas antigas já trazem o desenho estático serializado dentro do grupo da casa.
   return orderedChildren.flatMap((child) => {
-    const {kind, shape, style, text} = child;
-    if (kind !== shape || style?.selectable !== false || style.evented !== false) return [child];
+    const {kind, shape, style, text, metadata} = child;
+    if (metadata?.isResilientBathroomFootprint === true
+      || kind !== shape || style?.selectable !== false || style.evented !== false) return [child];
     if ((shape === 'rect' && style.fill === '#eff9fc')
       || (shape === 'text' && (text === 'Vaso' || text === 'Pia' || text === 'Box'))) {
       return [];

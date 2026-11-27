@@ -19,7 +19,9 @@ import {createHouseTopPilotis} from './house-top.strategy.ts';
 import {getHouseScaleFactors} from './shared.ts';
 
 const viewFaces = {front: 'front', back: 'rear', side1: 'left', side2: 'right'} as const;
-const {outlineStrokeColor: outline, outlineStrokeWidth, panelBackgroundColor, surfaceBackgroundColor} = HOUSE_2D_STYLE;
+const {
+  outlineStrokeColor: outline, outlineStrokeWidth, panelBackgroundColor, surfaceBackgroundColor, bathroomPlanBackgroundColor,
+} = HOUSE_2D_STYLE;
 const detailStroke = {stroke: outline, strokeWidth: outlineStrokeWidth, strokeUniform: true, selectable: false, evented: false};
 const plateStyle = {...detailStroke, fill: surfaceBackgroundColor};
 const wallStyle = {...detailStroke, fill: panelBackgroundColor};
@@ -93,6 +95,7 @@ function planObjects(geometry: ResilientGeometry, frontSide?: HouseSide): Canvas
     const {x, z} = orientResilientPlanPoint(rect, frontSide);
     const object = toCanvasObject(new Rect({
       ...plateStyle, left: x * scale, top: z * scale, width: rect.width * scale, height: rect.depth * scale,
+      fill: index === 0 ? surfaceBackgroundColor : bathroomPlanBackgroundColor,
       strokeWidth: 0, originX: 'center', originY: 'center',
     }));
     if (index === 0) object.isHouseBody = true;

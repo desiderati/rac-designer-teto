@@ -5,7 +5,7 @@ import {
   type ResilientDefinition,
 } from '@/shared/types/resilient-house.ts';
 import {getAllPilotiIds} from '@/shared/types/piloti.ts';
-import {HOUSE_DEFAULTS} from '@/shared/config.ts';
+import {HOUSE_2D_STYLE, HOUSE_DEFAULTS} from '@/shared/config.ts';
 import {HOUSE_DIMENSIONS} from '@/shared/types/house-dimensions.ts';
 import {getPilotiIdsFromGroup} from '../../piloti.ts';
 import {DEFAULT_HOUSE_PILOTI} from '@/shared/types/house.ts';
@@ -32,7 +32,10 @@ describe('vistas Fabric da Casa Resiliente', () => {
     });
     const parts = getCanvasGroupObjects(group);
     expect(group.toObject()).toEqual(alternate.toObject());
-    expect(parts.some((part) => part.stroke === '#1587ab' || part.fill === '#eff9fc')).toBe(false);
+    expect(parts.some((part) => part.stroke === '#1587ab')).toBe(false);
+    expect(parts.filter(({fill}) => fill === HOUSE_2D_STYLE.bathroomPlanBackgroundColor))
+      .toEqual([expect.objectContaining({isResilientBathroomFootprint: true})]);
+    expect(parts.find(({isHouseBody}) => isHouseBody)?.fill).toBe(HOUSE_2D_STYLE.surfaceBackgroundColor);
     expect(parts.filter((part) => part instanceof Text && ['Pia', 'Vaso', 'Box'].includes(part.text))).toHaveLength(0);
     expect(parts.filter((part) => part.isTopDoorMarker)).toHaveLength(1);
 

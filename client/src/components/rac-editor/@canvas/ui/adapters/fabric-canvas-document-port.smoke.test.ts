@@ -92,7 +92,7 @@ describe('fabric-canvas-document-port.ts', () => {
     expect(document.objects[0].children[1].geometry.top).toBe(116);
   });
 
-  it('atualiza os detalhes de uma planta Resiliente salva sem mover o grupo nem apagar anotações', async () => {
+  it.each([false, true])('atualiza o fundo e os detalhes da planta salva com metadado do banheiro = %s', async (tagged) => {
     const canvas = {
       clear: vi.fn(),
       loadFromJSON: vi.fn().mockResolvedValue(undefined),
@@ -101,6 +101,8 @@ describe('fabric-canvas-document-port.ts', () => {
       requestRenderAll: vi.fn(),
     };
     const staticDetail = {selectable: false, evented: false};
+    const footprintStyle = {...staticDetail, fill: HOUSE_2D_STYLE.surfaceBackgroundColor, strokeWidth: 0};
+    const bathroomMetadata = tagged ? {isResilientBathroomFootprint: true} : undefined;
     const window = {
       id: 'window', kind: 'line', shape: 'line', geometry: {x1: 0, x2: 8},
       style: {...staticDetail, stroke: '#1587ab', strokeWidth: HOUSE_2D_STYLE.outlineStrokeWidth + 1},
@@ -112,6 +114,12 @@ describe('fabric-canvas-document-port.ts', () => {
         id: 'plan', kind: 'house', shape: 'group', geometry: {left: 169, top: 87, angle: 11, scaleX: 1.4},
         metadata: {houseViewType: 'top', houseInstanceId: 'existing-top'},
         children: [
+          {id: 'body', kind: 'rect', shape: 'rect', style: footprintStyle, metadata: {isHouseBody: true}},
+          {id: 'bathroom', kind: 'rect', shape: 'rect', style: footprintStyle, metadata: bathroomMetadata},
+          {
+            id: 'bathroom-piloti', kind: 'piloti', shape: 'circle', geometry: {left: 4, top: 5},
+            metadata: {isPilotiCircle: true, pilotiId: 'bathroom_1'},
+          },
           ...[1, 2, 3, 4].map((index) => ({
             id: `label-${index}`, kind: 'pilotiNameLabel', shape: 'text', text: `Banheiro ${index}`,
             metadata: {isPilotiNameLabel: true, pilotiId: `bathroom_${index}`},
@@ -130,6 +138,11 @@ describe('fabric-canvas-document-port.ts', () => {
       expect.objectContaining({
         editorObjectId: 'plan', left: 169, top: 87, angle: 11, scaleX: 1.4, houseInstanceId: 'existing-top',
         objects: [
+          expect.objectContaining({editorObjectId: 'body', fill: HOUSE_2D_STYLE.surfaceBackgroundColor}),
+          expect.objectContaining({
+            editorObjectId: 'bathroom', fill: HOUSE_2D_STYLE.bathroomPlanBackgroundColor, isResilientBathroomFootprint: true,
+          }),
+          expect.objectContaining({editorObjectId: 'bathroom-piloti', pilotiId: 'bathroom_1'}),
           ...[1, 2, 3, 4].map((index) => expect.objectContaining({
             editorObjectId: `label-${index}`, text: `BA${index}`, pilotiId: `bathroom_${index}`,
           })),
@@ -143,6 +156,7 @@ describe('fabric-canvas-document-port.ts', () => {
       expect.objectContaining({editorObjectId: 'annotation', text: 'Pia'}),
     ]});
     expect(window.style.stroke).toBe('#1587ab');
+    expect(footprintStyle.fill).toBe(HOUSE_2D_STYLE.surfaceBackgroundColor);
   });
 
   it('reabre a numeração por linha e os nomes voltados para dentro, preservando IDs e níveis do banheiro', async () => {

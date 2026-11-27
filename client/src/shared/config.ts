@@ -79,6 +79,7 @@ export const HOUSE_DEFAULTS = {
 export const HOUSE_2D_STYLE = {
   outlineStrokeColor: '#333',
   surfaceBackgroundColor: '#fff',
+  bathroomPlanBackgroundColor: '#eff9fc',
   panelBackgroundColor: '#eee',
   outlineStrokeWidth: 1.5,
   transparentColor: 'transparent',

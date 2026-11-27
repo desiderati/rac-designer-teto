@@ -1,5 +1,6 @@
 import {render, screen} from '@testing-library/react';
 import {describe, expect, it} from 'vitest';
+import {HOUSE_2D_STYLE} from '@/shared/config.ts';
 import {DEFAULT_HOUSE_PILOTI, getHouseSideLabel, type HouseState} from '@/shared/types/house.ts';
 import {DEFAULT_RESILIENT_DEFINITION, getResilientGeometry} from '@/shared/types/resilient-house.ts';
 import {getResilientPanelPoint, getResilientPlanSide, orientResilientPlanPoint} from '@/shared/lib/resilient-plan.ts';
@@ -27,6 +28,9 @@ describe('mini planta da Resiliente', () => {
     const description = getHouseSideLabel(side).toLowerCase();
     const plant = screen.getByRole('img', {name: `Mini planta da Casa Resiliente com banheiro e apoios, porta no lado ${description}`});
     expect(plant.querySelectorAll('circle')).toHaveLength(16);
+    const [bodyRect, bathroomRect] = plant.querySelectorAll('rect');
+    expect(bodyRect).toHaveAttribute('fill', 'white');
+    expect(bathroomRect).toHaveAttribute('fill', HOUSE_2D_STYLE.bathroomPlanBackgroundColor);
     const door = plant.querySelector('rect[fill="#d4a574"]');
     expect(Number(door?.getAttribute('width'))).toBe(width);
     expect(Number(door?.getAttribute('height'))).toBe(height);

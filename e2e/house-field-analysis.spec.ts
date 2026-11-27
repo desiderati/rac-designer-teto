@@ -138,6 +138,28 @@ for (const scenario of [
 test.describe('Rascunho da Análise de Campo em 420px', () => {
   test.use({viewport: {width: 420, height: 844}});
 
+  test('usa a largura dos controles quando o banheiro aumenta a altura da planta', async ({page}) => {
+    await setupMobileFirstRacEditorPage(page, {houseType: null, selectedPilotiHeights}, {
+      allowPilotiHeightDefinitionOnHouseInsert: false,
+      configureCornerPilotiNiveisOnHouseInsert: false,
+    });
+    await openFieldAnalysis(page);
+    await page.getByRole('button', {name: /Resiliente/}).tap();
+    await page.getByRole('button', {name: /Etapa 6 de 6/}).tap();
+    await page.getByRole('button', {name: 'Revisar seleção', exact: true}).tap();
+    await page.getByRole('switch', {name: 'Definir como Mestre?'}).setChecked(true);
+    for (let index = 1; index < 8; index++) {
+      await page.getByRole('button', {name: 'Próximo piloti', exact: true}).tap();
+    }
+    await page.getByRole('button', {name: 'Inserir', exact: true}).tap();
+    await expect.poll(async () => (await readHouse(page))?.drawingDocument.house?.houseDefinition?.bathroomDock).toBe('right');
+    await expect(page.getByRole('button', {name: /^Selecionar piloti BA/})).toHaveCount(4);
+
+    await expectBalancedPlanFraming(page);
+    await page.getByRole('button', {name: 'Selecionar piloti BA1', exact: true}).tap();
+    await expect(page.getByRole('heading', {name: 'Piloti BA1', exact: true})).toBeVisible();
+  });
+
   test('prepara a Resiliente em paisagem compacta e edita um dos apoios após reabrir', async ({page}, testInfo) => {
     await setupMobileFirstRacEditorPage(page, {houseType: null, selectedPilotiHeights}, {
       allowPilotiHeightDefinitionOnHouseInsert: false,
@@ -173,6 +195,7 @@ test.describe('Rascunho da Análise de Campo em 420px', () => {
     await expect.poll(async () => (await readHouse(page))?.fieldAnalysis?.status).toBe('prepared');
     await page.reload({waitUntil: 'domcontentloaded'});
     await openFieldAnalysis(page);
+    await expectBalancedPlanFraming(page);
     await page.getByRole('button', {name: 'Selecionar piloti BA2', exact: true}).tap();
     const nivel = page.getByRole('textbox', {name: 'Nível do piloti em metros'});
     await nivel.fill('0,40');
@@ -237,6 +260,7 @@ test.describe('Limites internos do editor inline da Análise de Campo', () => {
     await page.getByRole('button', {name: 'Casa Tipo 6', exact: true}).tap();
     await page.getByRole('button', {name: 'Inferior', exact: true}).tap();
     await expectAnalysisReady(page);
+    await expectBalancedPlanFraming(page);
     await expect.poll(async () => (await readHouse(page))?.fieldAnalysis?.status).toBe('prepared');
     await page.evaluate(() => document.fonts.ready.then(() => undefined));
     const card = page.locator('.piloti-inline-card');
@@ -318,6 +342,11 @@ test.describe('Limites internos do editor inline da Análise de Campo', () => {
             }
             expect(geometry.cardScrollWidth).toBeLessThanOrEqual(geometry.cardClientWidth + 1);
             expect(geometry.documentScrollWidth).toBeLessThanOrEqual(page.viewportSize()!.width);
+            if (width <= 605) {
+              const expectedTrackWidth = Math.min(width, 240);
+              expect(track.width).toBeCloseTo(expectedTrackWidth, 1);
+              expect(track.left - geometry.contentLeft).toBeCloseTo((width - expectedTrackWidth) / 2, 1);
+            }
             expect(minus.left).toBeCloseTo(track.left, 1);
             expect(plus.right).toBeCloseTo(track.right, 1);
             expect((geometry.value.left + geometry.value.right) / 2)
@@ -402,6 +431,41 @@ async function expectNoSetupModals(page: Page) {
   await expect(page.getByRole('heading', {name: /^Pilotis \(/})).toBeHidden();
   await expect(page.getByRole('button', {name: 'Inserir', exact: true})).toBeHidden();
   await expect(page.getByRole('dialog')).toHaveCount(0);
+}
+
+async function expectBalancedPlanFraming(page: Page) {
+  const preview = page.getByLabel('Prévia ilustrativa da casa').locator('canvas.lower-canvas');
+  await expect(preview).toBeVisible();
+  const editorWidth = (await page.locator('.piloti-inline-card').boundingBox())!.width;
+  await expect(async () => {
+    const plan = await preview.evaluate((element: HTMLCanvasElement) => {
+      const {width, height} = element;
+      const pixels = element.getContext('2d')!.getImageData(0, 0, width, height).data;
+      let left = width;
+      let right = -1;
+      let top = height;
+      let bottom = -1;
+      for (let offset = 0; offset < pixels.length; offset += 4) {
+        if (pixels[offset + 3] === 0 || Math.min(pixels[offset], pixels[offset + 1], pixels[offset + 2]) >= 180) continue;
+        const x = (offset / 4) % width;
+        const y = Math.floor(offset / 4 / width);
+        left = Math.min(left, x);
+        right = Math.max(right, x);
+        top = Math.min(top, y);
+        bottom = Math.max(bottom, y);
+      }
+      const bounds = element.getBoundingClientRect();
+      return {
+        width: Math.max(0, right - left + 1) * bounds.width / width,
+        topInset: top * bounds.height / height,
+        bottomInset: (height - bottom - 1) * bounds.height / height,
+      };
+    });
+    expect(plan.width).toBeGreaterThan(editorWidth * .92);
+    expect(plan.topInset).toBeGreaterThanOrEqual(23);
+    expect(plan.bottomInset).toBeLessThanOrEqual(34);
+    expect(Math.abs(plan.topInset - plan.bottomInset)).toBeLessThanOrEqual(2);
+  }).toPass({timeout: 5000});
 }
 
 async function expectAnalysisReady(page: Page) {

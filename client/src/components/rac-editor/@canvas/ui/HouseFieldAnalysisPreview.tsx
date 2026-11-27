@@ -47,7 +47,8 @@ export function HouseFieldAnalysisPreview({draft, selectedPilotiId, onSelectPilo
     const labels = objects.filter((object) => object.isPilotiNameLabel || object.isPilotiText || (object.isPilotiNivelText && object.visible))
       .map((label) => ({label, fontSize: Number((label as CanvasObject & {fontSize: number}).fontSize)}));
     const visibleBounds = () => {
-      const bounds = objects.filter((object) => object.visible).map((object) => object.getBoundingRect());
+      const bounds = objects.filter((object) => object.visible && (compact || !object.isPilotiHitArea))
+        .map((object) => object.getBoundingRect());
       const left = Math.min(...bounds.map((rect) => rect.left));
       const top = Math.min(...bounds.map((rect) => rect.top));
       return {left, top, width: Math.max(...bounds.map((rect) => rect.left + rect.width)) - left,
@@ -59,16 +60,24 @@ export function HouseFieldAnalysisPreview({draft, selectedPilotiId, onSelectPilo
     const fit = () => {
       if (disposed) return;
       const width = Math.max(1, container.clientWidth);
-      const height = compact ? Math.max(1, container.clientHeight) : Math.max(220, width * .62);
-      canvas.setDimensions({width, height});
+      const fixedHeight = compact ? Math.max(1, container.clientHeight) : undefined;
+      const padding = 16;
+      const availableWidth = Math.max(1, width - padding);
+      const availableHeight = fixedHeight === undefined ? Infinity : Math.max(1, fixedHeight - padding);
+      const fitScale = (bounds: {width: number; height: number}) =>
+        Math.min(availableWidth / bounds.width, availableHeight / bounds.height);
       let bounds = visibleBounds();
-      let scale = Math.min((width - 16) / bounds.width, (height - 16) / bounds.height);
+      let scale = fitScale(bounds);
       for (let pass = 0; pass < 2; pass++) {
         labels.forEach(({label, fontSize}) => label.set({fontSize: Math.max(fontSize, (label.isPilotiText ? 12 : 10) / scale)}));
         layoutFieldAnalysisLabels(group);
         bounds = visibleBounds();
-        scale = Math.min((width - 16) / bounds.width, (height - 16) / bounds.height);
+        scale = fitScale(bounds);
       }
+      // Na edição empilhada, aplicar o mesmo recuo sobre o contorno completo da planta.
+      const verticalInset = Math.min(32, Math.max(24, width * .05));
+      const height = fixedHeight ?? Math.ceil(bounds.height * scale + 2 * verticalInset);
+      canvas.setDimensions({width, height});
       canvas.setViewportTransform([scale, 0, 0, scale,
         (width - bounds.width * scale) / 2 - bounds.left * scale,
         (height - bounds.height * scale) / 2 - bounds.top * scale]);
