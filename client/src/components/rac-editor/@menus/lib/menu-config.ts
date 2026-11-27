@@ -42,6 +42,7 @@ import {
   faRoad,
   faRoadBridge,
   faShapes,
+  faShower,
   faSlash,
   faSquareFull,
   faTimes,
@@ -168,8 +169,8 @@ export const HOUSE_MENU_CONFIG: Record<'tipo6' | 'tipo3', HouseMenuCommandConfig
 export type ResilientElevationAvailability = Record<ResilientElevationPart, Record<HouseSide, boolean | 'contact'>>;
 
 const RESILIENT_ELEVATION_PARTS = [
-  {id: 'main', label: 'Casa principal', groupLabel: 'Vistas da casa principal', icon: faHome},
-  {id: 'bathroom', label: 'Banheiro', groupLabel: 'Vistas do banheiro', icon: faSquareFull},
+  {id: 'main', label: 'Casa principal', groupLabel: 'Vistas da casa principal', icon: faHouseChimneyWindow},
+  {id: 'bathroom', label: 'Banheiro', groupLabel: 'Vistas do banheiro', icon: faShower},
 ] as const;
 
 const RESILIENT_ELEVATION_DIRECTIONS = [

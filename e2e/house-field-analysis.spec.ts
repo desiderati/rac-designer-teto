@@ -200,6 +200,31 @@ test.describe('Rascunho da Análise de Campo em 420px', () => {
     await page.reload({waitUntil: 'domcontentloaded'});
     await openFieldAnalysis(page);
     await expectBalancedPlanFraming(page);
+    const edgePiloti = page.getByRole('button', {name: 'Selecionar piloti BA1', exact: true});
+    await page.keyboard.press('Tab');
+    await edgePiloti.focus();
+    await expect(edgePiloti).toBeFocused();
+    const edge = await edgePiloti.evaluate((button) => {
+      const rect = button.getBoundingClientRect();
+      const style = getComputedStyle(button);
+      const outline = parseFloat(style.outlineWidth) + parseFloat(style.outlineOffset);
+      let clipLeft = 0;
+      for (let parent = button.parentElement; parent; parent = parent.parentElement) {
+        if (getComputedStyle(parent).overflowX !== 'visible') {
+          clipLeft = Math.max(clipLeft, parent.getBoundingClientRect().left + parent.clientLeft);
+        }
+      }
+      return {
+        width: rect.width,
+        focusVisible: button.matches(':focus-visible') && outline > 0,
+        focusClipped: rect.left - outline < clipLeft,
+        hitAtEdge: document.elementFromPoint(rect.left + .5, rect.top + rect.height / 2) === button,
+        pageWidth: document.documentElement.scrollWidth,
+      };
+    });
+    expect(edge).toMatchObject({focusVisible: true, focusClipped: false, hitAtEdge: true});
+    expect(edge.width).toBeGreaterThanOrEqual(44);
+    expect(edge.pageWidth).toBeLessThanOrEqual(page.viewportSize()!.width);
     await page.getByRole('button', {name: 'Selecionar piloti BA2', exact: true}).tap();
     await expect(page.getByRole('switch', {name: 'Definir como Mestre?'})).toHaveCount(0);
     const nivel = page.getByRole('textbox', {name: 'Nível do piloti em metros'});

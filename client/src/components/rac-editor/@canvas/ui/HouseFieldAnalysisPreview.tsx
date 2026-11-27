@@ -115,7 +115,8 @@ export function HouseFieldAnalysisPreview({
       void canvas.dispose().then(() => element.remove());
     };
   }, [compact, draft, frontSide, selectedPilotiId, showPilotiIds, visiblePilotiIds]);
-  return <div ref={containerRef} aria-label='Planta da casa: selecione um piloti' className='relative w-full min-w-0 overflow-hidden'>
+  return <div ref={containerRef} aria-label='Planta da casa: selecione um piloti'
+    className={`relative w-full min-w-0${compact ? ' overflow-hidden' : ''}`}>
     {targets.map(({id, x, y, diameter}) => <button key={id} type='button' aria-label={`Selecionar piloti ${getPilotiName(id, bathroomLabels)}`}
       aria-pressed={id === selectedPilotiId}
       disabled={destinationPilotiIds !== undefined && !destinationPilotiIds.includes(id)} onClick={() => onSelectPiloti?.(id)}

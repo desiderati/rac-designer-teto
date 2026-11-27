@@ -290,7 +290,7 @@ export function HouseFieldAnalysisScreen({
       {stage === 'ready' ? (
         <>
           <div>
-            <div ref={previewRef} className='min-w-0 overflow-hidden scroll-mt-4' aria-label='Prévia ilustrativa da casa'>
+            <div ref={previewRef} className='min-w-0 scroll-mt-4' aria-label='Prévia ilustrativa da casa'>
               {pendingBraceSide ? <div className='mb-2 flex items-center gap-3 rounded-xl bg-blue-50 p-3 text-sm text-blue-800'>
                 <p role='status' className='flex-1'>Selecione na planta o piloti de destino do contraventamento.</p>
                 <button type='button' aria-label='Cancelar seleção do contraventamento' onClick={() => setPendingBraceSide(null)}
