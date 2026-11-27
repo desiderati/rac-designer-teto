@@ -52,10 +52,7 @@ const actions = {
   openSettings: vi.fn(),
 };
 
-const resilientElevationAvailability = {
-  main: {left: false, top: true, right: true, bottom: true},
-  bathroom: {left: true, top: true, right: true, bottom: false},
-};
+const resilientElevationAvailability = {left: false, top: true, right: true, bottom: true};
 
 function renderCanvasToolsMenu({viewportWidth = 700, activeSubmenu = 'elements', houseType = 'tipo6', frontViewCount = {current: 0, max: 1}, showToolMenuLabels = false}: {
   viewportWidth?: number;
@@ -336,25 +333,18 @@ describe('CanvasToolsMenu.tsx', () => {
     expect(actions.openHouseTypeSelector).toHaveBeenCalledOnce();
   });
 
-  it('navega nas cápsulas da Resiliente por teclado e só aciona a vista disponível', async () => {
+  it('navega pelas quatro vistas da Resiliente por teclado e só aciona as disponíveis', async () => {
     const user = userEvent.setup();
     renderCanvasToolsMenu({viewportWidth: 1280, activeSubmenu: 'house', houseType: 'resiliente18'});
     const trigger = screen.getByRole('button', {name: 'Casa TETO (Opções)'});
+    const elevations = screen.getByRole('group', {name: 'Vistas da Resiliente'});
+    const views = within(elevations).getAllByRole('button');
+    expect(views.map(button => button.getAttribute('aria-label'))).toEqual([
+      'Lateral esquerda', 'Vista superior', 'Lateral direita', 'Vista inferior',
+    ]);
     trigger.focus();
     await user.tab();
-    const main = screen.getByRole('button', {name: 'Casa principal'});
-    expect(main).toHaveFocus();
-    expect(main.querySelector('svg')).toHaveAttribute('data-icon', 'house-chimney-window');
-    await user.keyboard('{Enter}');
-    expect(main).toHaveAttribute('aria-expanded', 'true');
-    const mainViews = screen.getByRole('group', {name: 'Vistas da casa principal'});
-    const views = within(mainViews).getAllByRole('button');
-    expect(views.map(button => button.getAttribute('aria-label'))).toEqual([
-      'Casa principal · Lateral esquerda (já no Canvas)',
-      'Casa principal · Superior',
-      'Casa principal · Lateral direita',
-      'Casa principal · Inferior',
-    ]);
+    expect(views[0]).toHaveFocus();
     expect(views.map(button => button.querySelector('svg:nth-child(2)')?.getAttribute('data-icon')))
       .toEqual(['arrow-left', 'arrow-up', 'arrow-right', 'arrow-down']);
     views.forEach(button => {
@@ -363,29 +353,21 @@ describe('CanvasToolsMenu.tsx', () => {
     expect(views[0]?.querySelector('svg')?.parentElement).toHaveClass('flex-col');
     expect(views[1]?.querySelector('svg')?.parentElement).toHaveClass('flex-row-reverse');
     expect(views[0]).toHaveAttribute('aria-disabled', 'true');
-    await user.click(views[0]!);
+    await user.keyboard('{Enter}');
     expect(actions.addResilientElevation).not.toHaveBeenCalled();
-    await user.keyboard('{Escape}');
-    expect(mainViews).not.toBeInTheDocument();
-    expect(main).toHaveFocus();
-
     await user.tab();
-    const bathroom = screen.getByRole('button', {name: 'Banheiro'});
-    expect(bathroom).toHaveFocus();
-    expect(bathroom.querySelector('svg')).toHaveAttribute('data-icon', 'shower');
+    expect(views[1]).toHaveFocus();
     await user.keyboard('{Enter}');
-    const bathroomViews = screen.getByRole('group', {name: 'Vistas do banheiro'});
-    for (const view of within(bathroomViews).getAllByRole('button')) {
-      expect(view.querySelector('svg')).toHaveAttribute('data-icon', 'shower');
-    }
-    expect(within(bathroomViews).getByRole('button', {name: 'Banheiro · Lateral esquerda'})).toHaveFocus();
-    await user.keyboard('{Enter}');
-    expect(actions.addResilientElevation).toHaveBeenCalledExactlyOnceWith('bathroom', 'left');
+    expect(actions.addResilientElevation).toHaveBeenCalledExactlyOnceWith('top');
+    expect(trigger).toHaveFocus();
+    await user.tab();
+    await user.keyboard('{Escape}');
+    expect(actions.toggleHouseMenu).toHaveBeenCalledOnce();
     expect(trigger).toHaveFocus();
   });
 
   it.each([{width: 390, height: 844}, {width: 956, height: 440}])(
-    'oferece as duas peças no radial em $width × $height',
+    'oferece as quatro vistas diretamente no radial em $width × $height',
     async ({width, height}) => {
       const user = userEvent.setup();
       setLandscapeViewport();
@@ -393,28 +375,16 @@ describe('CanvasToolsMenu.tsx', () => {
       renderCanvasToolsMenu({viewportWidth: width, activeSubmenu: null, houseType: 'resiliente18'});
       await user.click(screen.getByRole('button', {name: 'Ferramentas do Canvas'}));
       await user.click(screen.getByRole('button', {name: 'Casa TETO (Opções)'}));
-      const main = screen.getByRole('button', {name: 'Casa principal'});
-      expect(main.querySelector('svg')).toHaveAttribute('data-icon', 'house-chimney-window');
-      await user.click(main);
-      expect(screen.getByRole('button', {name: 'Casa principal · Lateral esquerda (já no Canvas)'})).toBeDisabled();
-      expect(screen.getByRole('button', {name: 'Casa principal · Superior'}).querySelector('svg'))
-        .toHaveAttribute('data-icon', 'house-chimney-window');
-      await user.click(screen.getByRole('button', {name: 'Voltar para Casa TETO (Opções)'}));
-      const bathroom = screen.getByRole('button', {name: 'Banheiro'});
-      expect(bathroom.querySelector('svg')).toHaveAttribute('data-icon', 'shower');
-      await user.click(bathroom);
-      const views = within(screen.getByRole('toolbar', {name: 'Opções de Banheiro'})).getAllByRole('button');
+      const views = within(screen.getByRole('toolbar', {name: 'Opções de Casa TETO (Opções)'})).getAllByRole('button');
       expect(views.map(button => button.getAttribute('aria-label'))).toEqual([
-        'Banheiro · Lateral esquerda',
-        'Banheiro · Superior',
-        'Banheiro · Lateral direita',
-        'Banheiro · Inferior (já no Canvas)',
+        'Lateral esquerda', 'Vista superior', 'Lateral direita', 'Vista inferior',
       ]);
+      expect(views[0]).toBeDisabled();
       for (const view of views) {
-        expect(view.querySelector('svg')).toHaveAttribute('data-icon', 'shower');
+        expect(view.querySelector('svg')).toHaveAttribute('data-icon', 'house-chimney-window');
       }
       await user.click(views[2]!);
-      expect(actions.addResilientElevation).toHaveBeenCalledExactlyOnceWith('bathroom', 'right');
+      expect(actions.addResilientElevation).toHaveBeenCalledExactlyOnceWith('right');
       expect(screen.getByRole('button', {name: 'Ferramentas do Canvas'})).toHaveFocus();
     },
   );

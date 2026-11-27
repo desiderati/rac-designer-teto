@@ -243,8 +243,7 @@ test.describe('Rascunho da Análise de Campo em 420px', () => {
     await expect(page.locator('canvas.upper-canvas')).toBeVisible();
     await page.getByRole('button', {name: 'Ferramentas do Canvas', exact: true}).tap();
     await page.getByRole('button', {name: 'Casa TETO (Opções)', exact: true}).tap();
-    await page.getByRole('button', {name: 'Casa principal', exact: true}).tap();
-    await page.getByRole('button', {name: 'Casa principal · Lateral direita', exact: true}).tap();
+    await page.getByRole('button', {name: 'Lateral direita', exact: true}).tap();
     await expect.poll(async () => (await readHouse(page))?.fieldAnalysis?.status).toBe('inserted');
     await expectNoSetupModals(page);
     expect((await getHouseSnapshot(page))?.houseDefinition).toMatchObject(definition);

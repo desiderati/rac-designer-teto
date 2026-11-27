@@ -4,7 +4,6 @@ import type {
   PersistedHouseRecord,
 } from '@/shared/types/construction-site.ts';
 import {ALL_HOUSE_VIEW_TYPES, type HouseViewType} from '@/shared/types/house.ts';
-import {isResilientContactSide} from '@/shared/lib/resilient-plan.ts';
 import {getAllPilotiIds} from '@/shared/types/piloti.ts';
 
 export type RacPdfExportChecklistSeverity = 'required' | 'recommended';
@@ -116,13 +115,11 @@ export function buildRacPdfExportChecklist(
       id: 'elevation-view',
       label: 'Vista elevada ou lateral',
       description: activeHouse?.houseType === 'resiliente18'
-        ? 'A RAC inclui ao menos uma elevação da casa principal.'
+        ? 'A RAC inclui ao menos uma das quatro elevações da Resiliente.'
         : 'A RAC inclui ao menos uma vista elevada, frontal, traseira ou lateral.',
       severity: 'recommended',
-      ok: ELEVATION_VIEW_TYPES.some((viewType) => activeHouse?.houseType === 'resiliente18'
-        ? houseState?.views[viewType].some(({part, side}) => !part
-          || (part === 'main' && (!side || !isResilientContactSide(houseState, part, side))))
-        : getHouseViewCount(activeHouse, viewType) > 0),
+      ok: ELEVATION_VIEW_TYPES.some((viewType) => (activeHouse?.houseType === 'resiliente18' && houseState
+        ? houseState.views[viewType].length : getHouseViewCount(activeHouse, viewType)) > 0),
     }),
     createChecklistItem({
       id: 'piloti-master',

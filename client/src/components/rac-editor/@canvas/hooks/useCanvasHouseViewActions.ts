@@ -12,7 +12,6 @@ import {
   type HouseSide,
   type HouseType,
   type HouseViewType,
-  type ResilientElevationPart
 } from '@/shared/types/house.ts';
 import {HouseSideSelectorMode} from '@/components/rac-editor/@modals/ui/selectors/HouseSideSelector.tsx';
 import {APP_SETTINGS_DEFAULTS, PILOTI_CORNER_ID, TIMINGS, TOAST_MESSAGES} from '@/shared/config.ts';
@@ -32,7 +31,7 @@ import {
 } from '@/components/rac-editor/@canvas/lib/canvas-object-dom-events.ts';
 import {BATHROOM_PILOTI_IDS, type ResilientDefinition} from '@/shared/types/resilient-house.ts';
 import {
-  getResilientElevationViewType, getSavedResilientFrontSide, hasResilientElevation, isResilientContactSide, type ResilientFrontSide,
+  getResilientElevationViewType, getSavedResilientFrontSide, hasResilientElevationForSide, type ResilientFrontSide,
 } from '@/shared/lib/resilient-plan.ts';
 import {getResilientLevelLayoutIssue} from '@/domain/house/use-cases/resilient-entry-access.ts';
 import {useHouseStoreEmitter} from '@/components/rac-editor/lib/house-store.ts';
@@ -268,12 +267,12 @@ export function useCanvasHouseViewActions({
   const [pendingHouseSetup, setPendingHouseSetup] = useState<PendingHouseSetup | null>(null);
 
   const addViewToCanvas =
-    (viewType: HouseViewType, side?: HouseSide, prepared?: HouseFieldAnalysisDraft, part?: ResilientElevationPart): CanvasGroup | null => {
+    (viewType: HouseViewType, side?: HouseSide, prepared?: HouseFieldAnalysisDraft): CanvasGroup | null => {
 
       closeAllMenus();
       const instanceId = createViewInstanceId(viewType);
       const houseType = prepared?.house?.houseType ?? houseReadPort.getCurrentHouseType();
-      const resilientViews = part ? houseReadPort.getResilientViewState?.() : undefined;
+      const resilientViews = houseType === 'resiliente18' ? prepared?.house ?? houseReadPort.getResilientViewState?.() : undefined;
       const house = canvasRef.current?.createHouseViewGroup({
         viewType,
         ...(houseType === 'resiliente18' ? {
@@ -281,7 +280,6 @@ export function useCanvasHouseViewActions({
           houseDefinition: prepared?.house.houseDefinition ?? houseReadPort.getResilientDefinition?.(),
           frontSide: resilientViews ? getSavedResilientFrontSide(resilientViews)
             : prepared?.house.preAssignedSides.front ?? houseReadPort.getPreAssignedSides('front')[0]?.side,
-          ...(part ? {part} : {}),
         } : {}),
         instanceId,
         side,
@@ -296,7 +294,6 @@ export function useCanvasHouseViewActions({
         viewType,
         instanceId,
         side,
-        ...(part ? {part} : {}),
       });
       if (!registration) return null;
 
@@ -317,9 +314,10 @@ export function useCanvasHouseViewActions({
         dispatchFirstElevationViewInsertedEvent(canvasRef, house);
       }
 
-      const label = part && side ? getResilientElevationLabel(part, side)
+      const label = houseType === 'resiliente18' && viewType !== 'top' && side ? getResilientElevationLabel(side)
         : getViewLabelForHouseType(viewType, houseReadPort.getCurrentHouseType());
-      if (!prepared) toast.success(TOAST_MESSAGES.houseViewAdded(label));
+      if (!prepared) toast.success(houseType === 'resiliente18' && viewType !== 'top'
+        ? `${label} adicionada!` : TOAST_MESSAGES.houseViewAdded(label));
       return house;
     };
 
@@ -576,14 +574,14 @@ export function useCanvasHouseViewActions({
       requestAddView(viewType);
     };
 
-  const handleAddResilientElevation = (part: ResilientElevationPart, side: HouseSide) => {
+  const handleAddResilientElevation = (side: HouseSide) => {
     const house = houseReadPort.getResilientViewState?.();
-    if (!house || preparedInsertionPendingRef.current || isResilientContactSide(house, part, side)) return;
-    if (hasResilientElevation(house, part, side)) {
-      toast.error(TOAST_MESSAGES.houseViewLimitReached(getResilientElevationLabel(part, side)));
+    if (!house || preparedInsertionPendingRef.current) return;
+    if (hasResilientElevationForSide(house, side)) {
+      toast.error(TOAST_MESSAGES.houseViewLimitReached(getResilientElevationLabel(side)));
       return;
     }
-    addViewToCanvas(getResilientElevationViewType(house, side), side, undefined, part);
+    addViewToCanvas(getResilientElevationViewType(house, side), side);
   };
 
   const handleHouseTypeSelected =

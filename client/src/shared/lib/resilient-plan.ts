@@ -15,6 +15,7 @@ const ELEVATION_BY_SIDE = {
   left: {left: 'front', top: 'side1', right: 'back', bottom: 'side2'},
   right: {left: 'back', top: 'side2', right: 'front', bottom: 'side1'},
 } as const;
+const ELEVATION_FACE_BY_VIEW = {front: 'front', back: 'rear', side1: 'left', side2: 'right'} as const;
 
 export function getSavedResilientFrontSide(house: Pick<HouseState, 'preAssignedSides' | 'sideMappings'>): ResilientFrontSide {
   return house.preAssignedSides.front === 'right' || house.sideMappings.right === 'front' ? 'right' : 'left';
@@ -27,8 +28,26 @@ export function getResilientElevationViewType(
   return ELEVATION_BY_SIDE[getSavedResilientFrontSide(house)][side];
 }
 
-export function hasResilientElevation(house: ResilientViewState, part: ResilientElevationPart, side: HouseSide): boolean {
-  return house.views[getResilientElevationViewType(house, side)].some((view) => (view.part ?? 'main') === part);
+export function getResilientElevationSide(
+  house: Pick<HouseState, 'preAssignedSides' | 'sideMappings'>,
+  viewType: Exclude<HouseViewType, 'top'>,
+): HouseSide {
+  const bySide = ELEVATION_BY_SIDE[getSavedResilientFrontSide(house)];
+  return (Object.keys(bySide) as HouseSide[]).find((side) => bySide[side] === viewType)!;
+}
+
+export function hasResilientElevationForSide(house: ResilientViewState, side: HouseSide): boolean {
+  return house.views[getResilientElevationViewType(house, side)].length > 0;
+}
+
+export function getResilientElevationFace(viewType: Exclude<HouseViewType, 'top'>): ResilientFace {
+  return ELEVATION_FACE_BY_VIEW[viewType];
+}
+
+export function getResilientElevationZones(dock: ResilientFace, face: ResilientFace): readonly ('body' | 'bathroom')[] {
+  if (dock === face && isResilientShortFace(face)) return ['bathroom'];
+  if (isResilientShortFace(dock) === isResilientShortFace(face)) return ['body'];
+  return ['body', 'bathroom'];
 }
 
 export function isResilientContactSide(house: ResilientViewState, part: ResilientElevationPart, side: HouseSide): boolean {

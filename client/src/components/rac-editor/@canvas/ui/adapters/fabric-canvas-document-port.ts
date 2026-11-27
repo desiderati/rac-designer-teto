@@ -1394,7 +1394,7 @@ export function createFabricCanvasDocumentPort(canvas: FabricCanvas): CanvasDocu
     applyHouseDefinition: (house, pendingBraces) => {
       const savedGroups = canvas.getObjects().filter((object) => isCanvasGroup(object) && (object as CanvasObject).myType === 'house')
         .map((object) => toCanvasGroup(object)).filter((group): group is NonNullable<typeof group> => group !== null);
-      const groups = restoreResilientElevationGroups(canvas, house, savedGroups);
+      const {house: restored, groups, rebuilt} = restoreResilientElevationGroups(canvas, house, savedGroups);
       if (house.houseType === 'tipo6' || house.houseType === 'tipo3') {
         groups.forEach(addEmergencyElevationPanelSeparators);
       }
@@ -1403,8 +1403,9 @@ export function createFabricCanvasDocumentPort(canvas: FabricCanvas): CanvasDocu
         group.remove(...group.getObjects().filter((object) => (object as CanvasObject).isContraventamento));
         applyFieldAnalysisContraventamentos(group, pendingBraces);
       });
-      refreshResilientElevationDetails(house, groups, groups.filter((group, index) => group !== savedGroups[index]));
+      refreshResilientElevationDetails(restored, groups, rebuilt);
       canvas.requestRenderAll();
+      if (restored !== house) return restored;
     },
     exportCanvasDocument: () => {
       if (canvasWithIncompleteDocument.get(canvas)) {

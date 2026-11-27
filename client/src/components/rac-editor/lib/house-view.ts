@@ -1,8 +1,7 @@
-import {HouseSide, HouseSideMapping, HouseType, HouseViewType, ResilientElevationPart} from '@/shared/types/house.ts';
+import {HouseSide, HouseSideMapping, HouseType, HouseViewType} from '@/shared/types/house.ts';
 
-export function getResilientElevationLabel(part: ResilientElevationPart, side: HouseSide): string {
-  const direction = {left: 'Lateral esquerda', top: 'Superior', right: 'Lateral direita', bottom: 'Inferior'}[side];
-  return (part === 'main' ? 'Casa principal' : 'Banheiro') + ' · ' + direction;
+export function getResilientElevationLabel(side: HouseSide): string {
+  return {left: 'Lateral esquerda', top: 'Vista superior', right: 'Lateral direita', bottom: 'Vista inferior'}[side];
 }
 
 export interface ViewGroupMetadataPatch<TView extends string, TSide extends string> {
@@ -78,6 +77,7 @@ export function getElevationViewLabelForHouseType(params: {
   sideMappings?: HouseSideMapping;
   viewType: Exclude<HouseViewType, 'top'>;
 }): string {
+  if (params.houseType === 'resiliente18' && params.side) return getResilientElevationLabel(params.side);
   if (params.houseType === 'tipo6') {
     if (params.viewType === 'front') return 'Frontal';
     if (params.viewType === 'back') return 'Posterior';

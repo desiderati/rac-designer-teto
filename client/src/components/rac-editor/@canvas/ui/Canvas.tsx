@@ -237,7 +237,7 @@ export const Canvas =
           applyHouseDefinition: (...args: Parameters<NonNullable<typeof documentPort.applyHouseDefinition>>) => {
             documentRestoringRef.current = true;
             try {
-              documentPort.applyHouseDefinition?.(...args);
+              return documentPort.applyHouseDefinition?.(...args);
             } finally {
               documentRestoringRef.current = false;
             }

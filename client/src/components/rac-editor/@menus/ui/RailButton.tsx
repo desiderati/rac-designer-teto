@@ -8,6 +8,7 @@ interface RailButtonProps {
   icon?: IconDefinition;
   children?: ReactNode;
   title: string;
+  description?: string;
   onClick: () => void;
   isActive?: boolean;
   isDisabled?: boolean;
@@ -25,13 +26,13 @@ interface RailButtonProps {
 
 /** Botão compartilhado pela barra e suas cápsulas; rótulos são exclusivos do desktop. */
 export function RailButton({
-  icon, children, title, onClick, isActive = false, isDisabled = false,
+  icon, children, title, description, onClick, isActive = false, isDisabled = false,
   isDestructive = false, isAtLimit = false, isUnavailable = false, hideTooltip = false, guidedTourId,
   isExpanded, tooltipSide = 'right', showLabel = false, label, labelVariant = 'rail',
 }: RailButtonProps) {
   const button = (
     <button type='button' onClick={isDisabled || isUnavailable ? undefined : onClick}
-      aria-label={title} aria-expanded={isExpanded} disabled={isDisabled}
+      aria-label={title} aria-description={description} aria-expanded={isExpanded} disabled={isDisabled}
       aria-disabled={isUnavailable || undefined}
       data-guided-tour-id={guidedTourId}
       className={cn(
@@ -60,7 +61,7 @@ export function RailButton({
   return <Tooltip>
     <TooltipTrigger asChild>{button}</TooltipTrigger>
     <TooltipContent side={tooltipSide} className='bg-slate-900 text-white text-xs'>
-      {title}
+      {description ? `${title} · ${description}` : title}
     </TooltipContent>
   </Tooltip>;
 }

@@ -68,13 +68,10 @@ export function CanvasToolsMenu({
   const dragStartXRef = useRef<number | null>(null);
   const didDragRef = useRef(false);
   const houseRadialChildren = resilientElevationItems
-    ? resilientElevationItems.map(part => ({
-      ...part,
-      children: part.children.map(view => ({
-        ...view,
-        disabled: view.disabled || view.atLimit,
-        content: <ResilientElevationIcon symbol={part.icon} arrow={view.arrow} horizontal={view.horizontal}/>,
-      })),
+    ? resilientElevationItems.map(view => ({
+      ...view,
+      disabled: view.disabled || view.atLimit,
+      content: <ResilientElevationIcon arrow={view.arrow} horizontal={view.horizontal}/>,
     }))
     : houseMenuItems.map(item => ({
       id: item.title,
@@ -206,7 +203,7 @@ export function CanvasToolsMenu({
         {resilientElevationItems ? <ResilientElevationsMenu
           open={!disabled && isHouseMenuOpen}
           trigger={houseTrigger}
-          parts={resilientElevationItems}
+          views={resilientElevationItems}
           onDismiss={actions.toggleHouseMenu}
           showLabels={showLabels}
         /> : <RailItemWithSubmenu

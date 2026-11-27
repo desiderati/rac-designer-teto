@@ -276,8 +276,9 @@ export function createFabricCanvasCommandPort({
       }
 
       canvas.requestRenderAll?.();
-      // Uma elevação independente já é registrada no evento object:removed.
-      if (activeObjects.length !== 1 || !toCanvasObject(activeObjects[0]).houseViewPart) saveHistory();
+      // Uma elevação da Resiliente já é registrada no evento object:removed.
+      const single = activeObjects.length === 1 ? toCanvasObject(activeObjects[0]) : undefined;
+      if (!single?.houseViewPart && !single?.resilientElevationGeometryVersion) saveHistory();
       return 'deleted';
     },
 

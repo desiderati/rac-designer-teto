@@ -12,7 +12,7 @@ import {
   getHouseSnapshot, getPilotiScreenPositionByDebug, openPilotiEditorByDebug, setupRacEditorPage,
   selectCanvasObjectByMyTypeByDebug, triggerElementsAction,
 } from './helpers/rac-editor.helpers';
-import {expectReadableViewLabels, expectViews, moveViewThroughUI, readRenderedScene, saveAndReloadHouse, viewBodyScreenPoint} from './helpers/house-lifecycle.helpers';
+import {expectReadableViewLabels, expectViews, moveViewThroughUI, readRenderedScene, saveAndReloadHouse} from './helpers/house-lifecycle.helpers';
 import {readConstructionSiteDocument} from './helpers/construction-site-storage.helpers';
 
 test.use({viewport: {width: 1440, height: 1000}});
@@ -72,7 +72,7 @@ test('insere a Resiliente sem a etapa de níveis e abre os dois modos de ediçã
 test.describe('Elevações da Resiliente no menu compacto', () => {
   test.use({hasTouch: true});
 
-  test('insere por toque em paisagem e mantém as vagas de cada peça independentes', async ({page}) => {
+  test('insere a vista unificada por toque em paisagem e mantém os editores de pilotis separados', async ({page}) => {
     const button = (name: string) => page.getByRole('button', {name, exact: true});
     await setupRacEditorPage(page);
     await button('Casa TETO (Opções)').click();
@@ -114,24 +114,64 @@ test.describe('Elevações da Resiliente no menu compacto', () => {
     await page.keyboard.press('Escape');
     await expect(editor).toBeHidden();
 
-    const openPart = async (part: string) => {
+    const openViews = async () => {
       await button('Ferramentas do Canvas').tap();
       await button('Casa TETO (Opções)').tap();
-      await button(part).tap();
     };
-    await openPart('Banheiro');
-    await expect(button('Banheiro · Superior')).toHaveCount(0);
-    await button('Banheiro · Lateral esquerda').tap();
+    await openViews();
+    const options = page.getByRole('toolbar', {name: 'Opções de Casa TETO (Opções)'});
+    await expect(options.getByRole('button')).toHaveCount(4);
+    await button('Lateral esquerda').tap();
     await expectViews(page, ['top:', 'front:left']);
-    await openPart('Casa principal');
-    await expect(button('Casa principal · Inferior')).toHaveCount(0);
-    await button('Casa principal · Lateral esquerda').tap();
-    await expectViews(page, ['top:', 'front:left', 'front:left']);
-    await openPart('Banheiro');
-    await expect(button('Banheiro · Lateral esquerda (já no Canvas)')).toBeDisabled();
-    await expect(button('Banheiro · Inferior')).toBeEnabled();
+    await openViews();
+    await expect(button('Lateral esquerda')).toBeDisabled();
+    await expect(button('Vista inferior')).toBeEnabled();
   });
 });
+
+for (const {label, side, mirrored, supports} of [
+  {label: 'Vista superior', side: 'top', mirrored: true, supports: ['piloti_0_0', 'piloti_1_0', 'piloti_2_0', 'piloti_3_0']},
+  {label: 'Vista inferior', side: 'bottom', mirrored: false, supports: ['piloti_0_2', 'piloti_1_2', 'piloti_2_2', 'piloti_3_2']},
+] as const) {
+  test(`${label} mostra a fachada da casa mesmo quando o banheiro fica à frente`, async ({page}) => {
+    const button = (name: string) => page.getByRole('button', {name, exact: true});
+    await setupRacEditorPage(page);
+    await button('Abrir menu da conta').click();
+    await button('Configurações').click();
+    await page.getByLabel('Configurar o nível dos pilotis dos cantos ao inserir uma casa').setChecked(false);
+    await button('Confirmar').click();
+    await button('Casa TETO (Opções)').click();
+    await page.getByRole('button', {name: /Resiliente/}).click();
+    const setup = page.getByRole('dialog', {name: 'Configurar Resiliente'});
+    await setup.getByRole('button', {name: 'Etapa 6 de 6, Revisão Geral', exact: true}).click();
+    if (mirrored) await setup.getByRole('button', {name: 'Girar vista', exact: true}).click();
+    await setup.getByRole('button', {name: 'Revisar seleção', exact: true}).click();
+    await expectViews(page, ['top:']);
+    expect(await getHouseSnapshot(page)).toMatchObject({
+      houseDefinition: {bathroomDock: 'right'}, preAssignedSides: {front: mirrored ? 'right' : 'left'},
+    });
+
+    await button('Casa TETO (Opções)').click();
+    await page.getByRole('group', {name: 'Vistas da Resiliente'}).getByRole('button', {name: label, exact: true}).click();
+    const views = ['top:', `side2:${side}`];
+    await expectViews(page, views);
+    const readElevation = () => page.evaluate((viewSide) => {
+      const house = (window as Window & {
+        __racDebug?: {getHouse(): HouseRuntimeSnapshot<CanvasGroup> | null};
+      }).__racDebug?.getHouse();
+      const view = house?.views.side2.find(view => view.side === viewSide);
+      const objects = view?.group.getCanvasObjects() ?? [];
+      return {
+        foundation: objects.filter(object => object.isHouseFoundation).map(object => object.houseViewPart),
+        supports: objects.filter(object => object.isPilotiRect).map(object => object.pilotiId).sort(),
+      };
+    }, side);
+    const expected = {foundation: ['main', 'main'], supports: [...supports]};
+    await expect.poll(readElevation).toEqual(expected);
+    await saveAndReloadHouse(page, views);
+    await expect.poll(readElevation).toEqual(expected);
+  });
+}
 
 test('Resiliente conserva o encaixe frontal, o caimento e os painéis no desenho reaberto, no 3D e no PDF', async ({page}, testInfo) => {
   test.setTimeout(120_000);
@@ -184,38 +224,33 @@ test('Resiliente conserva o encaixe frontal, o caimento e os painéis no desenho
   await bathroomLevel.fill('0,35');
   await bathroomLevel.press('Enter');
   await page.getByRole('button', {name: 'Confirmar', exact: true}).click();
-  const directions = ['Lateral esquerda', 'Superior', 'Lateral direita', 'Inferior'];
-  for (const part of ['Casa principal', 'Banheiro']) {
-    const contactDirection = part === 'Casa principal' ? 'Lateral direita' : 'Lateral esquerda';
-    for (const direction of directions) {
-      if (direction === contactDirection) continue;
-      await page.getByRole('button', {name: 'Casa TETO (Opções)', exact: true}).click();
-      await page.getByRole('button', {name: part, exact: true}).click();
-      await expect(page.getByRole('button', {name: part + ' · ' + contactDirection, exact: true})).toHaveCount(0);
-      await page.getByRole('button', {name: part + ' · ' + direction, exact: true}).click();
-      if (part === 'Casa principal' && direction === 'Lateral esquerda') {
-        const point = await viewBodyScreenPoint(page, 'back', 'left');
-        await moveViewThroughUI(page, 'back', 'left', {x: point.x - 45, y: point.y - 25});
-      }
-    }
+  const directions = [
+    ['Lateral esquerda', 'back', 'left', 230], ['Vista superior', 'side2', 'top', 550],
+    ['Lateral direita', 'front', 'right', 930], ['Vista inferior', 'side1', 'bottom', 1190],
+  ] as const;
+  const views = ['top:'];
+  for (const [label, type, side, x] of directions) {
+    await page.getByRole('button', {name: 'Casa TETO (Opções)', exact: true}).click();
+    const options = page.getByRole('group', {name: 'Vistas da Resiliente'});
+    await expect(options.getByRole('button')).toHaveCount(4);
+    await options.getByRole('button', {name: label, exact: true}).click();
+    views.push(`${type}:${side}`);
+    await expectViews(page, views);
+    await moveViewThroughUI(page, type, side, {x, y: 740});
   }
-  const mainElevations = ['back:left', 'side1:bottom', 'side2:top'];
-  const bathroomElevations = ['front:right', 'side1:bottom', 'side2:top'];
-  const views = ['top:', ...mainElevations, ...bathroomElevations];
-  await expectViews(page, views);
-  await expectReadableViewLabels(page, mainElevations.length + bathroomElevations.length);
-  const withoutBathroomBottom = ['top:', ...mainElevations, ...bathroomElevations.filter((view) => view !== 'side1:bottom')];
+  await expectReadableViewLabels(page, 4);
+  await page.screenshot({path: testInfo.outputPath('elevacoes-unificadas.png')});
+  const withoutBottom = views.filter((view) => view !== 'side1:bottom');
   await page.getByRole('button', {name: 'Excluir Item', exact: true}).click();
-  await expectViews(page, withoutBathroomBottom);
-  expect((await getHouseSnapshot(page))?.views.side1.map((view) => view.part)).toEqual(['main']);
+  await expectViews(page, withoutBottom);
   await page.keyboard.press('Control+z');
   await expectViews(page, views);
   await page.keyboard.press('Control+Shift+Z');
-  await expectViews(page, withoutBathroomBottom);
+  await expectViews(page, withoutBottom);
   await page.keyboard.press('Control+z');
   await expectViews(page, views);
   await saveAndReloadHouse(page, views);
-  await expectReadableViewLabels(page, mainElevations.length + bathroomElevations.length);
+  await expectReadableViewLabels(page, 4);
   const restored = await getHouseSnapshot(page);
   const definition = {
     model: 'resiliente18', doorPanel: 'right-2', windows: ['left-2', 'left-4', 'rear-2'],
@@ -227,12 +262,16 @@ test('Resiliente conserva o encaixe frontal, o caimento e os painéis no desenho
   expect(persistedHouse?.drawingDocument.house?.preAssignedSides.front).toBe('right');
   const savedViews = Object.entries(persistedHouse!.drawingDocument.house.views)
     .filter(([viewType]) => viewType !== 'top').flatMap(([, instances]) => instances);
-  expect(savedViews.filter((view) => view.part === 'main')).toHaveLength(3);
-  expect(savedViews.filter((view) => view.part === 'bathroom')).toHaveLength(3);
+  expect(savedViews).toHaveLength(4);
   const savedObjects = persistedHouse!.drawingDocument.canvas.objects;
   for (const view of savedViews) {
-    expect(savedObjects.find((object) => object.metadata?.houseInstanceId === view.instanceId)?.metadata)
-      .toMatchObject({houseViewPart: view.part, houseSide: view.side});
+    expect(view.part).toBeUndefined();
+    const group = savedObjects.find((object) => object.metadata?.houseInstanceId === view.instanceId)!;
+    expect(group.metadata).toMatchObject({houseSide: view.side});
+    expect(group.metadata?.houseViewPart).toBeUndefined();
+    const parts = view.side === 'right' ? ['bathroom'] : view.side === 'left' ? ['main'] : ['main', 'bathroom'];
+    expect(group.children?.filter(({metadata}) => metadata?.isHouseFoundation).map(({metadata}) => metadata?.houseViewPart))
+      .toEqual(parts.flatMap((part) => [part, part]));
   }
   expect(Object.keys(restored!.pilotis)).toHaveLength(16);
   expect(restored?.pilotis.bathroom_3.nivel).toBe(0.35);

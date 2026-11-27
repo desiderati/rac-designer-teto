@@ -88,13 +88,13 @@ export function useHouseDocumentLifecycle({
         return false;
       }
       const record = constructionSiteManagementPort.getConstructionSiteSnapshot()?.houses.find((house) => house.id === document.house.id);
-      documentPort.applyHouseDefinition?.(document.house, record?.fieldAnalysis?.status === 'prepared' ? record.fieldAnalysis.contraventamentos : undefined);
+      const house = documentPort.applyHouseDefinition?.(document.house, record?.fieldAnalysis?.status === 'prepared' ? record.fieldAnalysis.contraventamentos : undefined);
 
       // O estado canônico precisa ser importado somente depois que a porta
       // visual concluir a limpeza/restauração. Assim, uma troca ou retry não
       // consegue deixar o Fabric e a casa ativa apontando para documentos
       // diferentes.
-      houseDrawingDocumentPort.importHouseDrawingDocument(document);
+      houseDrawingDocumentPort.importHouseDrawingDocument(house ? {...document, house} : document);
       emitHouseStoreChange();
       canvasRef.current?.saveHistory({notifyDocumentChange: false});
       // A troca de casa pode ocorrer enquanto a viewport anterior ainda está

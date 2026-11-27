@@ -62,12 +62,14 @@ banheiro também contém os círculos de `BA1` a `BA4`, com espaço para o anel 
 
 ### Resiliente de 18 m²
 
-A Resiliente admite uma planta conjunta e até seis elevações independentes. No menu **Casa TETO**,
-escolha **Casa principal** ou **Banheiro** e depois **Lateral esquerda**, **Superior**, **Lateral
-direita** ou **Inferior**. As direções seguem as bordas da planta conforme a orientação salva. Cada
-peça admite uma elevação por direção exposta. A face da casa que recebe o banheiro e a face do
-banheiro voltada para a casa ficam ocultas no menu, no Canvas e na RAC. Remover uma vista libera
-somente a sua vaga.
+A Resiliente admite uma planta conjunta e até quatro elevações. No menu **Casa TETO**, as opções
+**Lateral esquerda**, **Vista superior**, **Lateral direita** e **Vista inferior** seguem as bordas da
+planta conforme a orientação salva. A direção voltada para o anexo mostra apenas o banheiro nas
+vistas **Lateral esquerda** e **Lateral direita**. Quando essa direção é a **Vista superior** ou a
+**Vista inferior**, aparece apenas a fachada da casa. A direção oposta ao anexo mostra apenas a
+casa. Nas duas direções transversais, casa e banheiro aparecem lado a lado, em uma elevação com um
+único título. Um cinza ligeiramente mais escuro distingue as paredes do banheiro.
+Remover uma vista libera a vaga daquela direção.
 
 Na inserção pelo Canvas ou pela Análise de Campo, escolhem-se a posição do banheiro, um painel para
 a porta de entrada e três painéis para as janelas do corpo principal. A porta e as janelas podem
@@ -83,13 +85,17 @@ configuradas podem ser conferidas nas elevações e no 3D. Pia, vaso e box podem
 vista interna do 3D. Para trocar a posição do banheiro, da porta ou das janelas depois da inserção,
 use `Redefinir Casa`.
 
-Cada elevação individual mostra o terreno pelos níveis dos pilotis visíveis, piso e viga em faixas
-separadas e a altura da cobertura na fachada observada. A planta ancora as referências nas bordas da
-própria peça. As elevações combinadas já salvas permanecem no documento e ocupam a vaga da casa
-principal naquela direção. Reinserir uma vista após removê-la cria uma elevação individual.
+Cada elevação mostra o terreno pelos níveis dos pilotis visíveis, piso e viga em faixas separadas e a
+altura da cobertura na fachada observada. A planta tem uma referência por elevação inserida. Ao
+reabrir desenhos com as peças separadas, as vistas da mesma direção são reunidas na posição do piso
+da casa. Quando a elevação mostra apenas o banheiro, a posição do piso do anexo serve de referência.
+Se só houver uma vista anterior naquela direção, ela serve de referência para o desenho. Ao
+atualizar uma vista superior ou inferior, a fachada mais larga é afastada apenas se avançar sobre
+uma planta que antes estava ao lado. A edição dos pilotis continua separada entre o corpo da casa
+e o banheiro.
 
-A exportação em PDF inclui as vistas desenhadas. Na Resiliente, a recomendação de ter uma elevação
-na RAC é atendida por uma vista da casa principal ou por uma elevação combinada salva.
+A exportação em PDF inclui as vistas desenhadas. Qualquer uma das quatro elevações atende à
+recomendação de incluir uma elevação na RAC.
 
 Os dez encaixes, os ajustes móveis e o caimento configurável seguem o [seletor visual da
 Resiliente](../product-requirements/PRD-006-moradia-resiliente-18m2.prd.assets/visual-selector-spec.md).

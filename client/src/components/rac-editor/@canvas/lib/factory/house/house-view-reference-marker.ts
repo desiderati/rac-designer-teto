@@ -1,17 +1,16 @@
 import {Group as FabricGroup, Rect, Text, Triangle} from 'fabric';
 
 import {CANVAS_STYLE, HOUSE_2D_STYLE, HOUSE_DEFAULTS} from '@/shared/config.ts';
-import {getSavedResilientFrontSide, orientResilientPlanPoint, type ResilientViewState} from '@/shared/lib/resilient-plan.ts';
+import {getResilientElevationFace, getResilientElevationZones, getSavedResilientFrontSide, orientResilientPlanPoint, type ResilientViewState} from '@/shared/lib/resilient-plan.ts';
 import {HOUSE_DIMENSIONS} from '@/shared/types/house-dimensions.ts';
 import {DEFAULT_RESILIENT_DEFINITION, getResilientGeometry} from '@/shared/types/resilient-house.ts';
 import {
-  HouseRuntimeViewInstance,
-  HouseSide,
-  HouseSideMapping,
-  HouseType,
-  HouseViewInstanceId,
-  HouseViewType,
-  ResilientElevationPart,
+  type HouseRuntimeViewInstance,
+  type HouseSide,
+  type HouseSideMapping,
+  type HouseType,
+  type HouseViewInstanceId,
+  type HouseViewType,
 } from '@/shared/types/house.ts';
 import {
   CanvasGroup,
@@ -22,7 +21,7 @@ import {
   removeCanvasGroupObjectsWhere,
   toCanvasObject
 } from '@/components/rac-editor/@canvas/lib/canvas.ts';
-import {getElevationViewLabelForHouseType, getResilientElevationLabel} from '@/components/rac-editor/lib/house-view.ts';
+import {getElevationViewLabelForHouseType} from '@/components/rac-editor/lib/house-view.ts';
 
 interface HouseViewReferenceMarkerArgs {
   label: string;
@@ -42,7 +41,6 @@ export interface HouseViewReferenceEntry {
   label: string;
   sequence: number;
   side?: HouseSide;
-  part?: ResilientElevationPart;
   viewType: Exclude<HouseViewType, 'top'>;
 }
 
@@ -66,16 +64,13 @@ export function collectHouseViewReferenceEntries(params: {
     params.elevationViews[viewType].filter((instance) => instance.group.visible !== false).map((instance) => ({
       group: instance.group,
       instanceId: instance.instanceId,
-      label: params.houseType === 'resiliente18' && instance.part && instance.side
-        ? getResilientElevationLabel(instance.part, instance.side)
-        : getElevationViewLabelForHouseType({
-          houseType: params.houseType,
-          side: instance.side,
-          sideMappings: params.sideMappings,
-          viewType,
-        }),
+      label: getElevationViewLabelForHouseType({
+        houseType: params.houseType,
+        side: instance.side,
+        sideMappings: params.sideMappings,
+        viewType,
+      }),
       side: instance.side,
-      part: instance.part,
       viewType,
     })),
   );
@@ -197,10 +192,17 @@ export function refreshHouseViewReferenceMarkersInViews(params: {
   resilientPlan?: ResilientViewState;
   topViews: HouseRuntimeViewInstance<CanvasGroup>[];
 }): boolean {
+  const isResilient = params.houseType === 'resiliente18';
+  const definition = params.resilientPlan?.houseDefinition ?? DEFAULT_RESILIENT_DEFINITION;
+  const resilientGeometry = isResilient ? getResilientGeometry(definition) : undefined;
   const references = collectHouseViewReferenceEntries({
     elevationViews: params.elevationViews,
     houseType: params.houseType,
     sideMappings: params.sideMappings,
+  }).map((reference) => {
+    const face = getResilientElevationFace(reference.viewType);
+    return {...reference, face,
+      zones: isResilient ? getResilientElevationZones(definition.bathroomDock, face) : ['body'] as const};
   });
 
   let hasChanges = false;
@@ -210,14 +212,16 @@ export function refreshHouseViewReferenceMarkersInViews(params: {
 
     const bodySize = calculateTopReferenceBodySize(group);
     const scale = calculateReferenceScale(bodySize.bodyWidth, bodySize.bodyHeight);
-    const bathroomBounds = references.some(({part}) => part === 'bathroom')
-      ? calculateBathroomPlanBounds(group, params.resilientPlan, bodySize)
-      : null;
+    const bathroomBounds = isResilient ? calculateBathroomPlanBounds(group, params.resilientPlan, bodySize) : null;
+    const combinedBounds = bathroomBounds ? combinePlanBounds(bodySize, bathroomBounds) : bodySize;
     for (const reference of references) {
       if (!reference.side) continue;
 
-      const footprint = reference.part === 'bathroom' ? bathroomBounds : bodySize;
-      if (!footprint) continue;
+      const footprint = reference.zones[0] === 'bathroom' ? bathroomBounds ?? bodySize
+        : reference.zones.length === 2 ? combinedBounds : bodySize;
+      // Centralizar a vista longa no corpo e deslocar o marcador para além do anexo nessa face.
+      const verticalBounds = reference.zones[0] === 'body' && reference.face === definition.bathroomDock
+        ? combinedBounds : footprint;
       addObjectToGroup(
         group,
         createHousePlanReferenceMarker({
@@ -225,7 +229,7 @@ export function refreshHouseViewReferenceMarkersInViews(params: {
           left: footprint.centerX + getPlanMarkerLeft(reference.side, footprint.bodyWidth, scale),
           sequence: reference.sequence,
           side: reference.side,
-          top: footprint.centerY + getPlanMarkerTop(reference.side, footprint.bodyHeight, scale),
+          top: verticalBounds.centerY + getPlanMarkerTop(reference.side, verticalBounds.bodyHeight, scale),
           scale,
         }),
       );
@@ -234,12 +238,6 @@ export function refreshHouseViewReferenceMarkersInViews(params: {
 
     refreshGroupBounds(group);
   }
-
-  const isResilient = params.houseType === 'resiliente18';
-  const hasBathroomView = references.some(({part}) => part === 'bathroom');
-  const resilientGeometry = hasBathroomView
-    ? getResilientGeometry(params.resilientPlan?.houseDefinition ?? DEFAULT_RESILIENT_DEFINITION)
-    : undefined;
 
   for (const reference of references) {
     const group = reference.group;
@@ -250,10 +248,11 @@ export function refreshHouseViewReferenceMarkersInViews(params: {
     const bodyBounds = calculateElevationBodyBounds(objects) ?? bounds;
     const frontOrBack = reference.viewType === 'front' || reference.viewType === 'back';
     const projectsWidth = isResilient ? !frontOrBack : frontOrBack;
-    const dimensions = reference.part === 'bathroom' ? resilientGeometry?.bathroom : HOUSE_DIMENSIONS.footprint;
-    const nominalSpan = projectsWidth ? dimensions?.width : dimensions?.depth;
+    const dimensions = resilientGeometry?.[reference.zones[0]] ?? HOUSE_DIMENSIONS.footprint;
+    const nominalSpan = projectsWidth ? dimensions.width : dimensions.depth;
     const scale = calculateElevationReferenceScale(bodyBounds.width, nominalSpan);
-    const labelBounds = reference.part ? bodyBounds : bounds;
+    const floors = isResilient ? objects.filter(({isHouseFoundation}) => isHouseFoundation) : [];
+    const labelBounds = floors.length ? calculateObjectBounds(floors) : bounds;
     addObjectToGroup(
       group,
       createHouseElevationReferenceLabel({
@@ -322,6 +321,17 @@ function calculateBathroomPlanBounds(
     bodyWidth: bathroom.width * scaleX,
     bodyHeight: bathroom.depth * scaleY,
   };
+}
+
+function combinePlanBounds(
+  main: ReturnType<typeof calculateTopReferenceBodySize>,
+  bathroom: ReturnType<typeof calculateTopReferenceBodySize>,
+): ReturnType<typeof calculateTopReferenceBodySize> {
+  const left = Math.min(main.centerX - main.bodyWidth / 2, bathroom.centerX - bathroom.bodyWidth / 2);
+  const right = Math.max(main.centerX + main.bodyWidth / 2, bathroom.centerX + bathroom.bodyWidth / 2);
+  const top = Math.min(main.centerY - main.bodyHeight / 2, bathroom.centerY - bathroom.bodyHeight / 2);
+  const bottom = Math.max(main.centerY + main.bodyHeight / 2, bathroom.centerY + bathroom.bodyHeight / 2);
+  return {centerX: (left + right) / 2, centerY: (top + bottom) / 2, bodyWidth: right - left, bodyHeight: bottom - top};
 }
 
 function calculateReferenceScale(width: number, height: number): number {

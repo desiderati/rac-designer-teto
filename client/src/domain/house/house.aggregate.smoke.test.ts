@@ -129,22 +129,22 @@ describe('house.aggregate.ts', () => {
     expect(aggregate.toState().sideMappings.top).toBeNull();
   });
 
-  it('reserva vagas independentes e mantém a orientação ao retirar a elevação do banheiro', () => {
+  it('reserva uma vaga por direção e mantém a orientação ao retirar uma elevação', () => {
     const aggregate = HouseAggregate.fromState(createState());
     aggregate.setHouseType('resiliente18', DEFAULT_RESILIENT_DEFINITION);
     aggregate.autoAssignAllSides('right');
     const position = {viewType: 'side2', side: 'top'} as const;
-    expect(aggregate.registerView({...position, instanceId: 'combined'})).toBe(true);
     expect(aggregate.registerView({...position, instanceId: 'main', part: 'main'})).toBe(false);
-    expect(aggregate.registerView({...position, instanceId: 'bathroom', part: 'bathroom'})).toBe(true);
-    expect(aggregate.registerView({...position, instanceId: 'duplicate', part: 'bathroom'})).toBe(false);
-    expect(aggregate.registerView({...position, viewType: 'side1', instanceId: 'misoriented', part: 'bathroom'})).toBe(false);
-    aggregate.removeView({instanceId: 'bathroom'});
+    expect(aggregate.registerView({...position, instanceId: 'bathroom', part: 'bathroom'})).toBe(false);
+    expect(aggregate.registerView({...position, instanceId: 'combined'})).toBe(true);
+    expect(aggregate.registerView({...position, instanceId: 'duplicate'})).toBe(false);
+    expect(aggregate.registerView({...position, viewType: 'side1', instanceId: 'misoriented'})).toBe(false);
     expect(aggregate.toState().sideMappings.top).toBe('side2');
     expect(aggregate.toState().preAssignedSides.front).toBe('right');
     expect(aggregate.toState().views.side2).toEqual([{side: 'top', instanceId: 'combined'}]);
     aggregate.removeView({instanceId: 'combined'});
-    expect(aggregate.registerView({...position, instanceId: 'main', part: 'main'})).toBe(true);
+    expect(aggregate.toState().preAssignedSides.front).toBe('right');
+    expect(aggregate.registerView({...position, instanceId: 'restored'})).toBe(true);
   });
 
   it('cleans stale views and rebuilds side mappings from current views', () => {

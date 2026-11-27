@@ -20,8 +20,8 @@ export interface CanvasDocumentPort {
    * Retorna `false` quando o documento não é aceito pela implementação visual.
    */
   loadCanvasDocument(document: HouseDrawingCanvasDocument): Promise<boolean>;
-  /** Projeta a definição atual sem alterar posições das vistas nem objetos independentes. */
-  applyHouseDefinition?(house: HouseState, pendingBraces?: FieldContraventamentoDefinition[]): void;
+  /** Projeta a definição atual e retorna o estado se as vistas salvas precisarem ser reunidas. */
+  applyHouseDefinition?(house: HouseState, pendingBraces?: FieldContraventamentoDefinition[]): HouseState | void;
 
   /**
    * Exporta o documento visual canônico do canvas.

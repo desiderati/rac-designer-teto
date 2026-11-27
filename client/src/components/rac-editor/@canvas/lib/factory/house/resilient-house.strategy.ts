@@ -8,7 +8,8 @@ import {
   RESILIENT_WALL_HEIGHT, type ResilientDefinition, type ResilientFace, type ResilientGeometry, type ResilientPanel,
 } from '@/shared/types/resilient-house.ts';
 import {
-  getBathroomPilotiPlanLabel, getBathroomPilotiPlanLabelAbove, getBathroomPilotiPlanLabels, getResilientPanelPoint, getResilientPlanSide,
+  getBathroomPilotiPlanLabel, getBathroomPilotiPlanLabelAbove, getBathroomPilotiPlanLabels, getResilientElevationFace, getResilientElevationZones,
+  getResilientPanelPoint, getResilientPlanSide,
   isResilientShortFace, orientResilientPlanPoint,
 } from '@/shared/lib/resilient-plan.ts';
 import {type CanvasGroup, type CanvasObject, toCanvasObject} from '../../canvas.ts';
@@ -19,7 +20,6 @@ import {setCanvasGroupMyType} from '../elements/shared.ts';
 import {createHouseTopPilotis} from './house-top.strategy.ts';
 import {getHouseScaleFactors} from './shared.ts';
 
-const viewFaces = {front: 'front', back: 'rear', side1: 'left', side2: 'right'} as const;
 const {
   outlineStrokeColor: outline, outlineStrokeWidth, panelBackgroundColor, surfaceBackgroundColor, bathroomPlanBackgroundColor,
 } = HOUSE_2D_STYLE;
@@ -27,7 +27,6 @@ const detailStroke = {stroke: outline, strokeWidth: outlineStrokeWidth, strokeUn
 const plateStyle = {...detailStroke, fill: surfaceBackgroundColor};
 const wallStyle = {...detailStroke, fill: panelBackgroundColor};
 const roofStyle = {...detailStroke, fill: '#B6D7EC'};
-
 function sectionLine(panel: ResilientPanel, start: number, end: number, scale: number, frontSide?: HouseSide) {
   const a = orientResilientPlanPoint(getResilientPanelPoint(panel, start), frontSide);
   const b = orientResilientPlanPoint(getResilientPanelPoint(panel, end), frontSide);
@@ -166,8 +165,13 @@ function elevationObjects(params: {
   // A telha começa 2 cm acima do fechamento no 3D. O mínimo gráfico de duas
   // larguras de traço mantém a faixa visível nos beirais mais baixos no 2D.
   const roofDisplayOffset = Math.max(2 * scale, 2 * outlineStrokeWidth);
+  const projectRoof = (zone: ResilientPanel['zone'], point: {x: number; z: number}) => ({
+    x: project(point), y: -getResilientRoofHeight(zone, point.x, point.z, definition) * scale - roofDisplayOffset,
+  });
   const faceDirection = face === 'front' || face === 'left' ? -1 : 1;
-  const boundsZone = part === 'bathroom' ? 'bathroom' : 'body';
+  const zones = part ? [part === 'bathroom' ? 'bathroom' : 'body'] as const
+    : getResilientElevationZones(definition.bathroomDock, face);
+  const boundsZone = zones[0];
   const boundsRect = geometry[boundsZone];
   const width = (short ? boundsRect.depth : boundsRect.width) * scale;
   const xSigns = short ? [faceDirection] : [-1, 1];
@@ -186,9 +190,6 @@ function elevationObjects(params: {
   body.isHouseBody = true;
 
   const elevations: CanvasObject[] = [body];
-  const depthAxis = (point: {x: number; z: number}) => (short ? point.x : point.z) * faceDirection;
-  const zones: ('body' | 'bathroom')[] = part ? [boundsZone] : ['body', 'bathroom'];
-  if (!part) zones.sort((a, b) => depthAxis(geometry[a]) - depthAxis(geometry[b]));
   for (const zone of zones) {
     const rect = geometry[zone];
     const panels = geometry.panels.filter((panel) => panel.zone === zone && panel.face === face);
@@ -198,12 +199,11 @@ function elevationObjects(params: {
     const wallEnd = getResilientPanelPoint(panels[panels.length - 1], panels[panels.length - 1].width / 2);
     const wallLeft = Math.min(project(wallStart), project(wallEnd));
     const wallWidth = (short ? rect.depth : rect.width) * scale;
-    const foundationBands = part
-      ? [{top: 0, height: floorThickness}, {top: floorThickness, height: beamHeight}]
-      : [{top: 0, height: floorThickness + beamHeight}];
+    const foundationBands = [{top: 0, height: floorThickness}, {top: floorThickness, height: beamHeight}];
     for (const band of foundationBands) {
       const foundation = toCanvasObject(new Rect({...plateStyle, left: wallLeft, width: wallWidth, ...band}));
       foundation.isHouseFoundation = true;
+      foundation.houseViewPart = zone === 'body' ? 'main' : 'bathroom';
       elevations.push(foundation);
     }
     const wallRight = wallLeft + wallWidth;
@@ -213,7 +213,9 @@ function elevationObjects(params: {
       {x: wallLeft, y: 0},
       {x: wallRight, y: 0},
       {x: wallRight, y: panelTop},
-    ], {...wallStyle, left: wallLeft, top: panelTop})));
+    ], {...wallStyle, left: wallLeft, top: panelTop,
+      fill: zone === 'bathroom' ? HOUSE_2D_STYLE.bathroomElevationBackgroundColor : panelBackgroundColor,
+    })));
     const seams = panels.slice(1).map((panel) => project(getResilientPanelPoint(panel, -panel.width / 2)));
     if (zone === 'bathroom' && short === isResilientShortFace(definition.bathroomDock)) {
       // A face larga do anexo ocupa dois módulos; a estreita ocupa um.
@@ -222,10 +224,7 @@ function elevationObjects(params: {
     for (const x of seams) {
       elevations.push(toCanvasObject(new Line([x, panelTop, x, 0], {...detailStroke, left: x, top: panelTop})));
     }
-    const [startEdge, endEdge] = [wallStart, wallEnd].map((point) => ({
-      x: project(point),
-      y: -getResilientRoofHeight(zone, point.x, point.z, definition) * scale - roofDisplayOffset,
-    }));
+    const [startEdge, endEdge] = [wallStart, wallEnd].map((point) => projectRoof(zone, point));
     elevations.push(toCanvasObject(new Polygon([
       startEdge, endEdge,
       {x: endEdge.x, y: panelTop},
@@ -251,8 +250,8 @@ function elevationObjects(params: {
   const axes = moduleSupports.map((point) => point[axis]);
   const bathroomEdge = side === 'top' || side === 'left' ? Math.min(...axes) : Math.max(...axes);
   const visibleSupports = supports.filter((support) => {
-    if (isBathroom(support.id)) return part !== 'main' && support[axis] === bathroomEdge;
-    return part !== 'bathroom' && mainEdge.test(support.id);
+    if (isBathroom(support.id)) return zones.includes('bathroom') && support[axis] === bathroomEdge;
+    return zones.includes('body') && mainEdge.test(support.id);
   });
 
   for (const support of visibleSupports) {
@@ -277,7 +276,7 @@ export function createResilientHouseView(params: {
   const {canvas, viewType, frontSide} = params;
   const definition = params.houseDefinition ?? DEFAULT_RESILIENT_DEFINITION;
   const geometry = getResilientGeometry(definition);
-  const face = viewType === 'top' ? undefined : viewFaces[viewType];
+  const face = viewType === 'top' ? undefined : getResilientElevationFace(viewType);
   const side = face ? params.side ?? getResilientPlanSide(face, frontSide) : undefined;
   const elements = face && side
     ? elevationObjects({canvas, geometry, definition, face, side, frontSide, part: params.part, elevationScale: params.elevationScale})

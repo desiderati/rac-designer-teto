@@ -1,5 +1,5 @@
 import type {SiteElementKey} from '@shared/types/site-element.ts';
-import type {HouseSide, HouseType, ResilientElevationPart} from '@/shared/types/house.ts';
+import type {HouseSide, HouseType} from '@/shared/types/house.ts';
 import type {ResilientElevationAvailability} from './menu-config.ts';
 import type {HouseDocumentSaveStatus} from '@/components/rac-editor/ports/HouseDocumentSaveStatus.ts';
 
@@ -11,7 +11,7 @@ export interface MenuActionMap {
   addHouseBack: () => void;
   addHouseSide1: () => void;
   addHouseSide2: () => void;
-  addResilientElevation?: (part: ResilientElevationPart, side: HouseSide) => void;
+  addResilientElevation?: (side: HouseSide) => void;
   addWall: () => void;
   addSiteElement: (kind: SiteElementKey) => void;
   addStreetStraight: () => void;

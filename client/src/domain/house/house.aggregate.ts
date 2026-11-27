@@ -14,7 +14,7 @@ import {
   HouseViewType,
   ResilientElevationPart,
 } from '@/shared/types/house.ts';
-import {getResilientElevationViewType, hasResilientElevation, isResilientContactSide} from '@/shared/lib/resilient-plan.ts';
+import {getResilientElevationViewType, hasResilientElevationForSide, isResilientContactSide} from '@/shared/lib/resilient-plan.ts';
 import {
   cleanupStaleViewInstances,
   rebuildSideMappingsFromViews,
@@ -162,10 +162,10 @@ export class HouseAggregate {
     viewType: HouseViewType;
   }): boolean {
     const {part, side, viewType} = params;
-    if (part && (this.state.houseType !== 'resiliente18' || !side
-      || getResilientElevationViewType(this.state, side) !== viewType
-      || isResilientContactSide(this.state, part, side)
-      || hasResilientElevation(this.state, part, side))) return false;
+    if (part) return false;
+    if (this.state.houseType === 'resiliente18' && viewType !== 'top'
+      && (!side || getResilientElevationViewType(this.state, side) !== viewType
+        || hasResilientElevationForSide(this.state, side))) return false;
 
     const result = registerViewInstance({
       views: this.state.views,
