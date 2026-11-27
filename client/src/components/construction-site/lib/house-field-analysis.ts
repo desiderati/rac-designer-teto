@@ -80,8 +80,8 @@ export function configureHouseFieldAnalysis(draft: HouseFieldAnalysisDraft, inpu
     });
   }
   if (input.houseType === 'resiliente18') {
+    const nivel = DEFAULT_HOUSE_PILOTI.nivel;
     for (const id of BATHROOM_PILOTI_IDS) {
-      const nivel = clampNivel(input.cornerNiveis?.[id]?.nivel ?? DEFAULT_HOUSE_PILOTI.nivel, DEFAULT_HOUSE_PILOTI.nivel, maxNivel);
       aggregate.applyPilotiPatch(id, {
         nivel, height: getRecommendedHeight(nivel, next.selectedPilotiHeights), isMaster: false,
       });

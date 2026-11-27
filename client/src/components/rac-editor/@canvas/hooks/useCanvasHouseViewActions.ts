@@ -15,7 +15,7 @@ import {
   type ResilientElevationPart
 } from '@/shared/types/house.ts';
 import {HouseSideSelectorMode} from '@/components/rac-editor/@modals/ui/selectors/HouseSideSelector.tsx';
-import {PILOTI_CORNER_ID, TIMINGS, TOAST_MESSAGES} from '@/shared/config.ts';
+import {APP_SETTINGS_DEFAULTS, PILOTI_CORNER_ID, TIMINGS, TOAST_MESSAGES} from '@/shared/config.ts';
 import {getResilientElevationLabel, getViewLabelForHouseType} from '@/components/rac-editor/lib/house-view.ts';
 import {CanvasGroup, CanvasObject} from '@/components/rac-editor/@canvas/lib';
 import type {HouseReadPort} from '@/components/rac-editor/ports/HouseReadPort.ts';
@@ -30,7 +30,7 @@ import {
   RAC_HOUSE_INITIAL_VIEWS_INSERTED_EVENT,
   RAC_HOUSE_INITIAL_VIEWS_ELEVATION_INSERTED_EVENT,
 } from '@/components/rac-editor/@canvas/lib/canvas-object-dom-events.ts';
-import type {ResilientDefinition} from '@/shared/types/resilient-house.ts';
+import {BATHROOM_PILOTI_IDS, type ResilientDefinition} from '@/shared/types/resilient-house.ts';
 import {
   getResilientElevationViewType, getSavedResilientFrontSide, hasResilientElevation, isResilientContactSide, type ResilientFrontSide,
 } from '@/shared/lib/resilient-plan.ts';
@@ -105,6 +105,10 @@ const DEFAULT_INITIAL_CORNER_NIVEIS: Record<string, NivelDefinition> = {
     isMaster: false,
   },
 };
+
+const DEFAULT_INITIAL_BATHROOM_NIVEIS = Object.fromEntries(BATHROOM_PILOTI_IDS.map((id) => [
+  id, {nivel: DEFAULT_HOUSE_PILOTI.nivel, isMaster: false},
+]));
 
 interface CanvasEventRect {
   left: number;
@@ -251,7 +255,7 @@ export function useCanvasHouseViewActions({
   niveisAppliedRef,
   transitionToNivelRef,
   shouldShowAllElevationNivelLabels,
-  shouldConfigureCornerPilotiNiveisOnHouseInsert,
+  shouldConfigureCornerPilotiNiveisOnHouseInsert = () => APP_SETTINGS_DEFAULTS.configureCornerPilotiNiveisOnHouseInsert,
   setSideSelectorOpen,
   setNivelDefinitionOpen,
   getPreparedHouse,
@@ -417,7 +421,7 @@ export function useCanvasHouseViewActions({
       if (setup.definition) houseWritePort.setHouseType(setup.type, setup.definition);
       else houseWritePort.setHouseType(setup.type);
       houseWritePort.autoAssignAllSides(setup.type === 'tipo3' ? 'side2' : 'front', side);
-      houseWritePort.applyInitialPilotiNiveis(niveis);
+      houseWritePort.applyInitialPilotiNiveis(setup.definition ? {...niveis, ...DEFAULT_INITIAL_BATHROOM_NIVEIS} : niveis);
       if (setup.definition) {
         const issue = getResilientLevelLayoutIssue(setup.definition, houseReadPort.getPilotis() ?? {}, side);
         if (issue) throw new Error(issue);
@@ -449,7 +453,7 @@ export function useCanvasHouseViewActions({
       setPendingNivelSide(side);
       transitionToNivelRef.current = true;
       setSideSelectorOpen(false);
-      if (shouldConfigureCornerPilotiNiveisOnHouseInsert?.() ?? true) {
+      if (shouldConfigureCornerPilotiNiveisOnHouseInsert()) {
         setNivelDefinitionOpen(true);
       } else {
         applyPendingHouseSetup(pendingHouseSetup, side, DEFAULT_INITIAL_CORNER_NIVEIS, () => setSideSelectorOpen(true));
@@ -477,7 +481,7 @@ export function useCanvasHouseViewActions({
       transitionToNivelRef.current = true;
       setSideSelectorOpen(false);
 
-      if (shouldConfigureCornerPilotiNiveisOnHouseInsert?.() ?? true) {
+      if (shouldConfigureCornerPilotiNiveisOnHouseInsert()) {
         setNivelDefinitionOpen(true);
         return;
       }
@@ -587,10 +591,15 @@ export function useCanvasHouseViewActions({
       if (!type) return;
       if (type === 'resiliente18') {
         if (!definition || !frontSide) return;
-        setPendingHouseSetup({type, definition, replacement});
-        setPendingViewType(null);
-        setPendingNivelSide(frontSide);
-        setNivelDefinitionOpen(true);
+        const setup = {type, definition, replacement};
+        if (shouldConfigureCornerPilotiNiveisOnHouseInsert()) {
+          setPendingHouseSetup(setup);
+          setPendingViewType(null);
+          setPendingNivelSide(frontSide);
+          setNivelDefinitionOpen(true);
+        } else {
+          applyPendingHouseSetup(setup, frontSide, DEFAULT_INITIAL_CORNER_NIVEIS);
+        }
         return;
       }
 
@@ -621,7 +630,6 @@ export function useCanvasHouseViewActions({
     handleAddHouseView,
     handleAddResilientElevation,
     handleHouseTypeSelected,
-    pendingResilientSetup: pendingHouseSetup?.definition ?? null,
   };
 }
 

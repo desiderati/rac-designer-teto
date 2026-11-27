@@ -102,10 +102,12 @@ export function PilotiEditor({
     setTempIsMaster,
     tempNivel,
     clickedHeight,
+    navigationPilotiIds,
     hasPrev,
     hasNext,
     pilotiName,
     isCornerPiloti,
+    isBathroomPiloti,
     canEditNivel,
     masterPilotiName,
     maxNivel,
@@ -162,15 +164,17 @@ export function PilotiEditor({
 
   const editorContent = (
     <>
-      <div className='piloti-master-control flex items-center justify-between'>
-        <Label htmlFor='is-master' className='text-sm font-medium select-none'>Definir como Mestre?</Label>
-        <Switch id='is-master' checked={tempIsMaster} disabled={!isCornerPiloti}
-          onCheckedChange={(checked) => {
-            setTempIsMaster(checked);
-            commitDraftChanges({isMasterOverride: checked});
-          }}/>
-      </div>
-      <Separator className='piloti-master-separator'/>
+      {!isBathroomPiloti && <>
+        <div className='piloti-master-control flex items-center justify-between'>
+          <Label htmlFor='is-master' className='text-sm font-medium select-none'>Definir como Mestre?</Label>
+          <Switch id='is-master' checked={tempIsMaster} disabled={!isCornerPiloti}
+            onCheckedChange={(checked) => {
+              setTempIsMaster(checked);
+              commitDraftChanges({isMasterOverride: checked});
+            }}/>
+        </div>
+        <Separator className='piloti-master-separator'/>
+      </>}
       <div className={isMobilePanel ? 'piloti-mobile-sections' : 'piloti-inline-layout'}>
         <section id={isMobilePanel ? 'piloti-mobile-tab-nivel' : undefined} role={isMobilePanel ? 'tabpanel' : undefined}
           aria-labelledby={isMobilePanel ? 'piloti-mobile-trigger-nivel' : undefined}
@@ -240,6 +244,7 @@ export function PilotiEditor({
   if (isMobilePanel) {
     return <PilotiMobilePanel tab={mobileTab} onTabChange={setMobileTab}
       selectedPilotiId={pilotiId} previewDraft={previewDraft}
+      visiblePilotiIds={navigationPilotiIds}
       destinationPilotiIds={destinationPilotiIds} onCancelDestination={onCancelDestination}
       onSelectPiloti={(id) => destinationPilotiIds !== undefined
         ? onDestinationPilotiSelect?.(id) : handleSelectPiloti(id)}
@@ -257,6 +262,7 @@ export function PilotiEditor({
           <PilotiGridIcon
             selectedPiloti={pilotiName}
             masterPiloti={masterPilotiName}
+            isBathroom={isBathroomPiloti}
             className='w-16 h-12 flex-shrink-0'/>
 
           <span className='font-bold text-2xl flex-1 text-center'>Piloti {pilotiName}</span>
@@ -299,13 +305,14 @@ export function PilotiEditor({
 type MobilePilotiTab = 'nivel' | 'tamanho' | 'contraventamento';
 
 function PilotiMobilePanel({
-  tab, onTabChange, selectedPilotiId, previewDraft, destinationPilotiIds,
+  tab, onTabChange, selectedPilotiId, previewDraft, visiblePilotiIds, destinationPilotiIds,
   onSelectPiloti, onCancelDestination, onClose, content,
 }: {
   tab: MobilePilotiTab;
   onTabChange: (tab: MobilePilotiTab) => void;
   selectedPilotiId: string | null;
   previewDraft?: HouseFieldAnalysisDraft | null;
+  visiblePilotiIds: readonly string[];
   destinationPilotiIds?: readonly string[];
   onSelectPiloti: (id: string) => void;
   onCancelDestination?: () => void;
@@ -318,7 +325,7 @@ function PilotiMobilePanel({
     onEscape={selectingDestination ? () => onCancelDestination?.() : onClose}>
     <div className='piloti-mobile-preview'>
       {previewDraft ? <HouseFieldAnalysisPreview compact draft={previewDraft} selectedPilotiId={selectedPilotiId ?? undefined}
-        onSelectPiloti={onSelectPiloti} destinationPilotiIds={destinationPilotiIds}/> : null}
+        onSelectPiloti={onSelectPiloti} visiblePilotiIds={visiblePilotiIds} destinationPilotiIds={destinationPilotiIds}/> : null}
     </div>
     <div role='tablist' aria-label='Configuração do piloti' className='piloti-mobile-tabs'>
       {([

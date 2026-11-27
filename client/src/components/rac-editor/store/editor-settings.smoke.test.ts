@@ -26,7 +26,7 @@ describe('editor-settings.ts', () => {
       zoomEnabledByDefault: false,
       openEditorsAtFixedPosition: true,
       disableDrawModeAfterFreehand: true,
-      configureCornerPilotiNiveisOnHouseInsert: true,
+      configureCornerPilotiNiveisOnHouseInsert: false,
       allowPilotiHeightDefinitionOnHouseInsert: false,
       showStairsOnTopView: false,
       showPilotiLabelsOnTopView: true,
@@ -43,7 +43,7 @@ describe('editor-settings.ts', () => {
       zoomEnabledByDefault: false,
       openEditorsAtFixedPosition: true,
       disableDrawModeAfterFreehand: true,
-      configureCornerPilotiNiveisOnHouseInsert: true,
+      configureCornerPilotiNiveisOnHouseInsert: false,
       allowPilotiHeightDefinitionOnHouseInsert: false,
       showStairsOnTopView: false,
       showPilotiLabelsOnTopView: true,
@@ -64,13 +64,20 @@ describe('editor-settings.ts', () => {
       zoomEnabledByDefault: false,
       openEditorsAtFixedPosition: true,
       disableDrawModeAfterFreehand: true,
-      configureCornerPilotiNiveisOnHouseInsert: true,
+      configureCornerPilotiNiveisOnHouseInsert: false,
       allowPilotiHeightDefinitionOnHouseInsert: false,
       showStairsOnTopView: false,
       showPilotiLabelsOnTopView: true,
       showToolMenuLabels: true,
       allowContraventamentoWithinProportion: false,
     });
+  });
+  it('habilita a configuração de níveis na inserção apenas com a preferência gravada', () => {
+    localStorage.setItem(STORAGE_KEYS.settings, JSON.stringify({autoNavigatePiloti: true}));
+    expect(getSettings().configureCornerPilotiNiveisOnHouseInsert).toBe(false);
+    updateSetting('configureCornerPilotiNiveisOnHouseInsert', true);
+    expect(getSettings().configureCornerPilotiNiveisOnHouseInsert).toBe(true);
+    expect(getSettings().allowPilotiHeightDefinitionOnHouseInsert).toBe(false);
   });
   it('habilita rótulos de ferramentas ao ler preferências anteriores sem essa opção', () => {
     localStorage.setItem(STORAGE_KEYS.settings, JSON.stringify({showPilotiLabelsOnTopView: false}));

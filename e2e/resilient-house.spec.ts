@@ -2,13 +2,63 @@ import {expect, test, type Page} from '@playwright/test';
 import {readFile} from 'node:fs/promises';
 import {resolve, sep} from 'node:path';
 import {getDocument, OPS} from 'pdfjs-dist/legacy/build/pdf.mjs';
+import {getResilientBathroomPlanLabels, getSavedResilientFrontSide} from '../client/src/shared/lib/resilient-plan';
 import type {HouseDrawingElementDocument} from '../client/src/shared/types/house-drawing-document';
 import {DEFAULT_HOUSE_PILOTI_HEIGHTS} from '../client/src/shared/types/house';
-import {getHouseSnapshot, setupRacEditorPage, triggerElementsAction} from './helpers/rac-editor.helpers';
+import {
+  getHouseSnapshot, getPilotiScreenPositionByDebug, openPilotiEditorByDebug, setupRacEditorPage,
+  selectCanvasObjectByMyTypeByDebug, triggerElementsAction,
+} from './helpers/rac-editor.helpers';
 import {expectViews, moveViewThroughUI, readRenderedScene, saveAndReloadHouse, viewBodyScreenPoint} from './helpers/house-lifecycle.helpers';
 import {readConstructionSiteDocument} from './helpers/construction-site-storage.helpers';
 
 test.use({viewport: {width: 1440, height: 1000}});
+
+test('insere a Resiliente sem a etapa de níveis e abre os dois modos de edição pelo Canvas', async ({page}) => {
+  await setupRacEditorPage(page);
+  await page.getByRole('button', {name: 'Abrir menu da conta'}).click();
+  await page.getByRole('button', {name: 'Configurações', exact: true}).click();
+  await page.getByLabel('Configurar o nível dos pilotis dos cantos ao inserir uma casa').setChecked(false);
+  await page.getByRole('button', {name: 'Confirmar', exact: true}).click();
+  await page.getByRole('button', {name: 'Casa TETO (Opções)', exact: true}).click();
+  await page.getByRole('button', {name: /Resiliente/}).click();
+  const setup = page.getByRole('dialog', {name: 'Configurar Resiliente'});
+  await setup.getByRole('button', {name: /Etapa 6 de 6/}).click();
+  await setup.getByRole('button', {name: 'Revisar seleção', exact: true}).click();
+
+  await expectViews(page, ['top:']);
+  await expect(page.getByRole('dialog', {name: 'Níveis dos pilotis', exact: true})).toBeHidden();
+  const house = (await getHouseSnapshot(page))!;
+  expect(house.pilotis.piloti_0_0).toMatchObject({isMaster: true, nivel: 0.2});
+
+  const header = page.locator('.piloti-editor-header');
+  const next = header.getByRole('button', {name: 'Próximo piloti', exact: true});
+  const mainPiloti = (await getPilotiScreenPositionByDebug(page, 'piloti_0_0'))!;
+  await page.mouse.dblclick(mainPiloti.x, mainPiloti.y);
+  await expect(header.getByText('Piloti A1', {exact: true})).toBeVisible();
+  await expect(header.locator('svg circle')).toHaveCount(12);
+  await expect(page.getByRole('switch', {name: 'Definir como Mestre?'})).toBeChecked();
+  for (const piloti of ['A2', 'A3', 'A4', 'B1', 'B2', 'B3', 'B4', 'C1', 'C2', 'C3', 'C4']) {
+    await next.click();
+    await expect(header.getByText(`Piloti ${piloti}`, {exact: true})).toBeVisible();
+  }
+  await expect(next).toBeDisabled();
+  await page.getByRole('button', {name: 'Confirmar', exact: true}).click();
+
+  const bathroomLabels = getResilientBathroomPlanLabels(house.houseDefinition, getSavedResilientFrontSide(house));
+  const firstBathroomId = Array.from(bathroomLabels!).find(([, label]) => label === 'BA1')![0];
+  const firstBathroom = (await getPilotiScreenPositionByDebug(page, firstBathroomId))!;
+  await page.mouse.dblclick(firstBathroom.x, firstBathroom.y);
+  await expect(header.getByText('Piloti BA1', {exact: true})).toBeVisible();
+  await expect(header.locator('svg circle')).toHaveCount(4);
+  await expect(page.getByRole('switch', {name: 'Definir como Mestre?'})).toHaveCount(0);
+  await expect(header.getByRole('button', {name: 'Piloti anterior', exact: true})).toBeDisabled();
+  for (const piloti of ['BA2', 'BA3', 'BA4']) {
+    await next.click();
+    await expect(header.getByText(`Piloti ${piloti}`, {exact: true})).toBeVisible();
+  }
+  await expect(next).toBeDisabled();
+});
 
 test.describe('Elevações da Resiliente no menu compacto', () => {
   test.use({hasTouch: true});
@@ -24,6 +74,36 @@ test.describe('Elevações da Resiliente no menu compacto', () => {
     await completeResilientLevels(page);
     await expectViews(page, ['top:']);
     await page.setViewportSize({width: 956, height: 440});
+
+    await expect.poll(() => selectCanvasObjectByMyTypeByDebug(page, 'house', false)).toBe(true);
+    const selectionBar = page.locator('[aria-label="Ações da seleção"]');
+    await expect(selectionBar.getByRole('button')).toHaveCount(4);
+    expect(await selectionBar.evaluate((bar) => {
+      const {left, right} = bar.getBoundingClientRect();
+      return [...bar.querySelectorAll('button')].every((action) => {
+        const bounds = action.getBoundingClientRect();
+        return bounds.left >= left && bounds.right <= right;
+      });
+    })).toBe(true);
+    const editor = page.getByRole('dialog', {name: 'Editar pilotis da planta', exact: true});
+    const bathroomPiloti = (name: string) => editor.getByRole('button', {name: `Selecionar piloti ${name}`, exact: true});
+    await button('Editar pilotis do banheiro').tap();
+    await expect(editor).toBeVisible();
+    await expect(bathroomPiloti('BA1')).toHaveAttribute('aria-pressed', 'true');
+    await expect(editor.getByRole('switch', {name: 'Definir como Mestre?'})).toHaveCount(0);
+    for (const name of ['BA2', 'BA3', 'BA4']) {
+      await bathroomPiloti(name).tap();
+      await expect(bathroomPiloti(name)).toHaveAttribute('aria-pressed', 'true');
+    }
+    await expect(editor.getByRole('button', {name: /^Selecionar piloti [ABC][1-4]$/})).toHaveCount(0);
+    await page.keyboard.press('Escape');
+    await expect(editor).toBeHidden();
+    await expect.poll(() => selectCanvasObjectByMyTypeByDebug(page, 'house', false)).toBe(true);
+    await button('Editar').tap();
+    await expect(editor.getByRole('button', {name: /^Selecionar piloti [ABC][1-4]$/})).toHaveCount(12);
+    await expect(editor.getByRole('button', {name: /^Selecionar piloti BA/})).toHaveCount(0);
+    await page.keyboard.press('Escape');
+    await expect(editor).toBeHidden();
 
     const openPart = async (part: string) => {
       await button('Ferramentas do Canvas').tap();
@@ -88,8 +168,13 @@ test('Resiliente conserva o encaixe frontal, o caimento e os painéis no desenho
   await setup.getByRole('button', {name: 'Girar vista'}).click();
   await setup.screenshot({path: testInfo.outputPath('seletor-resiliente-desktop.png')});
   await review.click();
-  await completeResilientLevels(page, '0,35');
+  await completeResilientLevels(page);
   await expectViews(page, ['top:']);
+  expect(await openPilotiEditorByDebug(page, 'bathroom_3')).toBe(true);
+  const bathroomLevel = page.getByRole('textbox', {name: 'Nível do piloti em metros'});
+  await bathroomLevel.fill('0,35');
+  await bathroomLevel.press('Enter');
+  await page.getByRole('button', {name: 'Confirmar', exact: true}).click();
   const directions = ['Lateral esquerda', 'Superior', 'Lateral direita', 'Inferior'];
   for (const part of ['Casa principal', 'Banheiro']) {
     const contactDirection = part === 'Casa principal' ? 'Lateral direita' : 'Lateral esquerda';
@@ -369,12 +454,12 @@ async function setPilotiHeightPreference(page: Page, enabled: boolean) {
   await page.getByRole('button', {name: 'Confirmar', exact: true}).click();
 }
 
-async function completeResilientLevels(page: Page, lastBathroomLevel?: string) {
+async function completeResilientLevels(page: Page) {
   await expect(page.getByText('Orientação da frente da Resiliente', {exact: true})).toBeHidden();
-  await completeInitialLevels(page, ['A4', 'C1', 'C4', 'BA1', 'BA2', 'BA3', 'BA4'], lastBathroomLevel);
+  await completeInitialLevels(page, ['A4', 'C1', 'C4']);
 }
 
-async function completeInitialLevels(page: Page, nextPilotis: string[], lastLevel?: string) {
+async function completeInitialLevels(page: Page, nextPilotis: string[]) {
   const wizard = page.getByRole('dialog', {name: 'Níveis dos pilotis', exact: true});
   await expect(wizard.getByText('Piloti A1', {exact: true})).toBeVisible();
   const master = wizard.getByRole('switch', {name: 'Definir como Mestre?'});
@@ -387,11 +472,7 @@ async function completeInitialLevels(page: Page, nextPilotis: string[], lastLeve
     await next.click();
     await expect(wizard.getByText(`Piloti ${step}`, {exact: true})).toBeVisible();
   }
-  if (lastLevel !== undefined) {
-    const level = wizard.getByRole('textbox', {name: 'Nível do piloti em metros'});
-    await level.fill(lastLevel);
-    await level.press('Enter');
-  }
+  await expect(next).toBeDisabled();
 
   const insert = wizard.getByRole('button', {name: 'Inserir', exact: true});
   await expect(insert).toBeEnabled();

@@ -6,7 +6,7 @@ export const APP_SETTINGS_DEFAULTS = {
   zoomEnabledByDefault: false,
   openEditorsAtFixedPosition: true,
   disableDrawModeAfterFreehand: true,
-  configureCornerPilotiNiveisOnHouseInsert: true,
+  configureCornerPilotiNiveisOnHouseInsert: false,
   allowPilotiHeightDefinitionOnHouseInsert: false,
   showStairsOnTopView: false,
   showPilotiLabelsOnTopView: true,

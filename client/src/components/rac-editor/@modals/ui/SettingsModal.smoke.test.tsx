@@ -54,13 +54,26 @@ describe('SettingsModal.tsx', () => {
       'Abrir modais de editores em posição fixa ao lado da barra de ferramentas esquerda',
     )).toBeChecked();
     expect(screen.getByLabelText('Desabilitar a opção Lápis após desenho à mão livre')).toBeChecked();
-    expect(screen.getByLabelText('Configurar o nível dos pilotis dos cantos ao inserir uma casa')).toBeChecked();
+    expect(screen.getByLabelText('Configurar o nível dos pilotis dos cantos ao inserir uma casa')).not.toBeChecked();
     expect(screen.getByLabelText(
       'Permitir a definição das alturas dos pilotis ao inserir uma casa',
     )).not.toBeChecked();
     expect(screen.getByLabelText('Mostrar escada na vista planta')).not.toBeChecked();
     expect(screen.getByLabelText('Mostrar labels dos pilotis na vista planta')).toBeChecked();
     expect(screen.getByLabelText('Mostrar rótulos nos menus laterais do canvas')).toBeChecked();
+  });
+
+  it('permite ativar a configuração de nível na inserção sem ativar a escolha de alturas', async () => {
+    const user = userEvent.setup();
+    const {settingsPort, rerenderOpen} = renderSettingsModal();
+    const label = 'Configurar o nível dos pilotis dos cantos ao inserir uma casa';
+    await user.click(screen.getByLabelText(label));
+    expect(settingsPort.getSettings().configureCornerPilotiNiveisOnHouseInsert).toBe(false);
+    await user.click(screen.getByRole('button', {name: 'Confirmar'}));
+
+    rerenderOpen(false); rerenderOpen(true);
+    expect(screen.getByLabelText(label)).toBeChecked();
+    expect(settingsPort.getSettings().allowPilotiHeightDefinitionOnHouseInsert).toBe(false);
   });
 
   it('mantém a configuração de recalcular alturas sem título ou subtexto auxiliar', () => {

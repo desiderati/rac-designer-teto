@@ -147,12 +147,12 @@ test.describe('Rascunho da Análise de Campo em 420px', () => {
     await page.getByRole('button', {name: /Resiliente/}).tap();
     await page.getByRole('button', {name: /Etapa 6 de 6/}).tap();
     await page.getByRole('button', {name: 'Revisar seleção', exact: true}).tap();
-    await page.getByRole('switch', {name: 'Definir como Mestre?'}).setChecked(true);
-    for (let index = 1; index < 8; index++) {
-      await page.getByRole('button', {name: 'Próximo piloti', exact: true}).tap();
-    }
-    await page.getByRole('button', {name: 'Inserir', exact: true}).tap();
+    await expect(page.getByRole('dialog', {name: 'Níveis dos pilotis', exact: true})).toBeHidden();
     await expect.poll(async () => (await readHouse(page))?.drawingDocument.house?.houseDefinition?.bathroomDock).toBe('right');
+    const pilotis = (await readHouse(page))!.drawingDocument.house!.pilotis;
+    expect(pilotis.piloti_0_0).toMatchObject({isMaster: true, nivel: 0.2});
+    expect(Object.entries(pilotis).filter(([id]) => id.startsWith('bathroom_')).map(([, piloti]) => piloti))
+      .toEqual(Array.from({length: 4}, () => expect.objectContaining({isMaster: false, nivel: 0.2})));
     await expect(page.getByRole('button', {name: /^Selecionar piloti BA/})).toHaveCount(4);
 
     await expectBalancedPlanFraming(page);
@@ -163,7 +163,7 @@ test.describe('Rascunho da Análise de Campo em 420px', () => {
   test('prepara a Resiliente em paisagem compacta e edita um dos apoios após reabrir', async ({page}, testInfo) => {
     await setupMobileFirstRacEditorPage(page, {houseType: null, selectedPilotiHeights}, {
       allowPilotiHeightDefinitionOnHouseInsert: false,
-      configureCornerPilotiNiveisOnHouseInsert: false,
+      configureCornerPilotiNiveisOnHouseInsert: true,
     });
     await openFieldAnalysis(page);
     await page.getByRole('button', {name: /Resiliente/}).tap();
@@ -186,17 +186,22 @@ test.describe('Rascunho da Análise de Campo em 420px', () => {
     await page.getByRole('button', {name: 'Revisar seleção', exact: true}).tap();
     await page.setViewportSize({width: 420, height: 844});
     await expect(page.getByText('Orientação da frente da Resiliente', {exact: true})).toBeHidden();
-    await page.getByRole('switch', {name: 'Definir como Mestre?'}).setChecked(true);
-    for (let index = 1; index < 8; index++) {
-      await page.getByRole('button', {name: 'Próximo piloti', exact: true}).tap();
+    const wizard = page.getByRole('dialog', {name: 'Níveis dos pilotis', exact: true});
+    await wizard.getByRole('switch', {name: 'Definir como Mestre?'}).setChecked(true);
+    const next = wizard.getByRole('button', {name: 'Próximo piloti', exact: true});
+    for (const piloti of ['A4', 'C1', 'C4']) {
+      await next.tap();
+      await expect(wizard.getByText(`Piloti ${piloti}`, {exact: true})).toBeVisible();
     }
-    await page.getByRole('button', {name: 'Inserir', exact: true}).tap();
+    await expect(next).toBeDisabled();
+    await wizard.getByRole('button', {name: 'Inserir', exact: true}).tap();
     await expect(page.getByRole('button', {name: /^Selecionar piloti /})).toHaveCount(16);
     await expect.poll(async () => (await readHouse(page))?.fieldAnalysis?.status).toBe('prepared');
     await page.reload({waitUntil: 'domcontentloaded'});
     await openFieldAnalysis(page);
     await expectBalancedPlanFraming(page);
     await page.getByRole('button', {name: 'Selecionar piloti BA2', exact: true}).tap();
+    await expect(page.getByRole('switch', {name: 'Definir como Mestre?'})).toHaveCount(0);
     const nivel = page.getByRole('textbox', {name: 'Nível do piloti em metros'});
     await nivel.fill('0,40');
     await nivel.press('Enter');

@@ -17,8 +17,11 @@ interface Target {id: string; x: number; y: number; diameter: number}
 
 
 /** Projeção isolada: nunca altera o documento nem a geometria real da casa. */
-export function HouseFieldAnalysisPreview({draft, selectedPilotiId, onSelectPiloti, destinationPilotiIds, compact = false}: {
+export function HouseFieldAnalysisPreview({
+  draft, selectedPilotiId, onSelectPiloti, visiblePilotiIds, destinationPilotiIds, compact = false,
+}: {
   draft: HouseFieldAnalysisDraft; selectedPilotiId?: string; onSelectPiloti?(id: string): void;
+  visiblePilotiIds?: readonly string[];
   destinationPilotiIds?: readonly string[];
   compact?: boolean;
 }) {
@@ -42,9 +45,15 @@ export function HouseFieldAnalysisPreview({draft, selectedPilotiId, onSelectPilo
     refreshTopDoorMarkersInViews({houseType: draft.house.houseType, sideMappings: draft.house.sideMappings,
       preAssignedSides: draft.house.preAssignedSides, topViews: [{instanceId: 'field-analysis-preview', group}]});
     const circles = styleFieldAnalysisPilotis(group, selectedPilotiId);
-    applyFieldAnalysisContraventamentos(group, draft.contraventamentos);
+    const includesPiloti = (id: string) => visiblePilotiIds?.includes(id) ?? true;
+    applyFieldAnalysisContraventamentos(group, draft.contraventamentos.filter(
+      ({originPilotiId, destinationPilotiId}) => includesPiloti(originPilotiId) && includesPiloti(destinationPilotiId),
+    ));
     const objects = group.getObjects() as CanvasObject[];
-    const labels = objects.filter((object) => object.isPilotiNameLabel || object.isPilotiText || (object.isPilotiNivelText && object.visible))
+    objects.forEach((object) => {
+      if (object.pilotiId && !includesPiloti(object.pilotiId)) object.set({visible: false});
+    });
+    const labels = objects.filter((object) => object.visible && (object.isPilotiNameLabel || object.isPilotiText || object.isPilotiNivelText))
       .map((label) => ({label, fontSize: Number((label as CanvasObject & {fontSize: number}).fontSize)}));
     const visibleBounds = () => {
       const bounds = objects.filter((object) => object.visible && (compact || !object.isPilotiHitArea))
@@ -82,7 +91,7 @@ export function HouseFieldAnalysisPreview({draft, selectedPilotiId, onSelectPilo
         (width - bounds.width * scale) / 2 - bounds.left * scale,
         (height - bounds.height * scale) / 2 - bounds.top * scale]);
       canvas.requestRenderAll();
-      setTargets(circles.map((circle) => {
+      setTargets(circles.filter((circle) => circle.visible).map((circle) => {
         const point = util.transformPoint(circle.getCenterPoint(), canvas.viewportTransform);
         return {id: circle.pilotiId!, x: point.x, y: point.y,
           diameter: Math.max(44, (circle as unknown as Circle).radius * 4 * scale)};
@@ -98,7 +107,7 @@ export function HouseFieldAnalysisPreview({draft, selectedPilotiId, onSelectPilo
       scheduler.cancel();
       void canvas.dispose().then(() => element.remove());
     };
-  }, [compact, draft, frontSide, selectedPilotiId]);
+  }, [compact, draft, frontSide, selectedPilotiId, visiblePilotiIds]);
   return <div ref={containerRef} aria-label='Planta da casa: selecione um piloti' className='relative w-full min-w-0 overflow-hidden'>
     {targets.map(({id, x, y, diameter}) => <button key={id} type='button' aria-label={`Selecionar piloti ${getPilotiName(id, bathroomLabels)}`}
       aria-pressed={id === selectedPilotiId}

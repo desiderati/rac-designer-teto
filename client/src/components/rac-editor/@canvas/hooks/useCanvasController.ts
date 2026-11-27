@@ -164,7 +164,6 @@ export function useCanvasController({
     handleAddHouseView,
     handleAddResilientElevation,
     handleHouseTypeSelected: handleHouseTypeSelectedFromFlow,
-    pendingResilientSetup,
   } = useCanvasHouseViewActions({
     runHouseInsertion,
     selectedSetupPilotiHeights,
@@ -245,7 +244,6 @@ export function useCanvasController({
     handleAddResilientElevation,
     shouldAutoInsertConfiguredHouse,
     handleHouseTypeSelectedFromFlow,
-    pendingResilientSetup,
     handleAddWall,
     handleAddStreetStraight,
     handleAddStreetCorner,

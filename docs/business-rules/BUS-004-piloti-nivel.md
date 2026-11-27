@@ -63,14 +63,14 @@ alturas dos pilotis. Essa preferência pertence ao editor/usuário e não ao reg
 4. Portanto, níveis iniciais acima de `0.50 m` não podem ser limitados pela altura padrão `1.0 m`;
    antes da casa ser inserida, a altura recomendada deve ser calculada para cada piloti.
 
-5. A configuração `Configurar o nível dos pilotis dos cantos ao inserir uma casa` vem ativada por
-   padrão. Na Emergencial, ela controla a exibição da etapa de níveis dos quatro cantos. Na
-   Resiliente, o assistente sempre percorre `A1`, `A4`, `C1`, `C4` e, em seguida, `Banheiro 1` a
-   `Banheiro 4`. Na planta, esses quatro apoios aparecem como `BA1` a `BA4`. Para concluir, é
-   preciso visitar os oito apoios e escolher o mestre entre os quatro cantos do corpo principal.
+5. A configuração `Configurar o nível dos pilotis dos cantos ao inserir uma casa` vem desativada por
+   padrão. Ao ativá-la em **Configurações**, o assistente da Emergencial e o da Resiliente percorrem
+   `A1`, `A4`, `C1` e `C4`. Para concluir, é preciso visitar os quatro cantos e escolher um deles
+   como mestre.
 
-6. Quando essa configuração está desativada, a Emergencial é inserida com o piloti mestre `A1` e os
-   cantos `A1`, `A4`, `C1` e `C4` com nível `0.20 m`.
+6. Com a configuração desativada, a casa é inserida com `A1` como mestre e os quatro cantos com
+   nível `0.20 m`. Os apoios `BA1` a `BA4` da Resiliente recebem os valores iniciais
+   automaticamente. A edição desses apoios fica disponível após a inserção.
 
 7. A configuração `Permitir a definição das alturas dos pilotis ao inserir uma casa` vem desativada
    por padrão.
@@ -122,8 +122,11 @@ alturas dos pilotis. Essa preferência pertence ao editor/usuário e não ao reg
 
 6. A modal de edição de piloti exibe as 8 alturas habilitadas para a casa em 2 linhas de 4 opções.
 
-7. Tipo, mestre, altura, nível e contraventamento ficam visíveis nos dois modos. A escolha do mestre
-   é restrita aos quatro cantos do corpo principal.
+7. A modal de edição do Canvas usa o apoio selecionado para definir o modo. Na planta, a navegação
+   da casa principal inclui seus 12 pilotis e a do banheiro passa somente por `BA1` a `BA4`, com
+   minimapa de quatro pontos em uma grade 2 × 2. O controle de mestre fica restrito à casa principal
+   e a escolha é permitida apenas em seus quatro cantos. No Canvas compacto, selecionar a planta
+   exibe as ações **Editar** para a casa principal e **Banheiro** para o anexo.
 
 8. Ao abrir a modal em modo manual e ao navegar entre pilotis, o campo de nível recebe foco. Em modo
    automático, o foco respeita o bloqueio do campo. Na definição inicial da casa, o nível é editável

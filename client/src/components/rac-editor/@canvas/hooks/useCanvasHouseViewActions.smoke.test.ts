@@ -105,7 +105,7 @@ function createHouseWritePort(): HouseWritePort {
 }
 
 describe('useCanvasHouseViewActions house insertion events', () => {
-  it('descarta uma configuração incompleta e só grava a Resiliente na transação de inserção', async () => {
+  it.each([false, true])('insere a Resiliente em uma transação com níveis opcionais (%s)', async (configureLevels) => {
     const read = createHouseReadPort();
     const write = createHouseWritePort();
     const group = createGroup({height: 100, bounds: {left: 0, top: 0, width: 300, height: 100}, objects: []});
@@ -131,29 +131,36 @@ describe('useCanvasHouseViewActions house insertion events', () => {
         niveisAppliedRef: {current: false}, transitionToNivelRef,
         setSideSelectorOpen, setNivelDefinitionOpen,
         selectedSetupPilotiHeights: [1, 1.5], runHouseInsertion,
+        shouldConfigureCornerPilotiNiveisOnHouseInsert: () => configureLevels,
       });
     });
 
-    const confirmResilientSetup = () => {
-      act(() => result.current.handleHouseTypeSelected('resiliente18', DEFAULT_RESILIENT_DEFINITION, undefined, 'right'));
-    };
-    confirmResilientSetup();
+    const confirmResilientSetup = () => result.current.handleHouseTypeSelected('resiliente18', DEFAULT_RESILIENT_DEFINITION, undefined, 'right');
+    const masterNivel = configureLevels ? 0.35 : 0.2;
+    await act(async () => confirmResilientSetup());
+    if (configureLevels) {
+      expect(setNivelDefinitionOpen).toHaveBeenCalledWith(true);
+      act(() => result.current.handleNivelDefinitionClose());
+      expect(runHouseInsertion).not.toHaveBeenCalled();
+      expect(write.setHouseType).not.toHaveBeenCalled();
+      expect(write.applyPilotisSetup).not.toHaveBeenCalled();
+      act(() => confirmResilientSetup());
+      await act(async () => result.current.handleNiveisApplied({piloti_0_0: {nivel: masterNivel, isMaster: true}}));
+    } else {
+      expect(setNivelDefinitionOpen).not.toHaveBeenCalledWith(true);
+    }
     expect(setSideSelectorOpen).not.toHaveBeenCalledWith(true);
-    expect(setNivelDefinitionOpen).toHaveBeenCalledWith(true);
-    act(() => result.current.handleNivelDefinitionClose());
-    expect(runHouseInsertion).not.toHaveBeenCalled();
-    expect(write.setHouseType).not.toHaveBeenCalled();
-    expect(write.applyPilotisSetup).not.toHaveBeenCalled();
-    expect(result.current.pendingResilientSetup).toBeNull();
-
-    confirmResilientSetup();
-    const niveis = {piloti_0_0: {nivel: 0.2, isMaster: true}};
-    await act(async () => result.current.handleNiveisApplied(niveis));
     expect(runHouseInsertion).toHaveBeenCalledOnce();
     expect(write.setHouseType).toHaveBeenCalledWith('resiliente18', DEFAULT_RESILIENT_DEFINITION);
     expect(write.applyPilotisSetup).toHaveBeenCalledWith({selectedPilotiHeights: [1, 1.5], deferSave: true});
     expect(write.autoAssignAllSides).toHaveBeenCalledWith('front', 'right');
-    expect(write.applyInitialPilotiNiveis).toHaveBeenCalledWith(niveis);
+    expect(write.applyInitialPilotiNiveis).toHaveBeenCalledWith(expect.objectContaining({
+      piloti_0_0: {nivel: masterNivel, isMaster: true},
+      bathroom_1: {nivel: 0.2, isMaster: false},
+      bathroom_2: {nivel: 0.2, isMaster: false},
+      bathroom_3: {nivel: 0.2, isMaster: false},
+      bathroom_4: {nivel: 0.2, isMaster: false},
+    }));
     expect(createHouseViewGroup).toHaveBeenCalledWith(expect.objectContaining({
       viewType: 'top', houseType: 'resiliente18', houseDefinition: DEFAULT_RESILIENT_DEFINITION, frontSide: 'right',
     }));

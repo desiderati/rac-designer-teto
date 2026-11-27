@@ -3,6 +3,20 @@ import {describe, expect, it, vi} from 'vitest';
 import {MobileCanvasSelectionBar} from './MobileCanvasSelectionBar.tsx';
 
 describe('ação de excluir na barra de seleção mobile', () => {
+  it('oferece a edição do banheiro separadamente quando a planta permite', () => {
+    const onEdit = vi.fn();
+    const onEditBathroom = vi.fn();
+    const props = {count: 1, transforming: false, canTransform: true, canEdit: true, onEdit, onToggleTransform: vi.fn()};
+    const {rerender} = render(<MobileCanvasSelectionBar {...props}/>);
+    expect(screen.queryByRole('button', {name: 'Editar pilotis do banheiro'})).not.toBeInTheDocument();
+    rerender(<MobileCanvasSelectionBar {...props} onEditBathroom={onEditBathroom}/>);
+    fireEvent.click(screen.getByRole('button', {name: 'Editar'}));
+    expect(onEdit).toHaveBeenCalledOnce();
+    fireEvent.click(screen.getByRole('button', {name: 'Editar pilotis do banheiro'}));
+    expect(onEditBathroom).toHaveBeenCalledOnce();
+    expect(onEdit).toHaveBeenCalledOnce();
+  });
+
   it('alterna Transformar/Mover e mostra o ângulo apenas durante o gesto', () => {
     const onToggleTransform = vi.fn();
     const props = {count: 1, transforming: false, canTransform: true, canEdit: true, onEdit: vi.fn(), onToggleTransform};

@@ -11,7 +11,7 @@ import {useHouseStoreVersion} from '@/components/rac-editor/lib/house-store.ts';
 import type {PilotisSetupResult} from '@/components/rac-editor/@modals/ui/editors/PilotisSetupModal.tsx';
 import type {ResilientSetupSelection, SelectHouseType} from '@/components/rac-editor/@modals/ui/selectors/HouseTypeSelector.tsx';
 import {DEFAULT_HOUSE_PILOTI_HEIGHTS} from '@/shared/types/house.ts';
-import {getResilientBathroomPlanLabels, getSavedResilientFrontSide} from '@/shared/lib/resilient-plan.ts';
+import {getSavedResilientFrontSide} from '@/shared/lib/resilient-plan.ts';
 import {useRacEditorMenuController} from '@/components/rac-editor/@menus/hooks/useRacEditorMenuController.ts';
 import {useRacEditorContraventamentoController} from '@/components/rac-editor/hooks/useRacEditorContraventamentoController.ts';
 import {useEditorPorts} from '@/bootstrap/editor-bootstrap.ts';
@@ -262,7 +262,6 @@ export function useRacEditorController({onExit}: {onExit: () => void | Promise<v
     handleAddResilientElevation,
     shouldAutoInsertConfiguredHouse,
     handleHouseTypeSelectedFromFlow,
-    pendingResilientSetup,
     handleAddWall,
     handleAddDirtRoad,
     handleAddSquare,
@@ -603,7 +602,6 @@ export function useRacEditorController({onExit}: {onExit: () => void | Promise<v
     setSideSelectorOpen,
   ]);
 
-  const setupBathroomLabels = getResilientBathroomPlanLabels(pendingResilientSetup ?? undefined, pendingNivelSide ?? undefined);
   return buildRacEditorLayoutProps({
     handleContainerClick,
     menuActions,
@@ -655,8 +653,6 @@ export function useRacEditorController({onExit}: {onExit: () => void | Promise<v
     handleHouseTypeSelectorClose,
     handleHouseTypeSelected,
     resilientToRedefine: resilientRedefinition,
-    isResilientSetup: Boolean(pendingResilientSetup),
-    bathroomPilotiIds: setupBathroomLabels ? Array.from(setupBathroomLabels.keys()) : undefined,
     selectedSetupPilotiHeights,
     nivelDefinitionOpen,
     handleNivelDefinitionClose,

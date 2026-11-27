@@ -1,5 +1,5 @@
 import {ReactNode} from 'react';
-import {fireEvent, render, screen} from '@testing-library/react';
+import {act, fireEvent, render, screen} from '@testing-library/react';
 import {describe, expect, it, vi} from 'vitest';
 import {
   EditorPortsContext,
@@ -7,6 +7,7 @@ import {
 } from '@/bootstrap/editor-bootstrap.ts';
 import {PilotiEditor} from './PilotiEditor.tsx';
 import type {HousePiloti} from '@/shared/types/house.ts';
+import {getAllPilotiIds} from '@/shared/types/piloti.ts';
 import type {AppSettings} from '@/shared/types/settings.ts';
 
 const defaultSettings: AppSettings = {
@@ -84,6 +85,65 @@ function Wrapper({children}: { children: ReactNode }) {
 }
 
 describe('PilotiEditor.tsx', () => {
+  it('percorre BA1 a BA4 na ordem visual com quatro pontos e sem opção de mestre', () => {
+    const bathroomLabels = new Map([
+      ['bathroom_3', 'BA1'], ['bathroom_4', 'BA2'],
+      ['bathroom_1', 'BA3'], ['bathroom_2', 'BA4'],
+    ]);
+    const pilotiIds = getAllPilotiIds('resiliente18');
+    const pilotiData = {...pilotis, ...Object.fromEntries(
+      [...bathroomLabels.keys()].map((id) => [id, {height: 1, isMaster: false, nivel: 0.2}]),
+    )};
+    const onNavigate = vi.fn();
+    const props = {isOpen: true, isMobile: false, selectedPilotiHeights: [1, 1.5, 2],
+      currentHeight: 1, currentNivel: 0.2, pilotiIds, bathroomLabels, onNavigate,
+      onClose: vi.fn(), onHeightChange: vi.fn()};
+    const ids = [...bathroomLabels.keys()];
+    const {rerender} = render(<PilotiEditor {...props} pilotiId={ids[0]}/>, {wrapper: createWrapper({pilotiData})});
+    const dialog = screen.getByRole('dialog');
+    const previous = screen.getByRole('button', {name: 'Piloti anterior'});
+    const next = screen.getByRole('button', {name: 'Próximo piloti'});
+    expect(dialog.querySelectorAll('.piloti-editor-header svg circle')).toHaveLength(4);
+    expect(screen.getByText('Piloti BA1')).toBeVisible();
+    expect(previous).toBeDisabled();
+    expect(screen.queryByRole('switch', {name: 'Definir como Mestre?'})).not.toBeInTheDocument();
+    ids.slice(1).forEach((id) => {
+      fireEvent.click(next);
+      expect(onNavigate).toHaveBeenLastCalledWith(id, 1, false, 0.2);
+      rerender(<PilotiEditor {...props} pilotiId={id}/>);
+      expect(screen.getByText(`Piloti ${bathroomLabels.get(id)}`)).toBeVisible();
+    });
+    expect(next).toBeDisabled();
+    fireEvent.click(previous);
+    expect(onNavigate).toHaveBeenLastCalledWith(ids[2], 1, false, 0.2);
+  });
+
+  it('mantém doze pontos no minimapa da casa e termina a navegação em C4', () => {
+    const onNavigate = vi.fn();
+    const onClose = vi.fn();
+    render(<PilotiEditor isOpen isMobile={false} onClose={onClose}
+      pilotiId='piloti_3_2' currentHeight={1} currentNivel={0.2}
+      pilotiIds={getAllPilotiIds('resiliente18')} selectedPilotiHeights={[1, 1.5, 2]}
+      onHeightChange={vi.fn()} onNavigate={onNavigate}/>,
+    {wrapper: createWrapper({settings: {autoNavigatePiloti: true}})});
+    expect(screen.getByRole('dialog').querySelectorAll('.piloti-editor-header svg circle')).toHaveLength(12);
+    expect(screen.getByRole('switch', {name: 'Definir como Mestre?'})).toBeEnabled();
+    const next = screen.getByRole('button', {name: 'Próximo piloti'});
+    expect(next).toBeDisabled();
+    fireEvent.click(next);
+    expect(onNavigate).not.toHaveBeenCalled();
+
+    vi.useFakeTimers();
+    try {
+      fireEvent.click(screen.getByRole('button', {name: '1,5'}));
+      act(() => vi.runOnlyPendingTimers());
+      expect(onNavigate).toHaveBeenCalledExactlyOnceWith('piloti_3_2', 1.5, false, 0.2);
+      expect(onClose).toHaveBeenCalledOnce();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('mostra a orientação de destino somente em Contraventar e preserva o cancelamento', () => {
     const onCancelDestination = vi.fn();
     render(<PilotiEditor presentation='mobile-panel' isOpen isMobile onClose={vi.fn()}

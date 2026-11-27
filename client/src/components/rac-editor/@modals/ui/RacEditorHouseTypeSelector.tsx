@@ -13,8 +13,6 @@ interface RacEditorHouseTypeSelectorProps {
   onHouseTypeSelectorClose: () => void;
   onHouseTypeSelected: SelectHouseType;
   resilientToRedefine?: ResilientSetupSelection;
-  isResilientSetup?: boolean;
-  bathroomPilotiIds?: readonly string[];
   selectedSetupPilotiHeights?: readonly number[];
   nivelDefinitionOpen: boolean;
   onCloseNivelDefinition: () => void;
@@ -29,8 +27,6 @@ export function RacEditorHouseTypeSelector({
   onHouseTypeSelectorClose,
   onHouseTypeSelected,
   resilientToRedefine,
-  isResilientSetup,
-  bathroomPilotiIds,
   selectedSetupPilotiHeights,
   nivelDefinitionOpen,
   onCloseNivelDefinition,
@@ -51,10 +47,7 @@ export function RacEditorHouseTypeSelector({
         onSelectType={onHouseTypeSelected}/>
 
       {nivelDefinitionOpen && <NivelDefinitionEditor
-        key={isResilientSetup ? 'resilient' : 'emergency'}
         isOpen
-        includeBathroom={isResilientSetup}
-        bathroomPilotiIds={bathroomPilotiIds}
         selectedPilotiHeights={selectedSetupPilotiHeights}
         onClose={onCloseNivelDefinition}
         onApply={onApplyNiveis}/>}

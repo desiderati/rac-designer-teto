@@ -3,7 +3,7 @@ import type {Dispatch, SetStateAction} from 'react';
 import {EditorPortsContext} from '@/bootstrap/editor-bootstrap.ts';
 import {PILOTI_CORNER_IDS, TIMINGS} from '@/shared/config.ts';
 import {BATHROOM_PILOTI_IDS} from '@/shared/types/resilient-house.ts';
-import {getResilientBathroomPlanLabels, getSavedResilientFrontSide} from '@/shared/lib/resilient-plan.ts';
+import {getBathroomPilotiPlanLabel, getResilientBathroomPlanLabels, getSavedResilientFrontSide} from '@/shared/lib/resilient-plan.ts';
 import {PILOTI_DEFAULT_NIVEL} from '@/shared/constants.ts';
 import type {HousePilotiReadPort, HousePilotiWritePort} from '@/components/rac-editor/ports/HousePilotiPort.ts';
 import {
@@ -78,16 +78,16 @@ export function usePilotiEditor({
   const tempIsMasterRef = useRef(tempIsMaster);
   const tempNivelRef = useRef(tempNivel);
   const autoAdjustPilotiHeightsFromNivelRef = useRef(autoAdjustPilotiHeightsFromNivel);
+  const autoNavigateTimeout = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-
-  const allIds = useMemo(() => {
-    if (pilotiIds.length > 0) {
-      if (!bathroomLabels) return [...pilotiIds];
-      return [...pilotiIds.filter((id) => !bathroomLabels.has(id)),
-        ...Array.from(bathroomLabels.keys()).filter((id) => pilotiIds.includes(id))];
+  const bathroomPilotiName = pilotiId ? bathroomLabels?.get(pilotiId) ?? getBathroomPilotiPlanLabel(pilotiId) : undefined;
+  const isBathroomPiloti = bathroomPilotiName !== undefined;
+  const navigationPilotiIds = useMemo<readonly string[]>(() => {
+    if (isBathroomPiloti) {
+      return bathroomLabels ? Array.from(bathroomLabels.keys()) : BATHROOM_PILOTI_IDS;
     }
-    return getAllPilotiIds();
-  }, [bathroomLabels, pilotiIds]);
+    return pilotiIds.length > 0 ? pilotiIds.filter((id) => !getBathroomPilotiPlanLabel(id)) : getAllPilotiIds();
+  }, [bathroomLabels, isBathroomPiloti, pilotiIds]);
 
   const selectedHeights = resolvedPilotiReadPort.getSelectedPilotiHeights();
   const selectedHeightsRef = useRef(selectedHeights);
@@ -146,22 +146,24 @@ export function usePilotiEditor({
         ? getMaxNivelForAvailableHeights(selectedHeightsRef.current)
         : getMaxNivelForPilotiHeight(height);
 
-  const currentIndex = pilotiId ? allIds.indexOf(pilotiId) : -1;
+  const currentIndex = pilotiId ? navigationPilotiIds.indexOf(pilotiId) : -1;
   const hasPrev = currentIndex > 0;
-  const hasNext = currentIndex < allIds.length - 1 && currentIndex >= 0;
-  const pilotiName = pilotiId ? getPilotiName(pilotiId, bathroomLabels) : '';
+  const hasNext = currentIndex < navigationPilotiIds.length - 1 && currentIndex >= 0;
+  const pilotiName = bathroomPilotiName ?? (pilotiId ? getPilotiName(pilotiId) : '');
   const isCornerPiloti = pilotiId ? PILOTI_CORNER_IDS.includes(pilotiId) : false;
-  const hasIndependentNivel = isCornerPiloti || BATHROOM_PILOTI_IDS.some(id => id === pilotiId);
+  const hasIndependentNivel = isCornerPiloti || isBathroomPiloti;
 
   const masterPilotiName = useMemo(() => {
-    for (const id of allIds) {
+    if (isBathroomPiloti) return undefined;
+
+    for (const id of navigationPilotiIds) {
       const data = resolvedPilotiReadPort.getPilotiData(id);
       if (data?.isMaster) return getPilotiName(id);
     }
 
     if (tempIsMaster && pilotiId) return getPilotiName(pilotiId);
     return undefined;
-  }, [allIds, resolvedPilotiReadPort, tempIsMaster, pilotiId]);
+  }, [isBathroomPiloti, navigationPilotiIds, resolvedPilotiReadPort, tempIsMaster, pilotiId]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -174,6 +176,14 @@ export function usePilotiEditor({
     );
   }, [isOpen, pilotiId, currentHeight, currentIsMaster, currentNivel, resolvedSettingsPort]);
 
+  useEffect(() => {
+    setClickedHeight(null);
+    return () => {
+      if (autoNavigateTimeout.current !== null) clearTimeout(autoNavigateTimeout.current);
+      autoNavigateTimeout.current = null;
+    };
+  }, [isOpen, pilotiId]);
+
   // Clipa o nível apenas quando a altura muda (botão de altura), nunca durante o drag.
   // Usa atualização funcional para ler o valor mais recente sem precisar de tempNivel nas deps.
   useEffect(() => {
@@ -185,7 +195,7 @@ export function usePilotiEditor({
 
   const handleSelectPiloti = (newId: string) => {
     if (!pilotiId) return;
-    if (!allIds.includes(newId) || newId === pilotiId) return;
+    if (!navigationPilotiIds.includes(newId) || newId === pilotiId) return;
 
     commitDraftChanges();
 
@@ -200,7 +210,7 @@ export function usePilotiEditor({
 
   const handleNavigate = (direction: 'prev' | 'next') => {
     if (currentIndex < 0) return;
-    const nextId = allIds[currentIndex + (direction === 'next' ? 1 : -1)];
+    const nextId = navigationPilotiIds[currentIndex + (direction === 'next' ? 1 : -1)];
     if (nextId) handleSelectPiloti(nextId);
   };
 
@@ -305,10 +315,11 @@ export function usePilotiEditor({
     if (autoNavigateOnHeightClick && autoNavigatePiloti && pilotiId) {
       setClickedHeight(h);
 
-      const idx = allIds.indexOf(pilotiId);
-      const nextId = idx >= 0 && idx < allIds.length - 1 ? allIds[idx + 1] : null;
+      const nextId = hasNext ? navigationPilotiIds[currentIndex + 1] : undefined;
 
-      setTimeout(() => {
+      if (autoNavigateTimeout.current !== null) clearTimeout(autoNavigateTimeout.current);
+      autoNavigateTimeout.current = setTimeout(() => {
+        autoNavigateTimeout.current = null;
         setClickedHeight(null);
 
         if (nextId) {
@@ -404,12 +415,12 @@ export function usePilotiEditor({
     setTempIsMaster: setSyncedTempIsMaster,
     tempNivel,
     clickedHeight,
-    allIds,
-    currentIndex,
+    navigationPilotiIds,
     hasPrev,
     hasNext,
     pilotiName,
     isCornerPiloti,
+    isBathroomPiloti,
     canEditNivel: hasIndependentNivel || !autoAdjustPilotiHeightsFromNivel,
     masterPilotiName,
     maxNivel,

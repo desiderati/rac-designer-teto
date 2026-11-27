@@ -52,12 +52,14 @@ implantação da casa no terreno.
 Como monitor, quero registrar os níveis do corpo principal e do banheiro para que a equipe
 identifique cada apoio na planta.
 
-- [x] Na primeira definição da Resiliente, o assistente percorre os quatro cantos do corpo principal
-  e os quatro apoios do banheiro, mesmo com a preferência de níveis de canto desligada. O mestre é
-  um dos quatro cantos do corpo principal.
+- [x] Na primeira definição da Resiliente, a etapa de níveis abre apenas quando ativada em
+  **Configurações** e percorre os quatro cantos do corpo principal. O mestre é um desses cantos. Os
+  apoios do banheiro recebem os valores iniciais automaticamente.
 
 - [x] A casa preparada apresenta doze pilotis no corpo principal e quatro no banheiro. No celular, é
-  possível reabrir a preparação e editar o nível de um apoio específico do banheiro.
+  possível reabrir a preparação e editar o nível de um apoio específico do banheiro. No Canvas,
+  abrir um apoio na planta limita a navegação da modal à sua parte. No modo banheiro, o minimapa
+  mostra quatro pontos e a opção de mestre fica indisponível.
 
 ### US-003 · Conferir a casa antes de emitir a RAC
 

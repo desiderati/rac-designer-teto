@@ -60,6 +60,7 @@ import {INTERACTION_THRESHOLDS, TIMINGS} from '@/shared/config.ts';
 import {bindReadOnlyCanvasInteraction} from '@/components/rac-editor/@canvas/lib/read-only-canvas-interaction.ts';
 import {recoverCanvasObjects} from '@/components/rac-editor/@canvas/lib/recover-canvas-objects.ts';
 import {useCanvasMobileViewport} from '@/components/rac-editor/lib/use-canvas-mobile-viewport.ts';
+import {getBathroomPilotiPlanLabel, getResilientBathroomPlanLabels, getSavedResilientFrontSide} from '@/shared/lib/resilient-plan.ts';
 
 interface CanvasProps {
   children?: ReactNode;
@@ -565,12 +566,20 @@ export const Canvas =
       }, [onZoomChange, zoom]);
 
       const selection = useMobileCanvasSelection({enabled: landscape && !readOnly, houseId: activeHouseId, fabricCanvasRef, zoom});
+      const topViewPilotiIds = selection.selectedTopView ? getPilotiIdsFromGroup(selection.selectedTopView) : [];
+      const hasBathroomPilotis = topViewPilotiIds.some((id) => getBathroomPilotiPlanLabel(id) !== undefined);
 
-      const openSelectedTopViewPilotis = () => {
+      const openSelectedTopViewPilotis = (part: 'main' | 'bathroom') => {
         const group = selection.selectedTopView;
         if (!landscape || readOnly || isAnyEditorOpen || !group || !onPilotiSelect) return;
-        const pilotiIds = getPilotiIdsFromGroup(group);
-        const pilotiId = pilotiIds[0];
+        const resilientView = part === 'bathroom' ? houseReadPort.getResilientViewState?.() : undefined;
+        const bathroomLabels = resilientView && getResilientBathroomPlanLabels(
+          resilientView.houseDefinition, getSavedResilientFrontSide(resilientView),
+        );
+        const pilotiId = part === 'bathroom'
+          ? (bathroomLabels ? Array.from(bathroomLabels.keys()) : topViewPilotiIds)
+            .find((id) => getBathroomPilotiPlanLabel(id) && topViewPilotiIds.includes(id))
+          : topViewPilotiIds.find((id) => !getBathroomPilotiPlanLabel(id));
         const piloti = pilotiId ? getPilotiFromGroup(group, pilotiId) : null;
         if (!piloti) return;
         const center = piloti.circle.getCenterPoint();
@@ -578,7 +587,7 @@ export const Canvas =
         if (!screenPosition) return;
         onPilotiSelect({
           pilotiId,
-          pilotiIds,
+          pilotiIds: topViewPilotiIds,
           currentHeight: piloti.height,
           currentIsMaster: piloti.isMaster,
           currentNivel: piloti.nivel,
@@ -591,7 +600,7 @@ export const Canvas =
 
       const openSelectedEditor = () => {
         if (!landscape || readOnly || isAnyEditorOpen) return;
-        if (selection.selectedTopView) {openSelectedTopViewPilotis(); return;}
+        if (selection.selectedTopView) {openSelectedTopViewPilotis('main'); return;}
         const object = selection.selectedEditableObject;
         if (!object) return;
         const center = object.getCenterPoint();
@@ -834,6 +843,7 @@ export const Canvas =
           {landscape && !readOnly && !isAnyEditorOpen ? <MobileCanvasSelectionBar
             count={selection.count} transforming={selection.transforming} canTransform={selection.canTransform} rotationAngle={selection.rotationAngle}
             canEdit={Boolean(selection.selectedTopView || selection.selectedEditableObject)} onEdit={openSelectedEditor}
+            onEditBathroom={hasBathroomPilotis ? () => openSelectedTopViewPilotis('bathroom') : undefined}
             onToggleTransform={selection.toggleTransforming} onDelete={onDelete}/> : null}
           {imageLayerMenu
             ? <div

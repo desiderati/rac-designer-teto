@@ -28,11 +28,11 @@ function Wrapper({children}: { children: ReactNode }) {
 }
 
 describe('NivelDefinitionEditor.tsx', () => {
-  it.each([false, true])('reabre os níveis ao alternar a definição dos modelos (mobile=%s)', (isMobile) => {
+  it.each([false, true])('permite configurar apenas os quatro cantos e reabre a partir de A1 (mobile=%s)', (isMobile) => {
     vi.mocked(useIsMobile).mockReturnValue(isMobile);
     const onClose = vi.fn();
     const onApply = vi.fn();
-    const selector = (nivelDefinitionOpen: boolean, isResilientSetup: boolean) => (
+    const selector = (nivelDefinitionOpen: boolean) => (
       <RacEditorHouseTypeSelector
         pilotisSetupOpen={false}
         onPilotisSetupClose={vi.fn()}
@@ -41,36 +41,27 @@ describe('NivelDefinitionEditor.tsx', () => {
         onHouseTypeSelectorClose={vi.fn()}
         onHouseTypeSelected={vi.fn()}
         nivelDefinitionOpen={nivelDefinitionOpen}
-        isResilientSetup={isResilientSetup}
         onCloseNivelDefinition={onClose}
         onApplyNiveis={onApply}
       />
     );
-    const {rerender} = render(selector(false, false), {wrapper: Wrapper});
+    const {rerender} = render(selector(false), {wrapper: Wrapper});
     expect(screen.queryByText('Piloti A1')).not.toBeInTheDocument();
 
-    // A definição chega antes da abertura do modal de níveis, na seleção da orientação.
-    rerender(selector(false, true));
-    expect(screen.queryByText('Piloti A1')).not.toBeInTheDocument();
-    rerender(selector(true, true));
-    expect(screen.getByText('Piloti A1')).toBeVisible();
-    for (let index = 0; index < 7; index++) {
-      fireEvent.click(screen.getByRole('button', {name: 'Próximo piloti'}));
-    }
-    expect(screen.getByText('Piloti BA4')).toBeVisible();
-    fireEvent.click(screen.getByRole('button', {name: 'Cancelar'}));
-    expect(onClose).toHaveBeenCalledOnce();
-
-    rerender(selector(false, true));
-    rerender(selector(false, false));
-    rerender(selector(true, false));
+    rerender(selector(true));
     expect(screen.getByText('Piloti A1')).toBeVisible();
     for (let index = 0; index < 3; index++) {
       fireEvent.click(screen.getByRole('button', {name: 'Próximo piloti'}));
     }
     expect(screen.getByText('Piloti C4')).toBeVisible();
     expect(screen.getByRole('button', {name: 'Próximo piloti'})).toBeDisabled();
+    fireEvent.click(screen.getByRole('button', {name: 'Cancelar'}));
+    expect(onClose).toHaveBeenCalledOnce();
     expect(onApply).not.toHaveBeenCalled();
+
+    rerender(selector(false));
+    rerender(selector(true));
+    expect(screen.getByText('Piloti A1')).toBeVisible();
   });
 
   it.each([false, true])('foca nível ao inserir e navegar pelos cantos (mobile=%s)', async (isMobile) => {

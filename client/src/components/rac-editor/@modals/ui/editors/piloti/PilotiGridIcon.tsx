@@ -11,12 +11,15 @@ interface PilotiGridIconProps {
   highlight?: 'top' | 'bottom' | 'left' | 'right';
   selectedPiloti?: string;
   masterPiloti?: string;
+  isBathroom?: boolean;
   className?: string;
 }
 
-export function PilotiGridIcon({highlight, selectedPiloti, masterPiloti, className}: PilotiGridIconProps) {
+export function PilotiGridIcon({highlight, selectedPiloti, masterPiloti, isBathroom = false, className}: PilotiGridIconProps) {
+  const rows = isBathroom ? 2 : GRID_ROWS;
+  const cols = isBathroom ? 2 : GRID_COLS;
   const getColor = (row: number, col: number): string => {
-    const name = getPilotiNameAt(row, col);
+    const name = isBathroom ? `BA${row * cols + col + 1}` : `${ROW_LETTERS[row]}${col + 1}`;
 
     // Individual mode takes precedence
     if (selectedPiloti && name === selectedPiloti) return 'hsl(var(--primary))';
@@ -26,9 +29,9 @@ export function PilotiGridIcon({highlight, selectedPiloti, masterPiloti, classNa
     if (highlight) {
       const isHighlighted =
         (highlight === 'top' && row === 0) ||
-        (highlight === 'bottom' && row === 2) ||
+        (highlight === 'bottom' && row === rows - 1) ||
         (highlight === 'left' && col === 0) ||
-        (highlight === 'right' && col === 3);
+        (highlight === 'right' && col === cols - 1);
       if (isHighlighted) return 'hsl(var(--primary))';
     }
 
@@ -36,10 +39,10 @@ export function PilotiGridIcon({highlight, selectedPiloti, masterPiloti, classNa
   };
 
   const circles: JSX.Element[] = [];
-  for (let row = 0; row < GRID_ROWS; row++) {
-    for (let col = 0; col < GRID_COLS; col++) {
-      const cx = 14 + col * 24;
-      const cy = 14 + row * 24;
+  for (let row = 0; row < rows; row++) {
+    for (let col = 0; col < cols; col++) {
+      const cx = (isBathroom ? 38 : 14) + col * 24;
+      const cy = (isBathroom ? 26 : 14) + row * 24;
       circles.push(
         <circle
           key={`${row}-${col}`}
@@ -67,9 +70,5 @@ export function PilotiGridIcon({highlight, selectedPiloti, masterPiloti, classNa
       {circles}
     </svg>
   );
-}
-
-function getPilotiNameAt(row: number, col: number): string {
-  return `${ROW_LETTERS[row]}${col + 1}`;
 }
 

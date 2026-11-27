@@ -55,8 +55,6 @@ interface BuildRacEditorLayoutPropsArgs {
   handleHouseTypeSelected: LayoutProps['houseTypeSelector']['onHouseTypeSelected'];
   resilientToRedefine?: LayoutProps['houseTypeSelector']['resilientToRedefine'];
   nivelDefinitionOpen: LayoutProps['houseTypeSelector']['nivelDefinitionOpen'];
-  isResilientSetup: boolean;
-  bathroomPilotiIds?: LayoutProps['houseTypeSelector']['bathroomPilotiIds'];
   selectedSetupPilotiHeights: readonly number[];
   handleNivelDefinitionClose: LayoutProps['houseTypeSelector']['onCloseNivelDefinition'];
   handleNiveisApplied: LayoutProps['houseTypeSelector']['onApplyNiveis'];
@@ -193,8 +191,6 @@ export function buildRacEditorLayoutProps(args: BuildRacEditorLayoutPropsArgs): 
       resilientToRedefine: args.resilientToRedefine,
       nivelDefinitionOpen: args.nivelDefinitionOpen,
       selectedSetupPilotiHeights: args.selectedSetupPilotiHeights,
-      isResilientSetup: args.isResilientSetup,
-      bathroomPilotiIds: args.bathroomPilotiIds,
       onCloseNivelDefinition: args.handleNivelDefinitionClose,
       onApplyNiveis: args.handleNiveisApplied,
     },

@@ -4,6 +4,7 @@ import {EditorPortsContext, EditorStoreContext, createEditorStore, type EditorPo
 import {APP_SETTINGS_DEFAULTS} from '@/shared/config.ts';
 import {getAllPilotiIds} from '@/shared/types/piloti.ts';
 import {DEFAULT_HOUSE_PILOTI_HEIGHTS} from '@/shared/types/house.ts';
+import {DEFAULT_RESILIENT_DEFINITION} from '@/shared/types/resilient-house.ts';
 import type {AppSettings} from '@/shared/types/settings.ts';
 import type {ConstructionSiteState, PersistedHouseRecord} from '@/shared/types/construction-site.ts';
 import {configureHouseFieldAnalysis, createHouseFieldAnalysisDraft} from '@/components/construction-site/lib/house-field-analysis.ts';
@@ -22,7 +23,7 @@ vi.mock('@/components/rac-editor/@canvas/ui/HouseFieldAnalysisPreview.tsx', () =
 }));
 vi.mock('@/components/ui/sonner.tsx', () => ({toast: {success: vi.fn()}}));
 
-function fixture(prepared: boolean) {
+function fixture(prepared: boolean, resumeResilient: boolean) {
   const house = {
     id: 'house_1', familyId: 'family_1', constructionSiteId: 'site_1', houseType: null, terrainType: 1,
     status: 'draft', designSettings: {selectedPilotiHeights: [...DEFAULT_HOUSE_PILOTI_HEIGHTS]},
@@ -38,17 +39,24 @@ function fixture(prepared: boolean) {
   const draft = prepared ? configureHouseFieldAnalysis(initialDraft, {
     houseType: 'tipo6', initialSide: 'top', selectedPilotiHeights: [...DEFAULT_HOUSE_PILOTI_HEIGHTS],
   }) : initialDraft;
+  if (resumeResilient) {
+    house.houseType = 'resiliente18';
+    draft.house.houseType = 'resiliente18';
+    draft.house.houseDefinition = DEFAULT_RESILIENT_DEFINITION;
+    draft.house.preAssignedSides = {front: 'right'};
+  }
   return {house, constructionSite, draft};
 }
 
-function renderScreen({prepared = true, onSave = vi.fn().mockResolvedValue(undefined),
+function renderScreen({prepared = true, resumeResilient = false, onSave = vi.fn().mockResolvedValue(undefined),
   onBack = vi.fn().mockResolvedValue(undefined), settings = APP_SETTINGS_DEFAULTS}: {
   prepared?: boolean;
+  resumeResilient?: boolean;
   onSave?: (draft: ReturnType<typeof createHouseFieldAnalysisDraft>) => Promise<void>;
   onBack?: () => Promise<void>;
   settings?: AppSettings;
 } = {}) {
-  const {house, constructionSite, draft} = fixture(prepared);
+  const {house, constructionSite, draft} = fixture(prepared, resumeResilient);
   const ports = {settingsPort: {getSettings: () => settings, updateSetting: vi.fn()}} as unknown as EditorPorts;
   const rendered = render(
     <EditorStoreContext.Provider value={createEditorStore()}>
@@ -59,6 +67,25 @@ function renderScreen({prepared = true, onSave = vi.fn().mockResolvedValue(undef
     </EditorStoreContext.Provider>,
   );
   return {onSave, onBack, unmount: rendered.unmount};
+}
+
+function confirmResilientSetup() {
+  fireEvent.click(screen.getByRole('button', {name: /Resiliente/}));
+  const step = (id: number) => screen.getByRole('button', {name: new RegExp(`^Etapa ${id} de 6,`)});
+  fireEvent.click(step(2));
+  fireEvent.click(screen.getByRole('button', {name: 'Janela · Frente · Painel 2'}));
+  expect(step(6)).toBeDisabled();
+  expect(step(2)).toHaveAccessibleName(/2\/3/);
+  fireEvent.click(screen.getByRole('button', {name: 'Janela · Lateral direita · Painel 2'}));
+  fireEvent.click(step(1));
+  fireEvent.click(screen.getByRole('button', {name: 'Porta de entrada · Frente · Painel 1'}));
+  fireEvent.click(step(4));
+  fireEvent.click(screen.getByRole('button', {name: /^Encaixe 2 para o banheiro/}));
+  fireEvent.click(step(5));
+  fireEvent.click(screen.getByRole('button', {name: /Inverter caimento/}));
+  fireEvent.click(step(6));
+  fireEvent.click(screen.getByRole('button', {name: 'Girar vista'}));
+  fireEvent.click(screen.getByRole('button', {name: 'Revisar seleção'}));
 }
 
 describe('HouseFieldAnalysisScreen', () => {
@@ -171,7 +198,7 @@ describe('HouseFieldAnalysisScreen', () => {
   });
 
   it('não grava o setup interrompido após as etapas opcionais', async () => {
-    const settings = {...APP_SETTINGS_DEFAULTS, allowPilotiHeightDefinitionOnHouseInsert: true};
+    const settings = {...APP_SETTINGS_DEFAULTS, allowPilotiHeightDefinitionOnHouseInsert: true, configureCornerPilotiNiveisOnHouseInsert: true};
     const onSave = vi.fn().mockResolvedValue(undefined);
     const onBack = vi.fn().mockResolvedValue(undefined);
     renderScreen({prepared: false, settings, onSave, onBack});
@@ -188,26 +215,58 @@ describe('HouseFieldAnalysisScreen', () => {
     await waitFor(() => expect(onBack).toHaveBeenCalledTimes(1));
     expect(onSave).not.toHaveBeenCalled();
   });
+  it('salva a Resiliente com os níveis padrão sem abrir a modal de pilotis', async () => {
+    const onSave = vi.fn<(draft: ReturnType<typeof createHouseFieldAnalysisDraft>) => Promise<void>>().mockResolvedValue(undefined);
+    renderScreen({prepared: false, onSave});
+    confirmResilientSetup();
+
+    expect(screen.queryByRole('dialog', {name: 'Níveis dos pilotis'})).not.toBeInTheDocument();
+    expect(await screen.findByTestId('field-analysis-preview')).toBeVisible();
+    expect(onSave).toHaveBeenCalledOnce();
+    const {pilotis} = onSave.mock.calls[0][0].house;
+    expect(Object.keys(pilotis)).toHaveLength(16);
+    expect(Object.entries(pilotis).filter(([, piloti]) => piloti.isMaster).map(([id]) => id)).toEqual(['piloti_0_0']);
+    expect(pilotis.bathroom_1).toEqual({nivel: 0.2, height: 1, isMaster: false});
+  });
+
+  it('retoma uma seleção Resiliente incompleta com níveis padrão e permite repetir a gravação', async () => {
+    const onSave = vi.fn().mockRejectedValueOnce(new Error('Falha ao salvar.')).mockResolvedValue(undefined);
+    renderScreen({prepared: false, resumeResilient: true, onSave});
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Falha ao salvar.');
+    expect(screen.queryByRole('dialog', {name: 'Níveis dos pilotis'})).not.toBeInTheDocument();
+    expect(screen.queryByTestId('field-analysis-preview')).not.toBeInTheDocument();
+    expect(onSave).toHaveBeenCalledOnce();
+    const draft = onSave.mock.calls[0][0];
+    expect(draft.house.preAssignedSides.front).toBe('right');
+    expect(draft.house.pilotis.piloti_0_0).toEqual({nivel: 0.2, height: 1, isMaster: true});
+
+    fireEvent.click(screen.getByRole('button', {name: 'Tentar salvar novamente'}));
+    expect(await screen.findByTestId('field-analysis-preview')).toBeVisible();
+    expect(onSave).toHaveBeenCalledTimes(2);
+    expect(onSave).toHaveBeenLastCalledWith(draft);
+  });
+
+  it('retoma a seleção da Resiliente depois de escolher as alturas sem abrir os níveis', async () => {
+    const onSave = vi.fn().mockResolvedValue(undefined);
+    const settings = {...APP_SETTINGS_DEFAULTS, allowPilotiHeightDefinitionOnHouseInsert: true};
+    renderScreen({prepared: false, resumeResilient: true, settings, onSave});
+
+    fireEvent.click(screen.getByRole('button', {name: '1,0'}));
+    fireEvent.click(screen.getByRole('button', {name: '2,8'}));
+    fireEvent.click(screen.getByRole('button', {name: 'Confirmar'}));
+
+    expect(await screen.findByTestId('field-analysis-preview')).toBeVisible();
+    expect(onSave).toHaveBeenCalledOnce();
+    const draft = onSave.mock.calls[0][0];
+    expect(draft.house.preAssignedSides.front).toBe('right');
+    expect(draft.house.pilotis.bathroom_1).toEqual({nivel: 0.2, height: 1.2, isMaster: false});
+  });
+
   it.each([true, false])('salva a Resiliente e edita os níveis independentes do banheiro (automático=%s)', async (autoMode) => {
     const onSave = vi.fn().mockResolvedValue(undefined);
-    renderScreen({prepared: false, onSave, settings: {...APP_SETTINGS_DEFAULTS, autoAdjustPilotiHeightsFromNivel: autoMode}});
-
-    fireEvent.click(screen.getByRole('button', {name: /Resiliente/}));
-    const step = (id: number) => screen.getByRole('button', {name: new RegExp(`^Etapa ${id} de 6,`)});
-    fireEvent.click(step(2));
-    fireEvent.click(screen.getByRole('button', {name: 'Janela · Frente · Painel 2'}));
-    expect(step(6)).toBeDisabled();
-    expect(step(2)).toHaveAccessibleName(/2\/3/);
-    fireEvent.click(screen.getByRole('button', {name: 'Janela · Lateral direita · Painel 2'}));
-    fireEvent.click(step(1));
-    fireEvent.click(screen.getByRole('button', {name: 'Porta de entrada · Frente · Painel 1'}));
-    fireEvent.click(step(4));
-    fireEvent.click(screen.getByRole('button', {name: /^Encaixe 2 para o banheiro/}));
-    fireEvent.click(step(5));
-    fireEvent.click(screen.getByRole('button', {name: /Inverter caimento/}));
-    fireEvent.click(step(6));
-    fireEvent.click(screen.getByRole('button', {name: 'Girar vista'}));
-    fireEvent.click(screen.getByRole('button', {name: 'Revisar seleção'}));
+    renderScreen({prepared: false, onSave, settings: {...APP_SETTINGS_DEFAULTS, configureCornerPilotiNiveisOnHouseInsert: true, autoAdjustPilotiHeightsFromNivel: autoMode}});
+    confirmResilientSetup();
     expect(screen.queryByText('Orientação da frente da Resiliente')).not.toBeInTheDocument();
     expect(onSave).not.toHaveBeenCalled();
 
@@ -216,15 +275,11 @@ describe('HouseFieldAnalysisScreen', () => {
     fireEvent.input(nivelMestre);
     fireEvent.blur(nivelMestre);
     fireEvent.click(screen.getByRole('switch', {name: 'Definir como Mestre?'}));
-    for (const label of ['Piloti A4', 'Piloti C1', 'Piloti C4', 'Piloti BA1', 'Piloti BA2', 'Piloti BA3', 'Piloti BA4']) {
+    for (const label of ['Piloti A4', 'Piloti C1', 'Piloti C4']) {
       fireEvent.click(screen.getByRole('button', {name: 'Próximo piloti'}));
       expect(screen.getByText(label)).toBeVisible();
     }
-    expect(screen.queryByRole('switch', {name: 'Definir como Mestre?'})).not.toBeInTheDocument();
-    const nivelBA4 = screen.getByRole('textbox', {name: 'Nível do piloti em metros'});
-    nivelBA4.textContent = '035';
-    fireEvent.input(nivelBA4);
-    fireEvent.blur(nivelBA4);
+    expect(screen.getByRole('button', {name: 'Próximo piloti'})).toBeDisabled();
     fireEvent.click(screen.getByRole('button', {name: 'Inserir'}));
     await waitFor(() => expect(onSave).toHaveBeenCalledOnce());
     const saved = onSave.mock.calls[0][0];
@@ -235,11 +290,11 @@ describe('HouseFieldAnalysisScreen', () => {
     });
     expect(Object.keys(saved.house.pilotis)).toHaveLength(16);
     expect(saved.house.pilotis.piloti_0_0.nivel).toBe(0.4);
-    expect(saved.house.pilotis.bathroom_1.nivel).toBe(0.35);
+    expect(saved.house.pilotis.bathroom_1.nivel).toBe(0.2);
     expect(saved.house.pilotis.bathroom_2.nivel).toBe(0.2);
 
     fireEvent.click(await screen.findByRole('button', {name: 'bathroom_2'}));
-    expect(screen.getByRole('switch', {name: 'Definir como Mestre?'})).toBeDisabled();
+    expect(screen.queryByRole('switch', {name: 'Definir como Mestre?'})).not.toBeInTheDocument();
     const nivel = screen.getByRole('textbox', {name: 'Nível do piloti em metros'});
     expect(nivel).toHaveAttribute('aria-disabled', 'false');
     nivel.textContent = '055';
