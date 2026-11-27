@@ -11,7 +11,7 @@ import {
 import {APP_SETTINGS_DEFAULTS} from '@/shared/config.ts';
 
 // Incrementar quando o layout, os textos fixos ou a captura do PDF mudarem.
-const RAC_PDF_CACHE_VERSION = 21;
+const RAC_PDF_CACHE_VERSION = 25;
 
 interface CachedRacPdf {
   fingerprint: string;

@@ -169,6 +169,7 @@ for (const {label, side, mirrored, supports} of [
           shape: object.type, fill: typeof object.fill === 'string' ? object.fill.replaceAll(' ', '') : object.fill,
           dash: object.strokeDashArray,
         })),
+        hasBathroomLevelLines: objects.some(object => object.type === 'line' && object.pilotiId?.startsWith('bathroom_')),
         passages: objects.filter(object => object.fill === '#d9edf7').length,
       };
     }, side);
@@ -176,6 +177,7 @@ for (const {label, side, mirrored, supports} of [
     const expected = {
       foundation: ['main', 'main'], supports: [...supports], passages: 1,
       projection: [{shape: 'polygon', ...projectionStyle}, {shape: 'rect', ...projectionStyle}, {shape: 'rect', ...projectionStyle}],
+      hasBathroomLevelLines: false,
     };
     await expect.poll(readElevation).toEqual(expected);
     await saveAndReloadHouse(page, views);

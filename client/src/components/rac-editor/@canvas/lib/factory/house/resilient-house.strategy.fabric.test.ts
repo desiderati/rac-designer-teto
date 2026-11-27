@@ -473,6 +473,7 @@ describe('vistas Fabric da Casa Resiliente', () => {
           const projections = objects.filter(({stroke}) => stroke === '#1c637d');
           const passages = objects.filter(({fill}) => fill === '#d9edf7');
           expect(projections).toHaveLength(contact ? 3 : 0);
+          expect(objects.some((object) => object.pilotiId?.startsWith('bathroom_') && object instanceof Line)).toBe(false);
           expect(passages).toHaveLength(contact ? 1 : 0);
           if (contact) {
             expect(supports).toHaveLength(longFace ? 4 : 3);
@@ -542,7 +543,7 @@ describe('vistas Fabric da Casa Resiliente', () => {
     },
   );
 
-  it('acompanha a altura salva e a edição do piloti do banheiro sem mudar o terreno da casa', () => {
+  it('acompanha a altura dos pilotis projetados sem mudar o terreno da casa', () => {
     const houseDefinition = {...DEFAULT_RESILIENT_DEFINITION, bathroomDock: 'left'} as const;
     const params = {...initial, houseDefinition, frontSide: 'left'} as const;
     const elevation = createConfiguredHouseViewGroup({...params, instanceId: 'elevacao', viewType: 'side1'});
@@ -561,7 +562,7 @@ describe('vistas Fabric da Casa Resiliente', () => {
     const topOf = (object: CanvasObject) => object.getCenterPoint().y - object.height / 2;
     const originalTop = topOf(projections()[0]);
     const originalGround = groundPoints();
-    const recorded = {...pilotis, [id!]: {...DEFAULT_HOUSE_PILOTI, height: 1.5}};
+    const recorded = {...pilotis, [id!]: {...DEFAULT_HOUSE_PILOTI, height: 1.5, nivel: .35}};
     applyPilotiDataToGroup(elevation, recorded);
     expect(projections()[0].height).toBeCloseTo(defaultHeight * 1.5);
     expect(topOf(projections()[0])).toBeCloseTo(originalTop);
@@ -570,6 +571,7 @@ describe('vistas Fabric da Casa Resiliente', () => {
     expect(projections()[0].height).toBeCloseTo(defaultHeight * 2);
     expect(topOf(projections()[0])).toBeCloseTo(originalTop);
     expect(projections()[1].height).toBeCloseTo(defaultHeight);
+    expect(getCanvasGroupObjects(elevation).some((object) => object.pilotiId === id && object instanceof Line)).toBe(false);
     for (const [index, point] of groundPoints().entries()) {
       expect(point.x).toBeCloseTo(originalGround[index].x);
       expect(point.y).toBeCloseTo(originalGround[index].y);

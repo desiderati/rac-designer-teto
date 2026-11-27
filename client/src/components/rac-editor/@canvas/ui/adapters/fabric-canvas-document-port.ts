@@ -775,7 +775,23 @@ function resolvePlanChildren(document: HouseDrawingElementDocument, scaleStrokes
   });
 }
 
-function toRuntimePayload(document: HouseDrawingElementDocument): Record<string, unknown> {
+function restoreElevationWithoutBathroomLevelGuides(document: HouseDrawingElementDocument): HouseDrawingElementDocument {
+  const version = document.metadata?.resilientElevationGeometryVersion;
+  if (document.kind !== 'house' || document.shape !== 'group' || (version !== 9 && version !== 10 && version !== 11)) return document;
+
+  return {
+    ...document,
+    // A versão 8 já contém o contorno e os dois pilotis projetados.
+    metadata: {...document.metadata, resilientElevationGeometryVersion: 8},
+    children: document.children?.filter(({shape, style, metadata}) => {
+      const id = metadata?.pilotiId;
+      return !(shape === 'line' && style?.stroke === '#15546c' && typeof id === 'string' && getBathroomPilotiPlanLabel(id));
+    }),
+  };
+}
+
+function toRuntimePayload(element: HouseDrawingElementDocument): Record<string, unknown> {
+  const document = restoreElevationWithoutBathroomLevelGuides(element);
   const text = document.text !== undefined
     ? document.text
     : isTextShape(document.shape)
@@ -1241,7 +1257,8 @@ function drawSafe2DElement(
   applySafe2DStyle(context, element);
 
   if (element.shape === 'group') {
-    resolvePlanChildren(element, true)?.forEach((child) => drawSafe2DElement(context, child));
+    const group = restoreElevationWithoutBathroomLevelGuides(element);
+    resolvePlanChildren(group, true)?.forEach((child) => drawSafe2DElement(context, child));
     context.restore();
     return;
   }
