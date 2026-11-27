@@ -218,6 +218,7 @@ export function updatePilotiHeight(group: CanvasGroup, pilotiId: string, newHeig
 
   objects.forEach(obj => {
     if (obj.pilotiId !== pilotiId) return;
+    if (updatePilotiProjectionHeight(obj, newHeight)) return;
 
     if (obj.isPilotiCircle) {
       obj.pilotiHeight = newHeight;
@@ -298,6 +299,17 @@ export function updatePilotiHeight(group: CanvasGroup, pilotiId: string, newHeig
   });
 
   group.canvas?.requestRenderAll();
+}
+
+export function updatePilotiProjectionHeight(object: CanvasObject, pilotiHeight: number): boolean {
+  const {pilotiBaseHeight, isPilotiRect} = object;
+  if (!pilotiBaseHeight || isPilotiRect || !(object instanceof Rect)) return false;
+  const height = pilotiBaseHeight * pilotiHeight;
+  // A projeção usa origem central; a extremidade junto ao piso continua na mesma posição.
+  const top = object.top + (height - object.height * object.scaleY) / 2;
+  object.set({height, top, scaleY: 1});
+  object.setCoords();
+  return true;
 }
 
 export function updatePilotiMaster(

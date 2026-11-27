@@ -1,19 +1,20 @@
 import {describe, expect, it} from 'vitest';
-import {Line, Polygon, Polyline, Rect, Text, util, type Canvas} from 'fabric';
+import {Line, Point, Polygon, Polyline, Rect, Text, util, type Canvas} from 'fabric';
 import {
   BATHROOM_PILOTI_IDS, DEFAULT_RESILIENT_DEFINITION, getResilientGeometry, getResilientPanels, RESILIENT_WALL_HEIGHT,
   type ResilientDefinition,
 } from '@/shared/types/resilient-house.ts';
 import {getAllPilotiIds} from '@/shared/types/piloti.ts';
+import {orientResilientPlanPoint} from '@/shared/lib/resilient-plan.ts';
 import {HOUSE_2D_STYLE, HOUSE_DEFAULTS, PILOTI_STYLE} from '@/shared/config.ts';
 import {HOUSE_DIMENSIONS} from '@/shared/types/house-dimensions.ts';
 import {getPilotiIdsFromGroup} from '../../piloti.ts';
-import {applyPilotiDataToGroup} from '../../piloti-visual.ts';
 import {DEFAULT_HOUSE_PILOTI} from '@/shared/types/house.ts';
 import {createFabricCanvasDocumentPort} from '../../../ui/adapters/fabric-canvas-document-port.ts';
 import {getCanvasGroupObjects, type CanvasGroup, type CanvasObject} from '../../canvas.ts';
 import {refreshAutoStairsInViews} from '../../house-auto-stairs.ts';
 import {createConfiguredHouseViewGroup} from '../../house-view-groups.ts';
+import {applyPilotiDataToGroup, syncPilotiUpdateAcrossViews} from '../../piloti-visual.ts';
 import {styleFieldAnalysisPilotis} from '../../field-analysis-preview-style.ts';
 import {refreshHouseViewReferenceMarkersInViews} from './house-view-reference-marker.ts';
 import {createResilientHouseView} from './resilient-house.strategy.ts';
@@ -404,6 +405,7 @@ describe('vistas Fabric da Casa Resiliente', () => {
       const houseDefinition = {
         ...DEFAULT_RESILIENT_DEFINITION, bathroomDock, doorPanel: bathroomDock === 'front' ? 'rear-1' : 'front-1', windows: [],
       };
+      const physical = getResilientGeometry(houseDefinition);
       for (const frontSide of ['left', 'right'] as const) {
         const params = {...initial, houseDefinition, frontSide};
         const resilientPlan = {
@@ -430,15 +432,49 @@ describe('vistas Fabric da Casa Resiliente', () => {
           const supports = objects.filter(({isPilotiRect}) => isPilotiRect).map(({pilotiId}) => pilotiId!);
           const floors = objects.filter(({isHouseFoundation}) => isHouseFoundation);
           const longFace = face === 'left' || face === 'right';
-          const parts = face === bathroomDock && !longFace ? ['bathroom']
-            : face === bathroomDock || face === opposite ? ['main'] : ['main', 'bathroom'];
+          const contact = face === bathroomDock;
+          const parts = contact || face === opposite ? ['main'] : ['main', 'bathroom'];
           expect(floors.map(({houseViewPart}) => houseViewPart)).toEqual(parts.flatMap((part) => [part, part]));
           expect(supports.some((id) => id.startsWith('bathroom_'))).toBe(parts.includes('bathroom'));
           expect(supports.some((id) => id.startsWith('piloti_'))).toBe(parts.includes('main'));
           expect(objects.filter(({isGroundLine}) => isGroundLine)).toHaveLength(1);
           const walls = objects.filter((object) => !object.isGroundElement && object instanceof Polyline && !(object instanceof Polygon));
           expect(walls.map(({fill}) => fill)).toEqual(parts.map((part) => part === 'main'
-            ? HOUSE_2D_STYLE.panelBackgroundColor : HOUSE_2D_STYLE.bathroomElevationBackgroundColor));
+            ? HOUSE_2D_STYLE.panelBackgroundColor : '#d0d8db'));
+          const projections = objects.filter(({stroke}) => stroke === '#1c637d');
+          const passages = objects.filter(({fill}) => fill === '#d9edf7');
+          expect(projections).toHaveLength(contact ? 3 : 0);
+          expect(passages).toHaveLength(contact ? 1 : 0);
+          if (contact) {
+            expect(supports).toHaveLength(longFace ? 4 : 3);
+            const [outline, ...overlaidSupports] = projections;
+            expect(outline).toBeInstanceOf(Polygon);
+            const {points} = outline as Polygon;
+            expect(points).toHaveLength(4);
+            expect(Math.abs(points[0].y - points[1].y)).toBeCloseTo(19 * 0.65);
+            expect(outline.width).toBeCloseTo(244 * 0.65);
+            expect(objects.indexOf(outline)).toBeLessThan(objects.indexOf(passages[0]));
+            expect(passages[0].width).toBeCloseTo(80 * 0.65);
+            const axis = longFace ? 'z' : 'x';
+            const side = group.houseSide!;
+            const worldSupports = physical.supports.filter(({id}) => id.startsWith('bathroom_'))
+              .map((point) => orientResilientPlanPoint(point, frontSide));
+            const edge = (side === 'top' || side === 'left' ? Math.min : Math.max)(...worldSupports.map((point) => point[axis]));
+            const visible = worldSupports.filter((point) => point[axis] === edge);
+            const bodyX = objects.find(({isHouseBody}) => isHouseBody)!.getRelativeCenterPoint().x;
+            expect(overlaidSupports.map(({pilotiId}) => pilotiId)).toEqual(visible.map(({id}) => id));
+            for (const [index, support] of overlaidSupports.entries()) {
+              expect(support).toBeInstanceOf(Rect);
+              expect(support.width).toBeCloseTo(HOUSE_DIMENSIONS.piloti.width * 0.65);
+              const screenAxis = longFace ? 'x' : 'z';
+              const direction = side === 'top' || side === 'right' ? -1 : 1;
+              expect(support.getRelativeCenterPoint().x - bodyX).toBeCloseTo(direction * visible[index][screenAxis] * 0.65);
+            }
+            for (const projection of projections) {
+              expect(projection).toMatchObject({fill: 'rgba(28, 99, 125, 0.16)', strokeDashArray: [6, 4], selectable: false, evented: false});
+              expect(projection.isHouseFoundation || projection.isPilotiRect || projection.isGroundElement).toBeFalsy();
+            }
+          }
           if (parts.length === 2) {
             const [left, right] = [floors[0], floors[2]].sort((a, b) => a.left - b.left);
             expect(left.left + left.width).toBeCloseTo(right.left);
@@ -459,9 +495,7 @@ describe('vistas Fabric da Casa Resiliente', () => {
           const bathroom = planObjects.find(({isResilientBathroomFootprint}) => isResilientBathroomFootprint)!.getBoundingRect();
           const vertical = contact.side === 'top' || contact.side === 'bottom';
           const tangentAxis = vertical ? 'x' : 'y';
-          const anchor = vertical ? body.getRelativeCenterPoint()
-            : planObjects.find(({isResilientBathroomFootprint}) => isResilientBathroomFootprint)!.getRelativeCenterPoint();
-          expect(marker.getRelativeCenterPoint()[tangentAxis]).toBeCloseTo(anchor[tangentAxis]);
+          expect(marker.getRelativeCenterPoint()[tangentAxis]).toBeCloseTo(body.getRelativeCenterPoint()[tangentAxis]);
           const paintedMarker = getCanvasGroupObjects(marker).filter(({fill}) => fill !== 'transparent');
           expect(paintedMarker).toHaveLength(2);
           for (const part of paintedMarker) {
@@ -478,6 +512,42 @@ describe('vistas Fabric da Casa Resiliente', () => {
       }
     },
   );
+
+  it('acompanha a altura salva e a edição do piloti do banheiro sem mudar o terreno da casa', () => {
+    const houseDefinition = {...DEFAULT_RESILIENT_DEFINITION, bathroomDock: 'left'} as const;
+    const params = {...initial, houseDefinition, frontSide: 'left'} as const;
+    const elevation = createConfiguredHouseViewGroup({...params, instanceId: 'elevacao', viewType: 'side1'});
+    const plant = createConfiguredHouseViewGroup({...params, instanceId: 'planta', viewType: 'top'});
+    const projections = () => getCanvasGroupObjects(elevation).filter(({stroke, pilotiId}) => stroke === '#1c637d' && pilotiId);
+    const groundPoints = () => {
+      const line = getCanvasGroupObjects(elevation).find(({isGroundLine}) => isGroundLine) as Polyline;
+      return line.points.map((point) => new Point(point).subtract(line.pathOffset).transform(line.calcTransformMatrix()));
+    };
+    const [{pilotiId: id, height: defaultHeight}] = projections();
+    const edited = {height: 2, nivel: .5, isMaster: false};
+    const views = {
+      top: [{instanceId: 'planta', group: plant}], side1: [{instanceId: 'elevacao', group: elevation}],
+      front: [], back: [], side2: [],
+    };
+    const topOf = (object: CanvasObject) => object.getCenterPoint().y - object.height / 2;
+    const originalTop = topOf(projections()[0]);
+    const originalGround = groundPoints();
+    const recorded = {...pilotis, [id!]: {...DEFAULT_HOUSE_PILOTI, height: 1.5}};
+    applyPilotiDataToGroup(elevation, recorded);
+    expect(projections()[0].height).toBeCloseTo(defaultHeight * 1.5);
+    expect(topOf(projections()[0])).toBeCloseTo(originalTop);
+
+    syncPilotiUpdateAcrossViews(id!, {...recorded, [id!]: edited}, edited, views, []);
+    expect(projections()[0].height).toBeCloseTo(defaultHeight * 2);
+    expect(topOf(projections()[0])).toBeCloseTo(originalTop);
+    expect(projections()[1].height).toBeCloseTo(defaultHeight);
+    for (const [index, point] of groundPoints().entries()) {
+      expect(point.x).toBeCloseTo(originalGround[index].x);
+      expect(point.y).toBeCloseTo(originalGround[index].y);
+    }
+    expect(getPilotiIdsFromGroup(elevation).every((pilotiId) => !pilotiId.startsWith('bathroom_'))).toBe(true);
+    expect(getPilotiIdsFromGroup(plant)).toContain(id);
+  });
 
   it.each([
     {bathroomDock: 'left', frontSide: 'left', viewType: 'front', extendsLeft: true},

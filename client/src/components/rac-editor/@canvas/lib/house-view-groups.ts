@@ -12,7 +12,7 @@ import {refreshAutoStairsInViews} from './house-auto-stairs.ts';
 import {refreshHouseViewReferenceMarkersInViews} from './factory/house/house-view-reference-marker.ts';
 import {syncContraventamentoElevationViews} from './contraventamento.ts';
 
-const RESILIENT_ELEVATION_GEOMETRY_VERSION = 6;
+const RESILIENT_ELEVATION_GEOMETRY_VERSION = 8;
 
 export function createHouseGroupForView(params: {
   canvas: FabricCanvas;
@@ -159,7 +159,7 @@ export function restoreResilientElevationGroups(canvas: FabricCanvas, house: Hou
     });
     const delta = findFloorAnchor(group, originalPart).subtract(findFloorAnchor(updated, originalPart));
     updated.set({left: updated.left + delta.x, top: updated.top + delta.y});
-    const plantClearance = plantBounds && updated.visible && originalPart === 'bathroom' && (side === 'top' || side === 'bottom')
+    const plantClearance = plantBounds && updated.visible && originalPart === 'bathroom'
       && getResilientElevationFace(viewType) === houseDefinition.bathroomDock
       ? getPlantClearance(group.getBoundingRect(), plantBounds) : undefined;
     const index = canvas.getObjects().indexOf(group);

@@ -45,7 +45,6 @@ export function getResilientElevationFace(viewType: Exclude<HouseViewType, 'top'
 }
 
 export function getResilientElevationZones(dock: ResilientFace, face: ResilientFace): readonly ('body' | 'bathroom')[] {
-  if (dock === face && isResilientShortFace(face)) return ['bathroom'];
   if (isResilientShortFace(dock) === isResilientShortFace(face)) return ['body'];
   return ['body', 'bathroom'];
 }

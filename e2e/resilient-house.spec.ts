@@ -133,7 +133,7 @@ for (const {label, side, mirrored, supports} of [
   {label: 'Vista superior', side: 'top', mirrored: true, supports: ['piloti_0_0', 'piloti_1_0', 'piloti_2_0', 'piloti_3_0']},
   {label: 'Vista inferior', side: 'bottom', mirrored: false, supports: ['piloti_0_2', 'piloti_1_2', 'piloti_2_2', 'piloti_3_2']},
 ] as const) {
-  test(`${label} mostra a fachada da casa mesmo quando o banheiro fica à frente`, async ({page}) => {
+  test(`${label} mostra a fachada com o banheiro destacado quando ele fica à frente`, async ({page}) => {
     const button = (name: string) => page.getByRole('button', {name, exact: true});
     await setupRacEditorPage(page);
     await button('Abrir menu da conta').click();
@@ -161,12 +161,22 @@ for (const {label, side, mirrored, supports} of [
       }).__racDebug?.getHouse();
       const view = house?.views.side2.find(view => view.side === viewSide);
       const objects = view?.group.getCanvasObjects() ?? [];
+      const projection = objects.filter(object => object.stroke === '#1c637d');
       return {
         foundation: objects.filter(object => object.isHouseFoundation).map(object => object.houseViewPart),
         supports: objects.filter(object => object.isPilotiRect).map(object => object.pilotiId).sort(),
+        projection: projection.map(object => ({
+          shape: object.type, fill: typeof object.fill === 'string' ? object.fill.replaceAll(' ', '') : object.fill,
+          dash: object.strokeDashArray,
+        })),
+        passages: objects.filter(object => object.fill === '#d9edf7').length,
       };
     }, side);
-    const expected = {foundation: ['main', 'main'], supports: [...supports]};
+    const projectionStyle = {fill: 'rgba(28,99,125,0.16)', dash: [6, 4]};
+    const expected = {
+      foundation: ['main', 'main'], supports: [...supports], passages: 1,
+      projection: [{shape: 'polygon', ...projectionStyle}, {shape: 'rect', ...projectionStyle}, {shape: 'rect', ...projectionStyle}],
+    };
     await expect.poll(readElevation).toEqual(expected);
     await saveAndReloadHouse(page, views);
     await expect.poll(readElevation).toEqual(expected);
@@ -269,9 +279,14 @@ test('Resiliente conserva o encaixe frontal, o caimento e os painéis no desenho
     const group = savedObjects.find((object) => object.metadata?.houseInstanceId === view.instanceId)!;
     expect(group.metadata).toMatchObject({houseSide: view.side});
     expect(group.metadata?.houseViewPart).toBeUndefined();
-    const parts = view.side === 'right' ? ['bathroom'] : view.side === 'left' ? ['main'] : ['main', 'bathroom'];
+    const transverse = view.side === 'top' || view.side === 'bottom';
+    const parts = transverse ? ['main', 'bathroom'] : ['main'];
     expect(group.children?.filter(({metadata}) => metadata?.isHouseFoundation).map(({metadata}) => metadata?.houseViewPart))
       .toEqual(parts.flatMap((part) => [part, part]));
+    const projection = group.children?.filter(({style}) => style?.stroke === '#1c637d') ?? [];
+    expect(projection.map(({shape}) => shape)).toEqual(view.side === 'right' ? ['polygon', 'rect', 'rect'] : []);
+    expect(group.children?.filter(({style}) => style?.fill === '#d9edf7')).toHaveLength(view.side === 'right' ? 1 : 0);
+    expect(group.children?.filter(({style}) => style?.fill === '#d0d8db')).toHaveLength(transverse ? 1 : 0);
   }
   expect(Object.keys(restored!.pilotis)).toHaveLength(16);
   expect(restored?.pilotis.bathroom_3.nivel).toBe(0.35);

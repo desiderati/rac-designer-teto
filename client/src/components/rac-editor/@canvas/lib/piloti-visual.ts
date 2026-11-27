@@ -10,6 +10,7 @@ import {
   updatePilotiHeight,
   updatePilotiMaster
 } from '@/components/rac-editor/@canvas/lib/index.ts';
+import {updatePilotiProjectionHeight} from './piloti.ts';
 import {HousePiloti, HouseRuntimeViews} from '@/shared/types/house.ts';
 import {updateGroundInGroup} from '@/components/rac-editor/@canvas/lib/terrain.ts';
 import {
@@ -139,6 +140,7 @@ function applyPilotiDataFirstPass(
 
     const data = pilotis[pilotiId];
     if (!data) return;
+    if (updatePilotiProjectionHeight(canvasObject, data.height)) return;
 
     if (canvasObject.isPilotiCircle || canvasObject.isPilotiRect) {
       const isRect = Boolean(canvasObject.isPilotiRect);

@@ -1,7 +1,7 @@
 import {type Canvas as FabricCanvas, Group, Line, Polygon, Polyline, Rect, Text} from 'fabric';
 import {CANVAS_ELEMENT_STYLE, CANVAS_STYLE, HOUSE_2D_STYLE, HOUSE_DEFAULTS, PILOTI_STYLE} from '@/shared/config.ts';
-import {NUMERIC_EPSILON} from '@/shared/constants.ts';
-import type {HouseSide, HouseViewType, ResilientElevationPart} from '@/shared/types/house.ts';
+import {NUMERIC_EPSILON, PILOTI_BASE_HEIGHT_PX} from '@/shared/constants.ts';
+import {DEFAULT_HOUSE_PILOTI, type HouseSide, type HouseViewType, type ResilientElevationPart} from '@/shared/types/house.ts';
 import {HOUSE_DIMENSIONS} from '@/shared/types/house-dimensions.ts';
 import {
   BATHROOM_PILOTI_IDS, DEFAULT_RESILIENT_DEFINITION, getResilientGeometry, getResilientRoofHeight,
@@ -27,6 +27,11 @@ const detailStroke = {stroke: outline, strokeWidth: outlineStrokeWidth, strokeUn
 const plateStyle = {...detailStroke, fill: surfaceBackgroundColor};
 const wallStyle = {...detailStroke, fill: panelBackgroundColor};
 const roofStyle = {...detailStroke, fill: '#B6D7EC'};
+const bathroomProjectionStyle = {
+  ...detailStroke, stroke: '#1c637d', fill: 'rgba(28, 99, 125, 0.16)',
+  strokeWidth: 1.9, strokeDashArray: [6, 4], strokeLineJoin: 'round',
+} as const;
+
 function sectionLine(panel: ResilientPanel, start: number, end: number, scale: number, frontSide?: HouseSide) {
   const a = orientResilientPlanPoint(getResilientPanelPoint(panel, start), frontSide);
   const b = orientResilientPlanPoint(getResilientPanelPoint(panel, end), frontSide);
@@ -171,6 +176,7 @@ function elevationObjects(params: {
   const faceDirection = face === 'front' || face === 'left' ? -1 : 1;
   const zones = part ? [part === 'bathroom' ? 'bathroom' : 'body'] as const
     : getResilientElevationZones(definition.bathroomDock, face);
+  const showBathroomProjection = !part && face === definition.bathroomDock;
   const boundsZone = zones[0];
   const boundsRect = geometry[boundsZone];
   const width = (short ? boundsRect.depth : boundsRect.width) * scale;
@@ -190,6 +196,7 @@ function elevationObjects(params: {
   body.isHouseBody = true;
 
   const elevations: CanvasObject[] = [body];
+  const facadeOpenings: CanvasObject[] = [];
   for (const zone of zones) {
     const rect = geometry[zone];
     const panels = geometry.panels.filter((panel) => panel.zone === zone && panel.face === face);
@@ -231,12 +238,13 @@ function elevationObjects(params: {
       {x: startEdge.x, y: panelTop},
     ], {...roofStyle, left: wallLeft, top: Math.min(startEdge.y, endEdge.y)})));
     for (const {kind, ...geometry} of elevationOpenings(panels, project, scale)) {
-      const opening = toCanvasObject(new Rect({...plateStyle, ...geometry}));
+      const fill = showBathroomProjection && kind === 'passage' ? '#d9edf7' : surfaceBackgroundColor;
+      const opening = toCanvasObject(new Rect({...plateStyle, ...geometry, fill}));
       if (kind === 'door') {
         opening.isHouseDoor = true;
         opening.myType = 'door';
       }
-      elevations.push(opening);
+      (showBathroomProjection ? facadeOpenings : elevations).push(opening);
     }
   }
 
@@ -254,12 +262,43 @@ function elevationObjects(params: {
     return zones.includes('body') && mainEdge.test(support.id);
   });
 
+  if (showBathroomProjection) {
+    const bathroomWall = geometry.panels.find((panel) => panel.zone === 'bathroom' && panel.face === face)!;
+    const roof = [-bathroomWall.width / 2, bathroomWall.width / 2].map((along) =>
+      projectRoof('bathroom', getResilientPanelPoint(bathroomWall, along)),
+    );
+    const floorBottom = floorThickness + beamHeight;
+    const x = (roof[0].x + roof[1].x) / 2;
+    const y = (Math.min(roof[0].y, roof[1].y) + floorBottom) / 2;
+    const silhouette = [...roof, {x: roof[1].x, y: floorBottom}, {x: roof[0].x, y: floorBottom}];
+    elevations.push(toCanvasObject(new Polygon(silhouette.map((point) => ({x: point.x - x, y: point.y - y})), {
+      ...bathroomProjectionStyle, strokeDashArray: [...bathroomProjectionStyle.strokeDashArray],
+      left: x, top: y, originX: 'center', originY: 'center',
+    })));
+  }
+  elevations.push(...facadeOpenings);
+
   for (const support of visibleSupports) {
     const left = projectWorld(support) - HOUSE_DIMENSIONS.piloti.width * scale / 2;
     const rect = createPilotiRect([], 0, 0, 0, left, scale, support.id);
     elevations.push(rect, createPilotiStripeOverlay(
       support.id, left + PILOTI_STYLE.selectedStrokeWidth / 2, rect.top, rect.width, rect.height,
     ));
+  }
+  if (showBathroomProjection) {
+    const baseHeight = PILOTI_BASE_HEIGHT_PX * scale;
+    const height = baseHeight * DEFAULT_HOUSE_PILOTI.height;
+    for (const support of moduleSupports.filter((point) => point[axis] === bathroomEdge)) {
+      const projection = toCanvasObject(new Rect({
+        ...bathroomProjectionStyle, strokeDashArray: [...bathroomProjectionStyle.strokeDashArray],
+        left: projectWorld(support), top: floorThickness + beamHeight + height / 2,
+        width: HOUSE_DIMENSIONS.piloti.width * scale, height, originX: 'center', originY: 'center',
+      }));
+      // Reaproveitar o vínculo de altura sem registrar o contorno como piloti editável.
+      projection.pilotiId = support.id;
+      projection.pilotiBaseHeight = baseHeight;
+      elevations.push(projection);
+    }
   }
   return elevations;
 }

@@ -141,17 +141,28 @@ it('mantém tamanho e nível do piloti na captura 2D com IDs ocultos', async () 
   const circle = objects.find(({pilotiId, isPilotiCircle}) => pilotiId === 'piloti_0_0' && isPilotiCircle)!;
   circle.pilotiHeight = 2.2;
   circle.pilotiNivel = .87;
+  const houseDefinition = DEFAULT_RESILIENT_DEFINITION;
+  const pilotis = Object.fromEntries(getResilientGeometry(houseDefinition).supports.map(({id}) => [id, DEFAULT_HOUSE_PILOTI]));
+  const elevation = createConfiguredHouseViewGroup({
+    canvas, houseType: 'resiliente18', houseDefinition, pilotis, terrainType: 1,
+    viewType: 'back', instanceId: 'elevacao-contorno', frontSide: 'left',
+  });
+  elevation.set({left: 650, top: 310});
+  canvas.add(elevation);
   const fabricExport = vi.spyOn(Canvas.prototype, 'toDataURL').mockImplementation(() => {
     throw new DOMException('A captura Fabric indisponível neste teste.', 'SecurityError');
   });
   const contextPrototype = Object.getPrototypeOf(document.createElement('canvas').getContext('2d')!);
   const fillText = vi.spyOn(contextPrototype, 'fillText');
+  const setLineDash = vi.spyOn(contextPrototype, 'setLineDash');
   const toDataURL = HTMLCanvasElement.prototype.toDataURL;
   let paintedText: unknown[] = [];
+  let paintedDashes: unknown[] = [];
   const fallbackExport = vi.spyOn(HTMLCanvasElement.prototype, 'toDataURL')
     .mockImplementation(function(this: HTMLCanvasElement, ...args) {
       const context = this.getContext('2d');
       paintedText = fillText.mock.calls.filter((_, index) => fillText.mock.contexts[index] === context).map(([text]) => text);
+      paintedDashes = setLineDash.mock.calls.filter((_, index) => setLineDash.mock.contexts[index] === context).map(([dash]) => dash);
       return toDataURL.apply(this, args);
     });
   const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
@@ -161,11 +172,13 @@ it('mantém tamanho e nível do piloti na captura 2D com IDs ocultos', async () 
     expect(paintedText).toEqual(expect.arrayContaining(['2,2', '0,87']));
     expect(paintedText).not.toContain('A1');
     expect(paintedText).not.toContain('Nível = 0,87');
+    expect(paintedDashes.filter((dash) => Array.isArray(dash) && dash[0] === 6 && dash[1] === 4)).toHaveLength(3);
     await expect(port.exportSafeImageDataUrl({showPilotiLabelsOnTopView: true})).resolves.toMatch(/^data:image\/png/);
     expect(paintedText).toEqual(expect.arrayContaining(['A1', '2,2', '0,87']));
   } finally {
     warn.mockRestore();
     fallbackExport.mockRestore();
+    setLineDash.mockRestore();
     fillText.mockRestore();
     fabricExport.mockRestore();
     await canvas.dispose();
@@ -220,10 +233,11 @@ it.each([{geometryVersion: 1, paired: false}, {geometryVersion: 3, paired: true}
     expect(restored).toMatchObject({views: {side1: [{instanceId: selectedPart, side: 'top'}], back: [{instanceId: 'contact', side: 'right'}]}});
     expect(canvas.getObjects()).toHaveLength(2);
     const [updated, contactView] = canvas.getObjects().map((object) => toCanvasGroup(object));
-    expect(updated).toMatchObject({houseInstanceId: selectedPart, scaleX: 1.2, scaleY: 0.9, angle: 15, resilientElevationGeometryVersion: 6});
+    expect(updated).toMatchObject({houseInstanceId: selectedPart, scaleX: 1.2, scaleY: 0.9, angle: 15, resilientElevationGeometryVersion: 8});
     expect(updated?.houseViewPart).toBeUndefined();
     expect(contactView).toMatchObject({houseInstanceId: 'contact', visible: true, evented: true});
-    expect(floors(contactView!).map(({houseViewPart}) => houseViewPart)).toEqual(['bathroom', 'bathroom']);
+    expect(floors(contactView!).map(({houseViewPart}) => houseViewPart)).toEqual(['main', 'main']);
+    expect(getCanvasGroupObjects(contactView!).filter(({stroke}) => stroke === '#1c637d')).toHaveLength(3);
     expect(floors(updated!)).toHaveLength(4);
     expect(getCanvasGroupObjects(updated!).some((object) => object.isGroundLine)).toBe(true);
     expect(floorAnchor(updated!, selectedPart).x).toBeCloseTo(anchor.x, 1);
@@ -239,6 +253,7 @@ it.each([
   {dock: 'rear', viewType: 'back', side: 'right', version: 5, plantSide: null},
   {dock: 'left', viewType: 'side1', side: 'top', version: 5, plantSide: 'right'},
   {dock: 'right', viewType: 'side2', side: 'bottom', version: 5, plantSide: 'left'},
+  {dock: 'rear', viewType: 'back', side: 'right', version: 6, plantSide: 'left'},
 ] as const)('atualiza a vista unificada $side da versão $version sem deslocamento desnecessário (planta: $plantSide)', async ({dock, viewType, side, version, plantSide}) => {
   const canvas = new Canvas(document.createElement('canvas'), {width: 1000, height: 700});
   const houseDefinition = {...DEFAULT_RESILIENT_DEFINITION, bathroomDock: dock};
@@ -285,10 +300,9 @@ it.each([
     expect(await port.loadCanvasDocument(document)).toBe(true);
     expect(port.applyHouseDefinition?.(house)).toBeUndefined();
     const restored = toCanvasGroup(canvas.getObjects()[0])!;
-    expect(restored).toMatchObject({houseInstanceId: instanceId, scaleX: 1.25, scaleY: .9, angle: 17, resilientElevationGeometryVersion: 6});
-    const updatedPart = viewType === 'back' ? 'bathroom' : 'main';
-    expect(floor(restored).houseViewPart).toBe(updatedPart);
-    const expectedSpan = viewType === 'back' ? geometry.bathroom.depth : geometry.body.width;
+    expect(restored).toMatchObject({houseInstanceId: instanceId, scaleX: 1.25, scaleY: .9, angle: 17, resilientElevationGeometryVersion: 8});
+    expect(floor(restored).houseViewPart).toBe('main');
+    const expectedSpan = viewType === 'back' ? geometry.body.depth : geometry.body.width;
     expect(floor(restored).width).toBeCloseTo(expectedSpan * elevationScale);
     if (plantSide) {
       const adjacent = canvas.getObjects()[1].getBoundingRect();
@@ -303,16 +317,27 @@ it.each([
     }
     expect(floorCenter(restored).y).toBeCloseTo(anchor.y, 1);
     const supports = getCanvasGroupObjects(restored).filter(({isPilotiRect}) => isPilotiRect);
-    expect(supports).toHaveLength(viewType === 'back' ? 2 : 4);
-    expect(supports.every(({pilotiId}) => pilotiId?.startsWith(updatedPart === 'main' ? 'piloti_' : 'bathroom_'))).toBe(true);
+    expect(supports).toHaveLength(viewType === 'back' ? 3 : 4);
+    expect(supports.every(({pilotiId}) => pilotiId?.startsWith('piloti_'))).toBe(true);
     port.applyHouseDefinition?.(house);
     expect(canvas.getObjects()[0]).toBe(restored);
+    const reshaped = JSON.parse(JSON.stringify(port.exportCanvasDocument())) as HouseDrawingCanvasDocument;
+    const overlays = reshaped.objects[0].children!.filter(({style}) => style?.stroke === '#1c637d');
+    expect(overlays.map(({shape}) => shape)).toEqual(['polygon', 'rect', 'rect']);
+    expect(overlays.every(({style, metadata}) => JSON.stringify(style?.strokeDashArray) === '[6,4]'
+      && !metadata?.isPilotiRect && !metadata?.isHouseFoundation)).toBe(true);
+    expect(await port.loadCanvasDocument(reshaped)).toBe(true);
+    const reloaded = toCanvasGroup(canvas.getObjects()[0])!;
+    port.applyHouseDefinition?.(house);
+    expect(canvas.getObjects()[0]).toBe(reloaded);
+    expect(getCanvasGroupObjects(reloaded).filter(({stroke}) => stroke === '#1c637d'))
+      .toEqual(overlays.map(({shape}) => expect.objectContaining({type: shape, strokeDashArray: [6, 4]})));
   } finally {
     await canvas.dispose();
   }
 });
 
-it.each([undefined, 4])('atualiza uma elevação combinada salva na versão %s mantendo sua escala', async (version) => {
+it.each([undefined, 4, 7])('atualiza uma elevação combinada salva na versão %s mantendo sua escala', async (version) => {
   const canvas = new Canvas(document.createElement('canvas'), {width: 1000, height: 700});
   const houseDefinition = DEFAULT_RESILIENT_DEFINITION;
   const pilotis = Object.fromEntries(getResilientGeometry(houseDefinition).supports.map(({id}) => [id, DEFAULT_HOUSE_PILOTI]));
@@ -329,7 +354,7 @@ it.each([undefined, 4])('atualiza uma elevação combinada salva na versão %s m
   const roofBands = (group: CanvasGroup) => drawObjects(group)
     .filter((object) => !object.isGroundElement && object instanceof Polygon);
   roofBands(elevation).forEach((object) => object.set({fill: '#eee'}));
-  drawObjects(elevation).find(({fill}) => fill === HOUSE_2D_STYLE.bathroomElevationBackgroundColor)!.set({fill: '#ddd'});
+  drawObjects(elevation).find(({fill}) => fill === HOUSE_2D_STYLE.bathroomElevationBackgroundColor)!.set({fill: '#d4d4d4'});
   const floorAnchor = (group: CanvasGroup) => {
     const [left, right] = drawObjects(group).find((object) => object.isHouseFoundation)!.getCoords();
     return left.midPointFrom(right);
@@ -352,13 +377,13 @@ it.each([undefined, 4])('atualiza uma elevação combinada salva na versão %s m
     const rebuilt = toCanvasGroup(restoredElevation)!;
     expect(restoredPlant).toMatchObject({scaleX: 2, scaleY: 1.6});
     expect(restoredAnnotation).toMatchObject({text: 'Anotação', left: 10, top: 20});
-    expect(rebuilt).toMatchObject({houseInstanceId: 'combinada', scaleX: 1.25, scaleY: 0.9, angle: 12, resilientElevationGeometryVersion: 6});
+    expect(rebuilt).toMatchObject({houseInstanceId: 'combinada', scaleX: 1.25, scaleY: 0.9, angle: 12, resilientElevationGeometryVersion: 8});
     expect(rebuilt.houseViewPart).toBeUndefined();
     expect(bodyWidth(rebuilt)).toBeCloseTo(originalWidth);
     expect(floorAnchor(rebuilt).x).toBeCloseTo(originalAnchor.x, 1);
     expect(floorAnchor(rebuilt).y).toBeCloseTo(originalAnchor.y, 1);
     expect(roofBands(rebuilt).map(({fill}) => fill)).toEqual(['#B6D7EC', '#B6D7EC']);
-    expect(drawObjects(rebuilt).filter(({fill}) => fill === HOUSE_2D_STYLE.bathroomElevationBackgroundColor)).toHaveLength(1);
+    expect(drawObjects(rebuilt).filter(({fill}) => fill === '#d0d8db')).toHaveLength(1);
     expect(drawObjects(rebuilt).filter(({isHouseFoundation}) => isHouseFoundation)).toHaveLength(4);
 
     port.applyHouseDefinition?.(house);

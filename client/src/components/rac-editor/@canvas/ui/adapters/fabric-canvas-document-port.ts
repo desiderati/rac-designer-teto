@@ -1163,6 +1163,8 @@ function applySafe2DStyle(context: CanvasRenderingContext2D, element: HouseDrawi
   context.lineWidth = Math.max(0, readFiniteNumber(style?.strokeWidth, 1));
   context.lineCap = readStyleString(style, 'strokeLineCap', 'butt') as CanvasLineCap;
   context.lineJoin = readStyleString(style, 'strokeLineJoin', 'miter') as CanvasLineJoin;
+  const dash = style?.strokeDashArray;
+  context.setLineDash?.(Array.isArray(dash) ? dash.filter((item): item is number => typeof item === 'number' && item >= 0 && Number.isFinite(item)) : []);
   context.font = `${readStyleString(style, 'fontWeight', 'normal')} ${readFiniteNumber(style?.fontSize, 16)}px ${readStyleString(style, 'fontFamily', 'sans-serif')}`;
   context.textAlign = readStyleString(style, 'textAlign', 'left') as CanvasTextAlign;
   context.textBaseline = 'middle';

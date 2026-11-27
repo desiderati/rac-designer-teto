@@ -217,16 +217,18 @@ export function refreshHouseViewReferenceMarkersInViews(params: {
     for (const reference of references) {
       if (!reference.side) continue;
 
-      const footprint = reference.zones[0] === 'bathroom' ? bathroomBounds ?? bodySize
-        : reference.zones.length === 2 ? combinedBounds : bodySize;
-      // Centralizar a vista longa no corpo e deslocar o marcador para além do anexo nessa face.
-      const verticalBounds = reference.zones[0] === 'body' && reference.face === definition.bathroomDock
+      const footprint = reference.zones.length === 2 ? combinedBounds : bodySize;
+      // Centralizar a fachada no corpo e deslocar o marcador para além do anexo nessa face.
+      const atBathroomFace = reference.face === definition.bathroomDock;
+      const horizontalBounds = atBathroomFace && (reference.side === 'left' || reference.side === 'right')
+        ? combinedBounds : footprint;
+      const verticalBounds = atBathroomFace && (reference.side === 'top' || reference.side === 'bottom')
         ? combinedBounds : footprint;
       addObjectToGroup(
         group,
         createHousePlanReferenceMarker({
           label: reference.label,
-          left: footprint.centerX + getPlanMarkerLeft(reference.side, footprint.bodyWidth, scale),
+          left: horizontalBounds.centerX + getPlanMarkerLeft(reference.side, horizontalBounds.bodyWidth, scale),
           sequence: reference.sequence,
           side: reference.side,
           top: verticalBounds.centerY + getPlanMarkerTop(reference.side, verticalBounds.bodyHeight, scale),

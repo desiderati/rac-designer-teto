@@ -64,11 +64,12 @@ banheiro também contém os círculos de `BA1` a `BA4`, com espaço para o anel 
 
 A Resiliente admite uma planta conjunta e até quatro elevações. No menu **Casa TETO**, as opções
 **Lateral esquerda**, **Vista superior**, **Lateral direita** e **Vista inferior** seguem as bordas da
-planta conforme a orientação salva. A direção voltada para o anexo mostra apenas o banheiro nas
-vistas **Lateral esquerda** e **Lateral direita**. Quando essa direção é a **Vista superior** ou a
-**Vista inferior**, aparece apenas a fachada da casa. A direção oposta ao anexo mostra apenas a
-casa. Nas duas direções transversais, casa e banheiro aparecem lado a lado, em uma elevação com um
-único título. Um cinza ligeiramente mais escuro distingue as paredes do banheiro.
+planta conforme a orientação salva. Na direção voltada para o anexo, a fachada da casa aparece
+inteira nas quatro vistas. O contorno, o caimento do telhado e os dois pilotis do banheiro projetados
+nessa direção têm traço descontínuo e preenchimento azul translúcido. A passagem para o banheiro
+aparece em azul-claro. A direção oposta ao anexo mostra apenas a casa. Nas duas direções
+transversais, casa e banheiro aparecem lado a lado, em uma elevação com um único título. As paredes
+expostas do banheiro usam um azul acinzentado sólido equivalente ao da projeção sobre a fachada.
 Remover uma vista libera a vaga daquela direção.
 
 Na inserção pelo Canvas ou pela Análise de Campo, escolhem-se a posição do banheiro, um painel para
@@ -88,11 +89,10 @@ use `Redefinir Casa`.
 Cada elevação mostra o terreno pelos níveis dos pilotis visíveis, piso e viga em faixas separadas e a
 altura da cobertura na fachada observada. A planta tem uma referência por elevação inserida. Ao
 reabrir desenhos com as peças separadas, as vistas da mesma direção são reunidas na posição do piso
-da casa. Quando a elevação mostra apenas o banheiro, a posição do piso do anexo serve de referência.
-Se só houver uma vista anterior naquela direção, ela serve de referência para o desenho. Ao
-atualizar uma vista superior ou inferior, a fachada mais larga é afastada apenas se avançar sobre
-uma planta que antes estava ao lado. A edição dos pilotis continua separada entre o corpo da casa
-e o banheiro.
+da casa. Se só houver uma vista anterior naquela direção, seu piso serve de referência para o
+desenho. Ao atualizar uma vista que mostrava apenas o banheiro, a fachada mais larga é afastada
+apenas se avançar sobre uma planta que antes estava ao lado. A edição dos pilotis continua separada
+entre o corpo da casa e o banheiro.
 
 A exportação em PDF inclui as vistas desenhadas. Qualquer uma das quatro elevações atende à
 recomendação de incluir uma elevação na RAC.
