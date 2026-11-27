@@ -61,6 +61,11 @@ const bathroomWidth = 244;
 const bathroomDepth = 122;
 const legacyAdjustments: Adjustments = {front: 1, rear: 1};
 const oppositeFace: Record<ResilientFace, ResilientFace> = {front: 'rear', rear: 'front', left: 'right', right: 'left'};
+
+export function getResilientBathroomPilotiLongitudinalOffset(moduleLength = bathroomWidth): number {
+  return moduleLength * (67.5 / bathroomWidth);
+}
+
 export function isResilientShortFace(face: ResilientFace): face is 'front' | 'rear' {
   return face === 'front' || face === 'rear';
 }
@@ -243,8 +248,9 @@ export function getResilientGeometry(definition: ResilientDefinition): Resilient
     if (isShort) return {x: bathroom.x + (dock === 'front' ? -across : across), z: center + along};
     return {x: center + along, z: bathroom.z + (dock === 'left' ? -across : across)};
   }
+  const bathroomPilotiOffset = getResilientBathroomPilotiLongitudinalOffset();
   BATHROOM_PILOTI_IDS.forEach((id, i) => {
-    supports.push({id, ...modulePoint(i % 2 ? 67.5 : -67.5, i < 2 ? -46 : 46)});
+    supports.push({id, ...modulePoint(i % 2 ? bathroomPilotiOffset : -bathroomPilotiOffset, i < 2 ? -46 : 46)});
   });
   const fixture = (kind: 'sink' | 'toilet' | 'shower', along: number, across: number, length: number, breadth: number) => ({
     kind, ...modulePoint(along, across), width: isShort ? breadth : length, depth: isShort ? length : breadth,

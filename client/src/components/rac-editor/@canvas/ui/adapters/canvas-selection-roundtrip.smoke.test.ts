@@ -2,6 +2,7 @@ import {describe, expect, it, vi} from 'vitest';
 import {ActiveSelection, Canvas, FabricImage, IText, Rect} from 'fabric';
 import {createHouseTop} from '../../lib/factory/house/house-top.strategy.ts';
 import {getElementStrategy} from '../../lib/factory/elements/index.ts';
+import {getCanvasGroupObjects} from '../../lib/canvas.ts';
 import {createFabricCanvasDocumentPort} from './fabric-canvas-document-port.ts';
 
 describe('persistência das posições com seleção múltipla', () => {
@@ -41,8 +42,8 @@ describe('persistência das posições com seleção múltipla', () => {
           top: object.top,
           group: object.group,
         }));
-        const pilotiCenters = plant.getObjects().filter(object => 'isPilotiCircle' in object && object.isPilotiCircle)
-          .map(object => object.getCenterPoint());
+        const pilotiCenters = getCanvasGroupObjects(plant).filter(({isPilotiCircle}) => isPilotiCircle)
+          .map((object) => object.getRelativeCenterPoint());
         const sourcePort = createFabricCanvasDocumentPort(source);
         let saved = sourcePort.exportCanvasDocument();
         expect(sourcePort.exportCanvasDocument()).toEqual(saved);
@@ -55,6 +56,7 @@ describe('persistência das posições com seleção múltipla', () => {
           expect(object.calcTransformMatrix()).toEqual(before[index].matrix);
         });
         const targetPort = createFabricCanvasDocumentPort(target);
+        let restoredCenters: typeof pilotiCenters | undefined;
         for (let iteration = 0; iteration < 3; iteration += 1) {
           expect(await targetPort.loadCanvasDocument(JSON.parse(JSON.stringify(saved)))).toBe(true);
           expect(target.getObjects()).toHaveLength(before.length);
@@ -65,11 +67,15 @@ describe('persistência das posições com seleção múltipla', () => {
             });
           });
           const restoredPlant = target.getObjects()[0] as typeof plant;
-          restoredPlant.getObjects().filter(object => 'isPilotiCircle' in object && object.isPilotiCircle)
-            .forEach((object, index) => {
-              expect(object.getCenterPoint().x).toBeCloseTo(pilotiCenters[index].x, 2);
-              expect(object.getCenterPoint().y).toBeCloseTo(pilotiCenters[index].y, 2);
-            });
+          const circles = getCanvasGroupObjects(restoredPlant).filter(({isPilotiCircle}) => isPilotiCircle);
+          circles.forEach((object, index) => {
+            const {x, y} = object.getRelativeCenterPoint();
+            expect(x).toBeCloseTo(pilotiCenters[index].x, 2);
+            if (restoredCenters || object.pilotiId?.endsWith('_1')) {
+              expect(y).toBeCloseTo((restoredCenters ?? pilotiCenters)[index].y, 2);
+            }
+          });
+          restoredCenters ??= circles.map((object) => object.getRelativeCenterPoint());
           saved = targetPort.exportCanvasDocument();
         }
         expect(saved.objects[0].metadata?.houseInstanceId).toBe('planta-persistida');

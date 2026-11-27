@@ -86,7 +86,7 @@ describe('fabric-canvas-document-port.ts', () => {
         expect.objectContaining({editorObjectId: 'body'}),
         expect.objectContaining({editorObjectId: 'stair', ...stairGeometry}),
         expect.objectContaining({editorObjectId: 'door', left: 0, top: 80}),
-        expect.objectContaining({editorObjectId: 'piloti', top: expect.closeTo(62.83), radius: 9.92}),
+        expect.objectContaining({editorObjectId: 'piloti', top: expect.closeTo(63.58), radius: 9.92}),
         expect.objectContaining({editorObjectId: 'piloti-size', isPilotiText: true, text: '1,0'}),
         expect.objectContaining({editorObjectId: 'piloti-level', isPilotiNivelText: true, text: '0,20'}),
       ],

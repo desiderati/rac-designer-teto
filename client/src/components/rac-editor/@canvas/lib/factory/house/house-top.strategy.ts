@@ -14,7 +14,7 @@ import {formatPilotiHeight, getPilotiName} from '@/shared/types/piloti.ts';
 import {HOUSE_BASE_HEIGHT, HOUSE_BASE_WIDTH} from '@/shared/constants.ts';
 import {refreshTopSlopeIndicator} from '@/components/rac-editor/@canvas/lib/house-top-slope-indicator.ts';
 import {
-  containPlanPilotiCenter,
+  getPlanPilotiCenter,
   getPlanPilotiNameBackgroundColor,
   getPlanPilotiNameLabelPosition,
   getPlanPilotiValueLayout,
@@ -142,11 +142,10 @@ export function createHouseTop(canvas: FabricCanvas): CanvasGroup {
 
   const bounds = {left: -w / 2, top: -h / 2, width: w, height: h};
   const supports = [-1.5 * cD, -0.5 * cD, 0.5 * cD, 1.5 * cD].flatMap((x, col) =>
-    [-rD, 0, rD].map((y, row) => ({
-      id: `piloti_${col}_${row}`,
-      ...containPlanPilotiCenter({x, y}, rad, bounds),
-      labelAbove: row === 2,
-    })),
+    [-rD, 0, rD].map((y, row) => {
+      const id = `piloti_${col}_${row}`;
+      return {id, ...getPlanPilotiCenter({x, y}, rad, bounds, id), labelAbove: row === 2};
+    }),
   );
   houseObjects.push(...createHouseTopPilotis(supports, s, rad));
 

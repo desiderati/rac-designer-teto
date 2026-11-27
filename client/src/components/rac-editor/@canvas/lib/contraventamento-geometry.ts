@@ -1,4 +1,4 @@
-import {HOUSE_DEFAULTS} from '@/shared/config.ts';
+import {CONTRAVENTAMENTO, HOUSE_DEFAULTS} from '@/shared/config.ts';
 import {HOUSE_DIMENSIONS} from '@/shared/types/house-dimensions.ts';
 import {
   isContraventamentoHorizontalSide,
@@ -8,9 +8,39 @@ import type {
   ContraventamentoOrientation,
   ContraventamentoHorizontalSide,
   ContraventamentoHorizontalSidesOccupation,
+  ContraventamentoSide,
   ContraventamentoSidesOccupation,
   ContraventamentoVerticalSide,
 } from '@/shared/types/contraventamento.ts';
+
+const PLAN_BEAM_WIDTH = HOUSE_DIMENSIONS.contraventamento.topWidth + 1;
+
+/** Em coordenadas locais do grupo, com origem do retângulo à esquerda e no topo. */
+export function getPlanContraventamentoGeometry(
+  side: ContraventamentoSide,
+  supports: readonly {x: number; y: number; radiusX: number; radiusY: number}[],
+  strokeWidth: number = CONTRAVENTAMENTO.strokeWidth,
+): {left: number; top: number; width: number; height: number} | null {
+  const vertical = isContraventamentoVerticalSide(side);
+  const nearSide = side === 'left' || side === 'top';
+  const along = supports.map(({x, y}) => vertical ? y : x);
+  const start = Math.min(...along);
+  const span = Math.max(...along) - start;
+  if (!(span > 0)) return null;
+
+  // Os eixos dos traços se tocam. Isso evita uma fresta quando o grupo é redimensionado
+  // e o Fabric mantém a espessura dos traços independente da escala do grupo.
+  const edges = supports.map(({x, y, radiusX, radiusY}) => {
+    const center = vertical ? x : y;
+    const radius = vertical ? radiusX : radiusY;
+    return nearSide ? center - radius : center + radius;
+  });
+  const across = (nearSide ? Math.min(...edges) - PLAN_BEAM_WIDTH : Math.max(...edges)) - strokeWidth / 2;
+  const anchor = start - strokeWidth / 2;
+  return vertical
+    ? {left: across, top: anchor, width: PLAN_BEAM_WIDTH, height: span}
+    : {left: anchor, top: across, width: span, height: PLAN_BEAM_WIDTH};
+}
 
 export const CONTRAVENTAMENTO_COLUMN_SPACING =
   HOUSE_DIMENSIONS.piloti.columnSpacing * HOUSE_DEFAULTS.viewScale;

@@ -8,7 +8,7 @@ import {
 import {getBathroomPilotiPlanLabelAbove, getResilientBathroomPlanLabels, getResilientPanelPoint, getResilientPlanSide, isResilientShortFace, orientResilientPlanPoint} from '@/shared/lib/resilient-plan.ts';
 import {formatNivel, formatPilotiHeight, getAllPilotiIds, getPilotiName} from '@/shared/types/piloti.ts';
 import {calculateRenderedDoorGeometryForTopMarker, calculateTopDoorPlacement, offsetTopDoorMarkerFromPilotis, resolveTopDoorMarkerSide} from '@/shared/lib/house-door-geometry.ts';
-import {getPlanPilotiNameBackgroundColor, getPlanPilotiNameLabelPosition, getPlanPilotiValueLayout, PLAN_PILOTI_RADIUS_FACTOR} from '@/components/rac-editor/@canvas/lib/piloti-plan-label.ts';
+import {getPlanPilotiCenter, getPlanPilotiNameBackgroundColor, getPlanPilotiNameLabelPosition, getPlanPilotiValueLayout, PLAN_PILOTI_RADIUS_FACTOR} from '@/components/rac-editor/@canvas/lib/piloti-plan-label.ts';
 
 /** Esquema de consulta da configuração salva. */
 export function HousePlanMiniature({pilotis, house}: {
@@ -28,7 +28,7 @@ export function HousePlanMiniature({pilotis, house}: {
 
   const bodyWidth = 256, bodyHeight = 146;
   const circleRadius = 12 * PLAN_PILOTI_RADIUS_FACTOR;
-  const inset = circleRadius + 1;
+  const bounds = {left: 12, top: 12, width: bodyWidth, height: bodyHeight};
   const doorMarkerSide = house ? resolveTopDoorMarkerSide(house) : null;
   const doorGeometry = calculateRenderedDoorGeometryForTopMarker({doorMarkerSide, bodyWidth, bodyHeight});
   const door = calculateTopDoorPlacement({doorMarkerSide, ...doorGeometry, bodyWidth, bodyHeight});
@@ -37,7 +37,8 @@ export function HousePlanMiniature({pilotis, house}: {
     const piloti = pilotis[id];
     if (!piloti || piloti.height <= 0) return [];
     const [, column, row] = id.split('_').map(Number);
-    return [{id, piloti, x: 30 + column * (220 / 3), y: 12 + inset + row * (bodyHeight / 2 - inset), radius: circleRadius + .5}];
+    const center = {x: 30 + column * (220 / 3), y: 12 + row * bodyHeight / 2};
+    return [{id, piloti, ...getPlanPilotiCenter(center, circleRadius, bounds, id, 1, 1), radius: circleRadius + .5}];
   });
   const vertical = doorMarkerSide === 'left' || doorMarkerSide === 'right';
   const markerWidth = (vertical ? 14 : doorGeometry.doorWidth) + 1;

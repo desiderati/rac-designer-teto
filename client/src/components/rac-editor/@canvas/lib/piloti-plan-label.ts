@@ -1,6 +1,7 @@
 import {HOUSE_2D_STYLE, HOUSE_DEFAULTS, PILOTI_MASTER_STYLE, PILOTI_STYLE} from '@/shared/config.ts';
 import {getBathroomPilotiPlanLabel} from '@/shared/lib/resilient-plan.ts';
 import {formatNivel} from '@/shared/types/piloti.ts';
+import {getResilientBathroomPilotiLongitudinalOffset} from '@/shared/types/resilient-house.ts';
 import type {CanvasObject} from './canvas.ts';
 
 const NAME_LABEL_GAP_RATIO = .3;
@@ -15,19 +16,34 @@ export function getPlanPilotiValueLayout(radius: number) {
   };
 }
 
-export function containPlanPilotiCenter(
+export function getPlanPilotiCenter(
   center: {x: number; y: number},
   radius: number,
   bounds: {left: number; top: number; width: number; height: number},
-  strokeWidth: number = PILOTI_STYLE.selectedStrokeWidthTopView,
+  pilotiId: string,
+  strokeWidth: number = PILOTI_STYLE.strokeWidthTopView,
+  outlineStrokeWidth: number = HOUSE_2D_STYLE.outlineStrokeWidth,
+  strokeScale = {x: 1, y: 1},
 ): {x: number; y: number} {
-  const inset = radius + (strokeWidth + HOUSE_2D_STYLE.outlineStrokeWidth) / 2;
-  const halfWidth = Math.max(0, bounds.width / 2 - inset);
-  const halfHeight = Math.max(0, bounds.height / 2 - inset);
-  const x = bounds.left + bounds.width / 2, y = bounds.top + bounds.height / 2;
+  const {left, top, width, height} = bounds;
+  const x = left + width / 2, y = top + height / 2;
+  const halfStroke = (strokeWidth + outlineStrokeWidth) / 2;
+  const halfWidth = Math.max(0, width / 2 - radius - halfStroke / strokeScale.x);
+  const halfHeight = Math.max(0, height / 2 - radius - halfStroke / strokeScale.y);
+  const anchoredCenter = {...center};
+  if (getBathroomPilotiPlanLabel(pilotiId)) {
+    // O eixo curto tangencia as paredes. O eixo longo conserva o balanço nas pontas.
+    const lateral = width < height;
+    const longitudinalOffset = getResilientBathroomPilotiLongitudinalOffset(lateral ? height : width);
+    const offsetX = lateral ? halfWidth : longitudinalOffset;
+    const offsetY = lateral ? longitudinalOffset : halfHeight;
+    anchoredCenter.x = x + (center.x < x ? -offsetX : offsetX);
+    anchoredCenter.y = y + (center.y < y ? -offsetY : offsetY);
+  } else if (pilotiId.endsWith('_0')) anchoredCenter.y = y - halfHeight;
+  else if (pilotiId.endsWith('_2')) anchoredCenter.y = y + halfHeight;
   return {
-    x: Math.max(x - halfWidth, Math.min(center.x, x + halfWidth)),
-    y: Math.max(y - halfHeight, Math.min(center.y, y + halfHeight)),
+    x: Math.max(x - halfWidth, Math.min(anchoredCenter.x, x + halfWidth)),
+    y: Math.max(y - halfHeight, Math.min(anchoredCenter.y, y + halfHeight)),
   };
 }
 

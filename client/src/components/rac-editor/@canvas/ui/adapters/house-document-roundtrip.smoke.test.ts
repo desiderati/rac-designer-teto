@@ -7,7 +7,7 @@ import {createFabricCanvasDocumentPort} from './fabric-canvas-document-port.ts';
 import {EditorHouseVisualRuntime} from '@/components/rac-editor/lib/editor-house-visual-runtime.ts';
 import {createHouse3DProjectionFromCanvasHouse} from '@/components/rac-editor/@canvas/lib/house-3d-projection.ts';
 import {normalizeHouseDrawingViewer3D, type HouseDrawingCanvasDocument} from '@/shared/types/house-drawing-document.ts';
-import {HOUSE_2D_STYLE, PILOTI_CORNER_IDS, PILOTI_MASTER_STYLE} from '@/shared/config.ts';
+import {HOUSE_2D_STYLE, PILOTI_CORNER_IDS, PILOTI_MASTER_STYLE, PILOTI_STYLE} from '@/shared/config.ts';
 import {getPlanPilotiValueLayout, PLAN_PILOTI_RADIUS_FACTOR} from '../../lib/piloti-plan-label.ts';
 import type {HouseState} from '@/shared/types/house.ts';
 import {DEFAULT_RESILIENT_DEFINITION, getResilientGeometry} from '@/shared/types/resilient-house.ts';
@@ -26,7 +26,8 @@ it('restaura os IDs e níveis acima do contraventamento ao carregar somente o do
     const children = saved.objects[0].children!;
     children.push({
       id: 'brace', kind: 'rect', shape: 'rect', geometry: {left: -100, top: 0, width: 4, height: 90},
-      metadata: {isContraventamento: true},
+      metadata: {isContraventamento: true, contraventamentoId: 'viga-direita', contraventamentoSide: 'right',
+        contraventamentoOrientation: 'vertical', contraventamentoCol: 3, contraventamentoStartRow: 0, contraventamentoEndRow: 2},
     });
     const legacyCornerRadii = new Map<string, number>();
     const intermediateId = 'piloti_1_0';
@@ -35,6 +36,10 @@ it('restaura os IDs e níveis acima do contraventamento ao carregar somente o do
       const id = child.metadata?.pilotiId;
       if (typeof id !== 'string') continue;
       if (child.metadata?.isPilotiCircle && id === intermediateId) child.metadata.pilotiNivel = .82;
+      if (child.metadata?.isPilotiCircle && typeof child.geometry?.top === 'number') {
+        if (id.endsWith('_0')) child.geometry.top += 3;
+        if (id.endsWith('_2')) child.geometry.top -= 3;
+      }
       if (!PILOTI_CORNER_IDS.includes(id)) continue;
       if (child.metadata?.isPilotiCircle && child.geometry?.radius) {
         const radius = child.geometry.radius / PLAN_PILOTI_RADIUS_FACTOR;
@@ -58,6 +63,18 @@ it('restaura os IDs e níveis acima do contraventamento ao carregar somente o do
     const objects = getCanvasGroupObjects(restored);
     const braceIndex = objects.findIndex((object) => object.isContraventamento);
     expect(braceIndex).toBeGreaterThanOrEqual(0);
+    const brace = objects[braceIndex];
+    expect(brace).toMatchObject({contraventamentoId: 'viga-direita', contraventamentoSide: 'right'});
+    const bodyCenter = body(restored).getRelativeCenterPoint();
+    const paintedInset = (PILOTI_STYLE.strokeWidthTopView + HOUSE_2D_STYLE.outlineStrokeWidth) / 2;
+    for (const circle of objects.filter((object) => object.isPilotiCircle && object.pilotiId?.startsWith('piloti_3_'))) {
+      expect(brace.left + brace.strokeWidth / 2).toBeCloseTo(circle.left + Number(circle.radius));
+    }
+    for (const circle of objects.filter((object) => object.isPilotiCircle && object.pilotiId?.match(/_[02]$/))) {
+      const direction = circle.pilotiId!.endsWith('_0') ? -1 : 1;
+      expect(direction * (circle.top - bodyCenter.y) + Number(circle.radius) + paintedInset / restored.scaleY)
+        .toBeCloseTo(body(restored).height / 2);
+    }
     const names = objects.filter(({isPilotiNameLabel}) => isPilotiNameLabel);
     expect(names).toHaveLength(12);
     for (const name of names) {
@@ -85,7 +102,11 @@ it('restaura os IDs e níveis acima do contraventamento ao carregar somente o do
       .map(({pilotiId, radius}) => [pilotiId, radius]);
     const reSerialized = port.exportCanvasDocument()!;
     expect(await port.loadCanvasDocument(reSerialized)).toBe(true);
-    expect(radiusById(toCanvasGroup(canvas.getObjects()[0])!)).toEqual(radiusById(restored));
+    const again = toCanvasGroup(canvas.getObjects()[0])!;
+    expect(radiusById(again)).toEqual(radiusById(restored));
+    const restoredBrace = getCanvasGroupObjects(again).find((object) => object.isContraventamento)!;
+    expect(restoredBrace.left).toBeCloseTo(brace.left);
+    expect(restoredBrace.width).toBeCloseTo(brace.width);
   } finally {
     await canvas.dispose();
   }
@@ -371,11 +392,32 @@ it.each([undefined, 4, 7])('atualiza uma elevação combinada salva na versão %
   const port = createFabricCanvasDocumentPort(canvas);
   try {
     const saved = JSON.parse(JSON.stringify(port.exportCanvasDocument())) as HouseDrawingCanvasDocument;
+    const bathroomFootprint = saved.objects[0].children!.find(({metadata}) => metadata?.isResilientBathroomFootprint)!;
+    for (const circle of saved.objects[0].children!.filter(({metadata}) => metadata?.isPilotiCircle
+      && typeof metadata.pilotiId === 'string' && metadata.pilotiId.startsWith('bathroom_'))) {
+      // Simula a versão que encostava os pilotis também nas extremidades do banheiro.
+      const center = bathroomFootprint.geometry!.top!;
+      circle.geometry!.top = center + Math.sign(circle.geometry!.top! - center) * 50;
+    }
     expect(await port.loadCanvasDocument(saved)).toBe(true);
     port.applyHouseDefinition?.(house);
     const [restoredPlant, restoredElevation, restoredAnnotation] = canvas.getObjects();
     const rebuilt = toCanvasGroup(restoredElevation)!;
     expect(restoredPlant).toMatchObject({scaleX: 2, scaleY: 1.6});
+    const plantObjects = drawObjects(toCanvasGroup(restoredPlant)!);
+    const footprint = plantObjects.find(({isResilientBathroomFootprint}) => isResilientBathroomFootprint)!;
+    const topPiloti = plantObjects.find(({isPilotiCircle, pilotiId}) => isPilotiCircle && pilotiId === 'piloti_0_0')!;
+    const topOutline = plantObjects.find(({isHouseBody}) => isHouseBody)!;
+    const halfStroke = (PILOTI_STYLE.strokeWidthTopView + HOUSE_2D_STYLE.outlineStrokeWidth) / 2;
+    const topGap = topPiloti.top - topOutline.top + topOutline.height / 2 - Number(topPiloti.radius);
+    expect(topGap * restoredPlant.scaleY).toBeCloseTo(halfStroke);
+    expect(topPiloti.strokeUniform).toBe(true);
+    expect(plantObjects.filter(({isHouseBorderEdge}) => isHouseBorderEdge).every(({strokeUniform}) => strokeUniform)).toBe(true);
+    for (const circle of plantObjects.filter(({isPilotiCircle, pilotiId}) => isPilotiCircle && pilotiId?.startsWith('bathroom_'))) {
+      expect(Math.abs(circle.top - footprint.top)).toBeCloseTo(33.75);
+      const sideGap = footprint.width / 2 - Math.abs(circle.left - footprint.left) - Number(circle.radius);
+      expect(sideGap * restoredPlant.scaleX).toBeCloseTo(halfStroke);
+    }
     expect(restoredAnnotation).toMatchObject({text: 'Anotação', left: 10, top: 20});
     expect(rebuilt).toMatchObject({houseInstanceId: 'combinada', scaleX: 1.25, scaleY: 0.9, angle: 12, resilientElevationGeometryVersion: 8});
     expect(rebuilt.houseViewPart).toBeUndefined();

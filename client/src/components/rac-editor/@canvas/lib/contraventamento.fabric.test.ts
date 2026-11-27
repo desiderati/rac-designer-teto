@@ -7,7 +7,7 @@ import {addContraventamentoBeam, addHorizontalContraventamentoBeam, removeContra
 import {getCanvasGroupObjects, toCanvasGroup} from './canvas.ts';
 import {HOUSE_DIMENSIONS} from '@/shared/types/house-dimensions.ts';
 
-const beamWidth = HOUSE_DIMENSIONS.contraventamento.topWidth;
+const beamWidth = HOUSE_DIMENSIONS.contraventamento.topWidth + 1;
 
 describe('contraventamento em planta existente com layout Fabric', () => {
   it.each(['tipo3', 'tipo6'] as const)('%s mantém vigas tangentes aos pilotis após anotações e reinserção', (houseType) => {
@@ -33,8 +33,9 @@ describe('contraventamento em planta existente com layout Fabric', () => {
         const radius = Number(first.radius);
         const id = addContraventamentoBeam(top, {col, row: 0}, {col, row: 2}, {side});
         const beam = objects().find(o => o.contraventamentoId === id)!;
-        expect(beam.left).toBeCloseTo(start.x + (side === 'right' ? radius : -radius - beamWidth), 6);
-        expect(beam.top).toBeCloseTo(start.y, 6);
+        expect(beam.left + beam.strokeWidth / 2).toBeCloseTo(start.x + (side === 'right' ? radius : -radius - beamWidth), 6);
+        expect(beam.width).toBe(beamWidth);
+        expect(beam.top + beam.strokeWidth / 2).toBeCloseTo(start.y, 6);
         expect(beam.height).toBeCloseTo(end.y - start.y, 6);
       }
       for (const row of [0, 2]) for (const side of ['top', 'bottom'] as const) {
@@ -43,13 +44,33 @@ describe('contraventamento em planta existente com layout Fabric', () => {
         const radius = Number(first.radius);
         const id = addHorizontalContraventamentoBeam(top, {col: 0, row}, {col: 3, row}, {side});
         const beam = objects().find(o => o.contraventamentoId === id)!;
-        expect(beam.left).toBeCloseTo(start.x, 6);
-        expect(beam.top).toBeCloseTo(start.y + (side === 'bottom' ? radius : -radius - beamWidth), 6);
+        expect(beam.left + beam.strokeWidth / 2).toBeCloseTo(start.x, 6);
+        expect(beam.top + beam.strokeWidth / 2).toBeCloseTo(start.y + (side === 'bottom' ? radius : -radius - beamWidth), 6);
+        expect(beam.height).toBe(beamWidth);
         expect(beam.width).toBeCloseTo(end.x - start.x, 6);
       }
       expect(body.getCenterPoint().x).toBeCloseTo(sceneCenter.x, 6);
       expect(body.getCenterPoint().y).toBeCloseTo(sceneCenter.y, 6);
       expect(removeContraventamentosFromTopView(top)).toBe(8);
     }
+  });
+
+  it('usa os pilotis intermediários para posicionar os traços nos dois eixos', () => {
+    const top = createHouseTop({width: 1400, height: 1000} as Canvas);
+    const objects = () => getCanvasGroupObjects(top);
+    const middle = objects().find(object => object.isPilotiCircle && object.pilotiId === 'piloti_1_1')!;
+    middle.set({radius: Number(middle.radius) + 3, strokeWidth: 2});
+    const {x, y} = middle.getRelativeCenterPoint();
+    const radius = Number(middle.radius);
+
+    const verticalId = addContraventamentoBeam(top, {col: 1, row: 2}, {col: 1, row: 0}, {side: 'right'});
+    const horizontalId = addHorizontalContraventamentoBeam(top, {col: 3, row: 1}, {col: 0, row: 1}, {side: 'top'});
+    const vertical = objects().find(object => object.contraventamentoId === verticalId)!;
+    const horizontal = objects().find(object => object.contraventamentoId === horizontalId)!;
+
+    expect(vertical.left + vertical.strokeWidth / 2).toBeCloseTo(x + radius, 6);
+    expect(horizontal.top + horizontal.height + horizontal.strokeWidth / 2).toBeCloseTo(y - radius, 6);
+    expect(objects().indexOf(vertical)).toBeLessThan(objects().indexOf(middle));
+    expect(objects().indexOf(horizontal)).toBeLessThan(objects().indexOf(middle));
   });
 });

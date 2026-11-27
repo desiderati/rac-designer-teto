@@ -1,10 +1,10 @@
 import {describe, expect, it} from 'vitest';
-import {Canvas} from 'fabric';
+import {Canvas, Point, util} from 'fabric';
 import {HouseAggregate} from '@/domain/house/house.aggregate.ts';
 import {DEFAULT_HOUSE_PILOTI, type House3DFace, type HouseSide, type HouseTypeExcludeNull, type HouseViewType} from '@/shared/types/house.ts';
 import {getAllPilotiIds} from '@/shared/types/piloti.ts';
 import type {HouseDrawingDocument} from '@/shared/types/house-drawing-document.ts';
-import {APP_SETTINGS_DEFAULTS} from '@/shared/config.ts';
+import {APP_SETTINGS_DEFAULTS, HOUSE_2D_STYLE, PILOTI_STYLE} from '@/shared/config.ts';
 import {EditorHouseVisualRuntime} from '@/components/rac-editor/lib/editor-house-visual-runtime.ts';
 import type {House3DProjection} from '@/components/rac-editor/ports/House3DProjectionPort.ts';
 import {buildHouse3DViewerModel} from '@/components/rac-editor/@viewer-3d/hooks/useHouse3DViewerModel.ts';
@@ -106,7 +106,16 @@ describe('orientação durante o ciclo planta → elevações → documento → 
       const initialLongitudinal = horizontal
         ? initialDoor.left - initialBody.getRelativeCenterPoint().x
         : initialDoor.top - initialBody.getRelativeCenterPoint().y;
-      const pilotiCenters = initialObjects.filter(object => object.isPilotiCircle).map(object => object.getCenterPoint());
+      const initialPilotis = initialObjects.filter(object => object.isPilotiCircle);
+      const pilotiCenters = initialPilotis.map(object => object.getCenterPoint());
+      const {y: bodyY} = initialBody.getRelativeCenterPoint();
+      const halfStroke = (HOUSE_2D_STYLE.outlineStrokeWidth + PILOTI_STYLE.strokeWidthTopView) / 2;
+      const restoredPilotiCenters = initialPilotis.map((piloti) => {
+        if (piloti.pilotiId?.endsWith('_1')) return piloti.getCenterPoint();
+        const direction = piloti.pilotiId?.endsWith('_0') ? -1 : 1;
+        const y = bodyY + direction * (initialBody.height / 2 - Number(piloti.radius) - halfStroke / initialTop.scaleY);
+        return util.transformPoint(new Point(piloti.getRelativeCenterPoint().x, y), initialTop.calcTransformMatrix());
+      });
       expect(pilotiCenters).toHaveLength(12);
       const originalPreAssignment = {...aggregate.toState().preAssignedSides};
 
@@ -139,9 +148,10 @@ describe('orientação durante o ciclo planta → elevações → documento → 
         expect(body.getCenterPoint().y, label).toBeCloseTo(bodySceneCenter.y, 2);
         const pilotis = objects.filter(object => object.isPilotiCircle);
         expect(pilotis, label).toHaveLength(12);
+        const centers = house.views.top[0].group === initialTop ? pilotiCenters : restoredPilotiCenters;
         pilotis.forEach((piloti, index) => {
-          expect(piloti.getCenterPoint().x, label).toBeCloseTo(pilotiCenters[index].x, 2);
-          expect(piloti.getCenterPoint().y, label).toBeCloseTo(pilotiCenters[index].y, 2);
+          expect(piloti.getCenterPoint().x, label).toBeCloseTo(centers[index].x, 2);
+          expect(piloti.getCenterPoint().y, label).toBeCloseTo(centers[index].y, 2);
         });
         const expectedSides = Object.entries(house.sideMappings).filter(([, view]) => view).map(([mappedSide]) => mappedSide);
         const markers = objects.filter(object => object.isHouseViewReferenceMarker);

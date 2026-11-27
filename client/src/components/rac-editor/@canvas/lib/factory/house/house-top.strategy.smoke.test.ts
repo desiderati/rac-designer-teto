@@ -91,6 +91,34 @@ describe('house-top.strategy.ts', () => {
     },
   ];
 
+  it.each(floorPlans)('encosta as linhas A e C na borda da planta $model e da prévia sem deslocar a seleção', ({create}) => {
+    const geometry = (group: ReturnType<typeof create>) => {
+      const objects = group.getCanvasObjects();
+      const footprint = objects.find(({isHouseBody}) => isHouseBody)!;
+      const centerY = footprint.getRelativeCenterPoint().y;
+      return objects.filter(({isPilotiCircle, pilotiId}) => isPilotiCircle && pilotiId?.startsWith('piloti_'))
+        .map((circle) => ({
+          id: circle.pilotiId!, radius: Number(circle.radius), strokeWidth: circle.strokeWidth,
+          y: circle.getRelativeCenterPoint().y - centerY, halfHeight: footprint.height / 2,
+        }));
+    };
+    const plan = create();
+    const preview = create();
+    const selectedPreview = create();
+    styleFieldAnalysisPilotis(preview);
+    styleFieldAnalysisPilotis(selectedPreview, 'piloti_0_0');
+    for (const group of [plan, preview]) {
+      for (const {id, radius, strokeWidth, y, halfHeight} of geometry(group)) {
+        const inset = radius + (strokeWidth + HOUSE_2D_STYLE.outlineStrokeWidth) / 2;
+        expect(y).toBeCloseTo(id.endsWith('_0') ? -halfHeight + inset : id.endsWith('_2') ? halfHeight - inset : 0);
+      }
+    }
+    expect(geometry(selectedPreview).map(({y}) => y)).toEqual(geometry(preview).map(({y}) => y));
+    const selected = geometry(selectedPreview).find(({id}) => id === 'piloti_0_0')!;
+    expect(Math.abs(selected.y) + selected.radius + selected.strokeWidth / 2)
+      .toBeLessThanOrEqual(selected.halfHeight + HOUSE_2D_STYLE.outlineStrokeWidth / 2);
+  });
+
   it.each(floorPlans)('posiciona altura e nível dentro de todos os pilotis da planta $model', ({create}) => {
     const group = create();
     const assertPlacement = (expectedNivel: string) => {

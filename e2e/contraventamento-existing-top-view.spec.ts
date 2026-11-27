@@ -49,17 +49,19 @@ test('insere contraventamentos tangentes na planta existente após inserir a fro
     const radius = circle.width * circle.scaleX / 2;
     return objects.filter(o => o.isContraventamento).map(o => ({
       side: o.contraventamentoSide, left: o.left, top: o.top, width: o.width, height: o.height,
-      centerX: center.x, centerY: center.y, radius,
+      centerX: center.x, centerY: center.y, radius, halfStroke: o.strokeWidth / 2,
     }));
   });
   expect(geometry).toHaveLength(3);
   for (const beam of geometry) {
+    const x = beam.left + beam.halfStroke;
+    const y = beam.top + beam.halfStroke;
     if (beam.side === 'left' || beam.side === 'right') {
-      expect(beam.top).toBeCloseTo(beam.centerY, 5);
-      expect(beam.left).toBeCloseTo(beam.centerX + (beam.side === 'right' ? beam.radius : -beam.radius - beam.width), 5);
+      expect(y).toBeCloseTo(beam.centerY, 5);
+      expect(x).toBeCloseTo(beam.centerX + (beam.side === 'right' ? beam.radius : -beam.radius - beam.width), 5);
     } else {
-      expect(beam.left).toBeCloseTo(beam.centerX, 5);
-      expect(beam.top).toBeCloseTo(beam.centerY + beam.radius, 5);
+      expect(x).toBeCloseTo(beam.centerX, 5);
+      expect(y).toBeCloseTo(beam.centerY + beam.radius, 5);
     }
   }
   mkdirSync(evidence, {recursive: true});

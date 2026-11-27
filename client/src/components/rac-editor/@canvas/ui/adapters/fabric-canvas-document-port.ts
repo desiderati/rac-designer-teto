@@ -1,8 +1,9 @@
 import {Canvas as FabricCanvas, FabricImage, FabricObject, util} from 'fabric';
 import {isCanvasGroup} from '../../lib/canvas.ts';
 import {applyCurrentHouseDataToGroups} from '../../lib/house-visual-runtime.ts';
+import {getPlanContraventamentoGeometry} from '../../lib/contraventamento-geometry.ts';
 import {
-  containPlanPilotiCenter,
+  getPlanPilotiCenter,
   getPlanPilotiNameBackgroundColor,
   getPlanPilotiNameLabelPosition,
   getPlanPilotiValueLayout,
@@ -29,6 +30,7 @@ import type {CanvasDocumentPort, CanvasImageExportOptions} from '@/components/ra
 import {
   CANVAS_HEIGHT,
   CANVAS_WIDTH,
+  CONTRAVENTAMENTO_STROKE_WIDTH,
 } from '@/shared/constants.ts';
 import {
   CANVAS_STYLE,
@@ -509,7 +511,8 @@ function getPlanPilotiCircles(children: HouseDrawingElementDocument[]) {
     const centerY = geometry.top + (style?.originY === 'center' ? 0 : style?.originY === 'bottom' ? -radiusY : radiusY);
     const scale = Math.max(Math.abs(geometry.scaleX ?? 1), Math.abs(geometry.scaleY ?? 1));
     const stroke = readFiniteNumber(style?.strokeWidth) * (style?.strokeUniform === true ? 1 : scale);
-    return [{id: metadata.pilotiId, x: centerX, z: centerY, radius: radiusY, paintedRadius: Math.max(radiusX, radiusY) + stroke / 2, element, stroke, baseRadius: radius}];
+    return [{id: metadata.pilotiId, x: centerX, z: centerY, radiusX, radius: radiusY,
+      paintedRadius: Math.max(radiusX, radiusY) + stroke / 2, element, baseRadius: radius}];
   });
 }
 
@@ -575,7 +578,37 @@ function isPlanDocument({kind, metadata}: HouseDrawingElementDocument): boolean 
   return kind === 'house' && (metadata?.houseViewType === 'top' || metadata?.houseView === 'top');
 }
 
-function resolvePlanChildren(document: HouseDrawingElementDocument): HouseDrawingElementDocument[] | undefined {
+function positionPlanBrace(element: HouseDrawingElementDocument, circles: ReturnType<typeof getPlanPilotiCircles>) {
+  const {metadata, shape, style} = element;
+  if (metadata?.isContraventamento !== true || shape !== 'rect') return element;
+  const side = metadata.contraventamentoSide;
+  if (side !== 'left' && side !== 'right' && side !== 'top' && side !== 'bottom') return element;
+
+  const vertical = side === 'left' || side === 'right';
+  const axisIndex = vertical ? metadata.contraventamentoCol : metadata.contraventamentoRow;
+  const start = vertical ? metadata.contraventamentoStartRow : metadata.contraventamentoStartCol;
+  const end = vertical ? metadata.contraventamentoEndRow : metadata.contraventamentoEndCol;
+  if (typeof axisIndex !== 'number' || typeof start !== 'number' || typeof end !== 'number') return element;
+
+  const supports = circles.filter(({id, radius}) => {
+    const match = /^piloti_(\d)_(\d)$/.exec(id);
+    if (!match || radius <= 0) return false;
+    const axis = Number(match[vertical ? 1 : 2]);
+    const index = Number(match[vertical ? 2 : 1]);
+    return axis === axisIndex && index >= Math.min(start, end) && index <= Math.max(start, end);
+  }).map(({x, z, radiusX, radius}) => ({
+    x, y: z, radiusX, radiusY: radius,
+  }));
+  const strokeWidth = CONTRAVENTAMENTO_STROKE_WIDTH;
+  const geometry = getPlanContraventamentoGeometry(side, supports, strokeWidth);
+  if (!geometry) return element;
+  return {
+    ...element, geometry: {...element.geometry, ...geometry, scaleX: 1, scaleY: 1},
+    style: {...style, strokeWidth, strokeUniform: true, originX: 'left', originY: 'top'},
+  };
+}
+
+function resolvePlanChildren(document: HouseDrawingElementDocument, scaleStrokes = false): HouseDrawingElementDocument[] | undefined {
   const {children} = document;
   if (!children || !isPlanDocument(document)) {
     return children;
@@ -593,20 +626,29 @@ function resolvePlanChildren(document: HouseDrawingElementDocument): HouseDrawin
     && storedCircles.some(({id}) => getBathroomPilotiPlanLabel(id) !== undefined)
     ? second : undefined;
   const bathroom = getPlanRect(children.find(({metadata}) => metadata?.isResilientBathroomFootprint === true) ?? legacyBathroomFootprint);
+  const {scaleX = 1, scaleY = 1, skewX = 0, skewY = 0} = document.geometry ?? {};
+  // Distância perpendicular em cada eixo em relação à espessura fixa do traço no Canvas.
+  const [a, b, c, d] = util.composeMatrix({scaleX, scaleY, skewX, skewY});
+  const determinant = Math.abs(a * d - b * c);
+  const strokeScale = scaleStrokes || !determinant ? undefined : {
+    x: determinant / Math.hypot(c, d), y: determinant / Math.hypot(a, b),
+  };
   const migratedCircles = new Map(storedCircles.map((circle) => {
-    const {id, element, baseRadius, stroke} = circle;
-    if (/^-?\d+,\d{2}$/.test(levelsById.get(id)?.text ?? '') || baseRadius <= 0) return [element, element];
+    const {id, element, baseRadius} = circle;
+    if (baseRadius <= 0) return [element, element];
 
-    const radius = baseRadius * PLAN_PILOTI_RADIUS_FACTOR;
-    const visualRadius = (circle.paintedRadius - stroke / 2) * PLAN_PILOTI_RADIUS_FACTOR;
+    const hasInlineLevel = /^-?\d+,\d{2}$/.test(levelsById.get(id)?.text ?? '');
+    const growth = hasInlineLevel ? 1 : PLAN_PILOTI_RADIUS_FACTOR;
+    const radius = baseRadius * growth;
+    const visualRadius = Math.max(circle.radiusX, circle.radius) * growth;
     const bounds = getBathroomPilotiPlanLabel(id) ? bathroom : body;
     const center = {x: circle.x, y: circle.z};
-    const {x, y} = bounds ? containPlanPilotiCenter(center, visualRadius, {
+    const {x, y} = bounds ? getPlanPilotiCenter(center, visualRadius, {
       left: bounds.x - bounds.width / 2,
       top: bounds.y - bounds.height / 2,
       width: bounds.width,
       height: bounds.height,
-    }, Math.max(stroke, PILOTI_STYLE.selectedStrokeWidthTopView)) : center;
+    }, id, undefined, undefined, strokeScale) : center;
     return [element, {
       ...element,
       geometry: {...element.geometry, left: x, top: y, radius, width: radius * 2, height: radius * 2},
@@ -619,6 +661,11 @@ function resolvePlanChildren(document: HouseDrawingElementDocument): HouseDrawin
   const bathroomLabels = getBathroomPilotiPlanLabels(circles);
   const positionedNames = positionPlanDoorMarkers(migratedChildren, circles).map((child): HouseDrawingElementDocument => {
     const {geometry, metadata} = child;
+    if (metadata?.isContraventamento === true) return positionPlanBrace(child, circles);
+    if (child.shape === 'line' && child.style?.strokeUniform === false
+      && (metadata?.isHouseBorderEdge === true || bathroom)) {
+      return {...child, style: {...child.style, strokeUniform: true}};
+    }
     if (metadata?.isResilientBathroomFootprint === true || child === legacyBathroomFootprint) {
       return {
         ...child,
@@ -1194,7 +1241,7 @@ function drawSafe2DElement(
   applySafe2DStyle(context, element);
 
   if (element.shape === 'group') {
-    resolvePlanChildren(element)?.forEach((child) => drawSafe2DElement(context, child));
+    resolvePlanChildren(element, true)?.forEach((child) => drawSafe2DElement(context, child));
     context.restore();
     return;
   }
@@ -1268,7 +1315,11 @@ function drawSafe2DElement(
       break;
     case 'rect':
     default:
-      context.rect(-width / 2, -height / 2, width, height);
+      if (element.metadata?.isContraventamento === true && element.style?.originX === 'left' && element.style.originY === 'top') {
+        context.rect(context.lineWidth / 2, context.lineWidth / 2, width, height);
+      } else {
+        context.rect(-width / 2, -height / 2, width, height);
+      }
       drawFillAndStroke();
       break;
   }

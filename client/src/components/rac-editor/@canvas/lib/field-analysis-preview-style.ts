@@ -4,7 +4,7 @@ import {getBathroomPilotiPlanLabel, getBathroomPilotiPlanLabelAbove} from '@/sha
 import type {CanvasObject} from './canvas.ts';
 import type {createConfiguredHouseViewGroup} from './house-view-groups.ts';
 import {refreshTopDoorMarkerClearance} from './house-top-view-door-marker.ts';
-import {containPlanPilotiCenter, getMaxPlanPilotiNameLabelHeight, getPlanPilotiNameLabelPosition, getPlanPilotiValueLayout} from './piloti-plan-label.ts';
+import {getMaxPlanPilotiNameLabelHeight, getPlanPilotiCenter, getPlanPilotiNameLabelPosition, getPlanPilotiValueLayout} from './piloti-plan-label.ts';
 
 export function layoutFieldAnalysisLabels(
   group: ReturnType<typeof createConfiguredHouseViewGroup>,
@@ -62,19 +62,15 @@ export function styleFieldAnalysisPilotis(group: ReturnType<typeof createConfigu
 
   for (const circle of circles) {
     const radius = (circle as unknown as Circle).radius;
-    const row = Number(circle.pilotiId?.split('_')[2]);
-    const bathroom = getBathroomPilotiPlanLabel(circle.pilotiId ?? '') !== undefined;
+    const pilotiId = circle.pilotiId ?? '';
+    const bathroom = getBathroomPilotiPlanLabel(pilotiId) !== undefined;
     const previewRadius = radius * (bathroom ? 1.25 : 1.75);
-    const radiusIncrease = previewRadius - radius;
-    const dy = row === 0 ? radiusIncrease : row === 2 ? -radiusIncrease : 0;
     const footprint = bathroom ? bathroomFootprint : houseFootprint;
-    let center = {x: circle.left, y: circle.top + dy};
+    let center = {x: circle.left, y: circle.top};
     if (footprint) {
-      // Reservar espaço para o traço da seleção mantém o centro estável ao trocar de apoio.
       const {x, y} = footprint.getRelativeCenterPoint();
       const {width, height} = footprint;
-      center = containPlanPilotiCenter(center, previewRadius, {left: x - width / 2, top: y - height / 2, width, height},
-        Math.max(circle.strokeWidth, selectionStrokeWidth));
+      center = getPlanPilotiCenter(center, previewRadius, {left: x - width / 2, top: y - height / 2, width, height}, pilotiId);
     }
 
     const {x: left, y: top} = center;

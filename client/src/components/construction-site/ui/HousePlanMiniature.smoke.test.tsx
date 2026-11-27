@@ -51,12 +51,27 @@ describe('mini planta da Resiliente', () => {
     const footprints = [body, orientResilientPlanPoint(bathroom, front)];
     const circles = [...plant.querySelectorAll('circle')];
     for (const [index, circle] of circles.entries()) {
-      const footprint = footprints[supports[index].id.startsWith('bathroom_') ? 1 : 0];
+      const {id} = supports[index];
+      const isBathroom = id.startsWith('bathroom_');
+      const footprint = footprints[isBathroom ? 1 : 0];
       const cx = Number(circle.getAttribute('cx'));
       const cy = Number(circle.getAttribute('cy'));
       const radius = Number(circle.getAttribute('r')) + Number(circle.getAttribute('stroke-width')) / 2;
       expect(Math.abs(cx - footprint.x) + radius).toBeLessThan(footprint.width / 2);
       expect(Math.abs(cy - footprint.z) + radius).toBeLessThan(footprint.depth / 2);
+      const wallHalf = 1.5;
+      if (isBathroom) {
+        const nominal = orientResilientPlanPoint(supports[index], front);
+        if (footprint.width < footprint.depth) {
+          expect(Math.abs(cx - footprint.x) + radius + wallHalf).toBeCloseTo(footprint.width / 2);
+          expect(cy).toBeCloseTo(nominal.z);
+        } else {
+          expect(Math.abs(cy - footprint.z) + radius + wallHalf).toBeCloseTo(footprint.depth / 2);
+          expect(cx).toBeCloseTo(nominal.x);
+        }
+      } else if (!id.endsWith('_1')) {
+        expect(Math.abs(cy - footprint.z) + radius + wallHalf).toBeCloseTo(footprint.depth / 2);
+      }
       const label = circle.parentElement!.querySelector('rect')!;
       const labelX = Number(label.getAttribute('x'));
       const labelY = Number(label.getAttribute('y'));

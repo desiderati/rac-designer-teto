@@ -13,8 +13,9 @@ import {
   CONTRAVENTAMENTO_COLUMN_X,
   CONTRAVENTAMENTO_ROW_Y,
   getContraventamentoOrientation,
+  getPlanContraventamentoGeometry,
 } from '@/components/rac-editor/@canvas/lib/contraventamento-geometry.ts';
-import {HOUSE_DEFAULTS,} from '@/shared/config.ts';
+import {HOUSE_DEFAULTS} from '@/shared/config.ts';
 import {
   CanvasGroup,
   CanvasObject,
@@ -35,7 +36,6 @@ import {refreshHouseGroupRendering} from '@/components/rac-editor/@canvas/lib/pi
 
 const CONTRAVENTAMENTO_S = HOUSE_DEFAULTS.viewScale;
 const CONTRAVENTAMENTO_RADIUS = HOUSE_DIMENSIONS.piloti.radius * CONTRAVENTAMENTO_S;
-const CONTRAVENTAMENTO_BEAM_WIDTH = HOUSE_DIMENSIONS.contraventamento.topWidth;
 const CONTRAVENTAMENTO_ELEVATION_WIDTH = HOUSE_DIMENSIONS.contraventamento.squareWidth;
 
 // Usar a geometria renderizada também atende à prévia com pilotis ampliados.
@@ -46,15 +46,33 @@ function getTopViewPilotiGeometry(group: CanvasGroup, col: number, row: number) 
   const objects = getCanvasGroupObjects(group);
   const circle = objects.find((object) => object.isPilotiCircle && object.pilotiId === `piloti_${col}_${row}`);
   if (circle) {
-    const center = circle.getRelativeCenterPoint();
-    return {x: center.x, y: center.y,
+    const {x, y} = circle.getRelativeCenterPoint();
+    return {
+      x, y,
       radiusX: circle.width * Math.abs(circle.scaleX) / 2,
-      radiusY: circle.height * Math.abs(circle.scaleY) / 2};
+      radiusY: circle.height * Math.abs(circle.scaleY) / 2,
+    };
   }
   const body = objects.find((object) => object.isHouseBody);
   const center = body?.getRelativeCenterPoint?.() ?? {x: body?.left ?? 0, y: body?.top ?? 0};
   return {x: center.x + gridX, y: center.y + gridY,
     radiusX: CONTRAVENTAMENTO_RADIUS, radiusY: CONTRAVENTAMENTO_RADIUS};
+}
+
+function getTopViewBraceGeometry(group: CanvasGroup, side: ContraventamentoSide, fixed: number, start: number, end: number) {
+  const vertical = isContraventamentoVerticalSide(side);
+  const grid = vertical ? CONTRAVENTAMENTO_ROW_Y : CONTRAVENTAMENTO_COLUMN_X;
+  if (!Number.isFinite(grid[start]) || !Number.isFinite(grid[end])) return null;
+
+  const first = Math.min(start, end);
+  const last = Math.max(start, end);
+  const supports = [];
+  for (let index = first; index <= last; index++) {
+    const support = getTopViewPilotiGeometry(group, vertical ? fixed : index, vertical ? index : fixed);
+    if (!support) return null;
+    supports.push(support);
+  }
+  return getPlanContraventamentoGeometry(side, supports);
 }
 
 function insertTopViewBrace(group: CanvasGroup, brace: Rect): void {
@@ -235,24 +253,12 @@ export function addContraventamentoBeam(
 ): string | null {
 
   const col = piloti1.col;
-  const origin = getTopViewPilotiGeometry(group, col, piloti1.row);
-  const destination = getTopViewPilotiGeometry(group, col, piloti2.row);
-  if (!origin || !destination) return null;
-  const colX = origin.x;
-  const topY = Math.min(origin.y, destination.y);
-  const botY = Math.max(origin.y, destination.y);
-  const beamHeight = botY - topY;
-  if (beamHeight <= 0) return null; // Isso é possível?
-
   const side: ContraventamentoVerticalSide = options?.side === 'left' ? 'left' : 'right';
-  const tangentX = side === 'right' ? colX + origin.radiusX : colX - origin.radiusX;
-  const beamLeft = side === 'right' ? tangentX : tangentX - CONTRAVENTAMENTO_BEAM_WIDTH;
+  const geometry = getTopViewBraceGeometry(group, side, col, piloti1.row, piloti2.row);
+  if (!geometry) return null;
 
   const beam = new Rect({
-    width: CONTRAVENTAMENTO_BEAM_WIDTH,
-    height: beamHeight,
-    left: beamLeft,
-    top: topY,
+    ...geometry,
     fill: CONTRAVENTAMENTO_FILL,
     stroke: CONTRAVENTAMENTO_STROKE,
     strokeWidth: CONTRAVENTAMENTO_STROKE_WIDTH,
@@ -292,22 +298,12 @@ export function addHorizontalContraventamentoBeam(
   if (piloti1.row !== piloti2.row) return null;
 
   const row = piloti1.row;
-  const origin = getTopViewPilotiGeometry(group, piloti1.col, row);
-  const destination = getTopViewPilotiGeometry(group, piloti2.col, row);
-  if (!origin || !destination) return null;
-  const left = Math.min(origin.x, destination.x);
-  const width = Math.abs(destination.x - origin.x);
-  if (width <= 0) return null;
-
   const side: ContraventamentoHorizontalSide = options?.side === 'top' ? 'top' : 'bottom';
-  const tangentY = side === 'top' ? origin.y - origin.radiusY : origin.y + origin.radiusY;
-  const beamTop = side === 'top' ? tangentY - CONTRAVENTAMENTO_BEAM_WIDTH : tangentY;
+  const geometry = getTopViewBraceGeometry(group, side, row, piloti1.col, piloti2.col);
+  if (!geometry) return null;
 
   const beam = new Rect({
-    width,
-    height: CONTRAVENTAMENTO_BEAM_WIDTH,
-    left,
-    top: beamTop,
+    ...geometry,
     fill: CONTRAVENTAMENTO_FILL,
     stroke: CONTRAVENTAMENTO_STROKE,
     strokeWidth: CONTRAVENTAMENTO_STROKE_WIDTH,

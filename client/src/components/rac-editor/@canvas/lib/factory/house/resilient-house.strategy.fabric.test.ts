@@ -73,7 +73,7 @@ describe('vistas Fabric da Casa Resiliente', () => {
     expect(marker.top - bodyCenter.y).toBeCloseTo(-sign * 89 / 2);
     expect(Math.sign(bathroom.left - bodyCenter.x)).toBe(sign);
     expect(soil.left - bodyCenter.x).toBeCloseTo(-125);
-    const outlineInset = Number(soil.radius) + (PILOTI_STYLE.selectedStrokeWidthTopView + HOUSE_2D_STYLE.outlineStrokeWidth) / 2;
+    const outlineInset = Number(soil.radius) + (PILOTI_STYLE.strokeWidthTopView + HOUSE_2D_STYLE.outlineStrokeWidth) / 2;
     expect(soil.top - bodyCenter.y).toBeCloseTo(-body.height / 2 + outlineInset);
   });
 
@@ -91,12 +91,27 @@ describe('vistas Fabric da Casa Resiliente', () => {
       const objects = getCanvasGroupObjects(group);
       const labels = objects.filter(({isPilotiNameLabel, pilotiId}) => isPilotiNameLabel && pilotiId?.startsWith('bathroom_'));
       expect(labels).toHaveLength(4);
-      const footprint = objects.find(({isResilientBathroomFootprint}) => isResilientBathroomFootprint)!.getBoundingRect();
+      const bathroom = objects.find(({isResilientBathroomFootprint}) => isResilientBathroomFootprint)!;
+      const footprint = bathroom.getBoundingRect();
+      const bathroomCenter = bathroom.getRelativeCenterPoint();
+      const across = bathroom.width < bathroom.height ? 'x' : 'y';
+      const along = across === 'x' ? 'y' : 'x';
+      const crossHalfSpan = (across === 'x' ? bathroom.width : bathroom.height) / 2;
+      const {bathroom: nominalBathroom, supports} = getResilientGeometry({...DEFAULT_RESILIENT_DEFINITION, bathroomDock});
+      const nominalCenter = orientResilientPlanPoint(nominalBathroom, frontSide);
+      const nominalAxis = along === 'x' ? 'x' : 'z';
       for (const [index, id] of expected[frontSide].entries()) {
         const label = labels.find(({pilotiId}) => pilotiId === `bathroom_${id}`)!;
         const circle = objects.find(({pilotiId, isPilotiCircle}) => isPilotiCircle && pilotiId === label.pilotiId)!;
+        const nominalSupport = orientResilientPlanPoint(supports.find(({id}) => id === label.pilotiId)!, frontSide);
+        const point = circle.getRelativeCenterPoint();
         expect(label.text).toBe(`BA${index + 1}`);
         expect(label.left).toBeCloseTo(circle.left);
+        expect(point[along] - bathroomCenter[along])
+          .toBeCloseTo((nominalSupport[nominalAxis] - nominalCenter[nominalAxis]) * HOUSE_DEFAULTS.viewScale);
+        const edgeDistance = Math.abs(point[across] - bathroomCenter[across]);
+        expect(edgeDistance + Number(circle.radius) + (circle.strokeWidth + HOUSE_2D_STYLE.outlineStrokeWidth) / 2)
+          .toBeCloseTo(crossHalfSpan);
         const gap = index < 2 ? label.top - circle.top : circle.top - label.top;
         expect(gap - label.height / 2 - Number(circle.radius)).toBeCloseTo(label.height * .3);
         const bounds = label.getBoundingRect();
@@ -110,6 +125,20 @@ describe('vistas Fabric da Casa Resiliente', () => {
       const firstNameInBottomRow = Math.min(...labels.filter(({text}) => text === 'BA3' || text === 'BA4')
         .map((label) => label.top - label.height / 2));
       expect(lastNameInTopRow).toBeLessThan(firstNameInBottomRow);
+
+      const preview = styleFieldAnalysisPilotis(group, `bathroom_${expected[frontSide][0]}`);
+      const previewCenter = bathroom.getRelativeCenterPoint();
+      for (const circle of preview.filter(({pilotiId}) => pilotiId?.startsWith('bathroom_'))) {
+        const center = circle.getRelativeCenterPoint();
+        const hitArea = objects.find(({isPilotiHitArea, pilotiId}) => isPilotiHitArea && pilotiId === circle.pilotiId)!;
+        expect(hitArea.getRelativeCenterPoint()).toEqual(center);
+        const edgeDistance = Math.abs(center[across] - previewCenter[across]);
+        const radius = Number(circle.radius);
+        expect(edgeDistance + radius + (PILOTI_STYLE.strokeWidthTopView + HOUSE_2D_STYLE.outlineStrokeWidth) / 2)
+          .toBeCloseTo(crossHalfSpan);
+        expect(edgeDistance + radius + circle.strokeWidth / 2)
+          .toBeLessThanOrEqual(crossHalfSpan + HOUSE_2D_STYLE.outlineStrokeWidth / 2);
+      }
     }
   });
 

@@ -4,7 +4,7 @@ import {definedPilotis} from '@/test/defined-pilotis.ts';
 import {HouseAggregate} from '@/domain/house/house.aggregate.ts';
 import {getAllPilotiIds} from '@/shared/types/piloti.ts';
 import {DEFAULT_HOUSE_PILOTI} from '@/shared/types/house.ts';
-import {HOUSE_2D_STYLE, PILOTI_MASTER_STYLE} from '@/shared/config.ts';
+import {HOUSE_2D_STYLE, PILOTI_MASTER_STYLE, PILOTI_STYLE} from '@/shared/config.ts';
 import {describe, expect, it, vi} from 'vitest';
 import {Canvas as FabricCanvas, type Group} from 'fabric';
 import {createElement} from 'react';
@@ -122,8 +122,14 @@ describe('A-008 projeção isolada da Análise de Campo', () => {
       const previous = before.find((entry) => entry.pilotiId === circle.pilotiId)!;
       expect(circle.radius).toBeCloseTo(previous.radius * 1.75);
       expect(circle.left).toBe(previous.left);
-      expect(Math.abs(circle.top - centerY) + Number(circle.radius) + circle.strokeWidth / 2).toBeLessThan(house.height / 2);
-      if (circle.pilotiId!.endsWith('_1')) expect(circle.top).toBe(previous.top);
+      const distance = Math.abs(circle.top - centerY) + Number(circle.radius);
+      const wallHalf = HOUSE_2D_STYLE.outlineStrokeWidth / 2;
+      expect(distance + circle.strokeWidth / 2).toBeLessThanOrEqual(house.height / 2 + wallHalf);
+      if (circle.pilotiId!.endsWith('_1')) {
+        expect(circle.top).toBe(previous.top);
+      } else {
+        expect(distance + PILOTI_STYLE.strokeWidthTopView / 2).toBeCloseTo(house.height / 2 - wallHalf);
+      }
     }
     expect(circles.find((circle) => circle.pilotiId === 'piloti_3_2')!.stroke).toBe('#3b82f6');
     expect(before.every((circle) => circle.radius === before[0].radius)).toBe(true);
@@ -141,11 +147,16 @@ describe('A-008 projeção isolada da Análise de Campo', () => {
       .filter((object) => object.isPilotiNameLabel && object.pilotiId?.startsWith('bathroom_'))
       .map((object) => object as CanvasObject & {text: string; fontSize: number})
       .sort((a, b) => a.text.localeCompare(b.text));
+    const oldCenters = new Map(objects.filter(({isPilotiCircle}) => isPilotiCircle)
+      .map((object) => [object.pilotiId, object.getRelativeCenterPoint()]));
     const circles = styleFieldAnalysisPilotis(group, names[0]?.pilotiId);
     for (const name of names) name.set({fontSize: name.fontSize * 2});
     layoutFieldAnalysisLabels(group, {scale: .7, useSideLabels: true});
 
-    const footprint = objects.find((object) => object.isResilientBathroomFootprint)!.getBoundingRect();
+    const bathroom = objects.find((object) => object.isResilientBathroomFootprint)!;
+    const footprint = bathroom.getBoundingRect();
+    const across = bathroom.width < bathroom.height ? 'x' : 'y';
+    const along = across === 'x' ? 'y' : 'x';
     const wallHalf = HOUSE_2D_STYLE.outlineStrokeWidth / 2;
     const tolerance = 1e-6;
     expect(names.map(({text}) => text)).toEqual(['BA1', 'BA2', 'BA3', 'BA4']);
@@ -155,10 +166,15 @@ describe('A-008 projeção isolada da Análise de Campo', () => {
       const level = objects.find((object) => object.pilotiId === name.pilotiId && object.isPilotiNivelText)!;
       const hitArea = objects.find((object) => object.pilotiId === name.pilotiId && object.isPilotiHitArea)!;
       const {left, top, width, height} = circle.getBoundingRect();
-      expect(left).toBeGreaterThanOrEqual(footprint.left + wallHalf - tolerance);
-      expect(left + width).toBeLessThanOrEqual(footprint.left + footprint.width - wallHalf + tolerance);
-      expect(top).toBeGreaterThanOrEqual(footprint.top + wallHalf - tolerance);
-      expect(top + height).toBeLessThanOrEqual(footprint.top + footprint.height - wallHalf + tolerance);
+      expect(left).toBeGreaterThanOrEqual(footprint.left - wallHalf - tolerance);
+      expect(left + width).toBeLessThanOrEqual(footprint.left + footprint.width + wallHalf + tolerance);
+      expect(top).toBeGreaterThanOrEqual(footprint.top - wallHalf - tolerance);
+      expect(top + height).toBeLessThanOrEqual(footprint.top + footprint.height + wallHalf + tolerance);
+      const point = circle.getRelativeCenterPoint();
+      const distance = Math.abs(point[across] - bathroom.getRelativeCenterPoint()[across]) + Number(circle.radius);
+      const span = across === 'x' ? bathroom.width : bathroom.height;
+      expect(point[along]).toBeCloseTo(oldCenters.get(circle.pilotiId)![along]);
+      expect(distance + PILOTI_STYLE.strokeWidthTopView / 2 + wallHalf).toBeCloseTo(span / 2);
       expect(value.left).toBeCloseTo(circle.left);
       expect(value.top).toBeCloseTo(circle.top + getPlanPilotiValueLayout(Number(circle.radius)).sizeOffsetY);
       expect(level.visible).toBe(true);
@@ -194,14 +210,16 @@ describe('A-008 projeção isolada da Análise de Campo', () => {
       const origin = circles.find(o => o.pilotiId === beam.contraventamentoAnchorPilotiId)!;
       const center = origin.getRelativeCenterPoint();
       const radius = Number(origin.radius);
+      const x = beam.left + beam.strokeWidth / 2;
+      const y = beam.top + beam.strokeWidth / 2;
       if (beam.contraventamentoOrientation === 'vertical') {
         const end = circles.find(o => o.pilotiId === 'piloti_0_2')!.getRelativeCenterPoint();
-        expect(beam.left).toBeCloseTo(center.x + (beam.contraventamentoSide === 'left' ? -radius - beam.width : radius));
-        expect(beam.top).toBeCloseTo(center.y);
+        expect(x).toBeCloseTo(center.x + (beam.contraventamentoSide === 'left' ? -radius - beam.width : radius));
+        expect(y).toBeCloseTo(center.y);
         expect(beam.height).toBeCloseTo(end.y - center.y);
       } else {
-        expect(beam.left).toBeCloseTo(center.x);
-        expect(beam.top).toBeCloseTo(center.y + (beam.contraventamentoSide === 'top' ? -radius - beam.height : radius));
+        expect(x).toBeCloseTo(center.x);
+        expect(y).toBeCloseTo(center.y + (beam.contraventamentoSide === 'top' ? -radius - beam.height : radius));
       }
     }
   });
