@@ -76,11 +76,13 @@ export const HOUSE_DEFAULTS = {
   pilotiRadius: HOUSE_DIMENSIONS.piloti.radius,
 } as const;
 
+const BATHROOM_2D_BACKGROUND_COLOR = '#d0d8db';
+
 export const HOUSE_2D_STYLE = {
   outlineStrokeColor: '#333',
   surfaceBackgroundColor: '#fff',
-  bathroomPlanBackgroundColor: '#eff9fc',
-  bathroomElevationBackgroundColor: '#d0d8db',
+  bathroomPlanBackgroundColor: BATHROOM_2D_BACKGROUND_COLOR,
+  bathroomElevationBackgroundColor: BATHROOM_2D_BACKGROUND_COLOR,
   panelBackgroundColor: '#eee',
   outlineStrokeWidth: 1.5,
   transparentColor: 'transparent',

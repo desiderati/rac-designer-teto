@@ -274,6 +274,8 @@ test('Resiliente conserva o encaixe frontal, o caimento e os painéis no desenho
     .filter(([viewType]) => viewType !== 'top').flatMap(([, instances]) => instances);
   expect(savedViews).toHaveLength(4);
   const savedObjects = persistedHouse!.drawingDocument.canvas.objects;
+  const plan = savedObjects.find(({metadata}) => metadata?.houseViewType === 'top');
+  expect(plan?.children?.find(({metadata}) => metadata?.isResilientBathroomFootprint)?.style?.fill).toBe('#d0d8db');
   for (const view of savedViews) {
     expect(view.part).toBeUndefined();
     const group = savedObjects.find((object) => object.metadata?.houseInstanceId === view.instanceId)!;

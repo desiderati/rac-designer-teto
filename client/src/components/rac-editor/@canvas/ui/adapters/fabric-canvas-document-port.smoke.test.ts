@@ -105,6 +105,7 @@ describe('fabric-canvas-document-port.ts', () => {
     const staticDetail = {selectable: false, evented: false};
     const footprintStyle = {...staticDetail, fill: HOUSE_2D_STYLE.surfaceBackgroundColor, strokeWidth: 0};
     const bathroomMetadata = tagged ? {isResilientBathroomFootprint: true} : undefined;
+    const bathroomStyle = tagged ? {...footprintStyle, fill: '#eff9fc'} : footprintStyle;
     const window = {
       id: 'window', kind: 'line', shape: 'line', geometry: {x1: 0, x2: 8},
       style: {...staticDetail, stroke: '#1587ab', strokeWidth: HOUSE_2D_STYLE.outlineStrokeWidth + 1},
@@ -117,7 +118,7 @@ describe('fabric-canvas-document-port.ts', () => {
         metadata: {houseViewType: 'top', houseInstanceId: 'existing-top'},
         children: [
           {id: 'body', kind: 'rect', shape: 'rect', style: footprintStyle, metadata: {isHouseBody: true}},
-          {id: 'bathroom', kind: 'rect', shape: 'rect', style: footprintStyle, metadata: bathroomMetadata},
+          {id: 'bathroom', kind: 'rect', shape: 'rect', style: bathroomStyle, metadata: bathroomMetadata},
           {
             id: 'bathroom-piloti', kind: 'piloti', shape: 'circle', geometry: {left: 4, top: 5},
             metadata: {isPilotiCircle: true, pilotiId: 'bathroom_1'},
@@ -142,7 +143,7 @@ describe('fabric-canvas-document-port.ts', () => {
         objects: [
           expect.objectContaining({editorObjectId: 'body', fill: HOUSE_2D_STYLE.surfaceBackgroundColor}),
           expect.objectContaining({
-            editorObjectId: 'bathroom', fill: HOUSE_2D_STYLE.bathroomPlanBackgroundColor, isResilientBathroomFootprint: true,
+            editorObjectId: 'bathroom', fill: HOUSE_2D_STYLE.bathroomElevationBackgroundColor, isResilientBathroomFootprint: true,
           }),
           expect.objectContaining({
             editorObjectId: 'window', x1: 0, x2: 8,

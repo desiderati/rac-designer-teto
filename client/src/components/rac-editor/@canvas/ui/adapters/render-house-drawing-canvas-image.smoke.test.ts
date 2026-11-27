@@ -1,4 +1,5 @@
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
+import {HOUSE_2D_STYLE} from '@/shared/config.ts';
 import {DEFAULT_HOUSE_PILOTI} from '@/shared/types/house.ts';
 import {BATHROOM_PILOTI_IDS, DEFAULT_RESILIENT_DEFINITION, getResilientGeometry} from '@/shared/types/resilient-house.ts';
 import {type CanvasGroup, getCanvasGroupObjects} from '../../lib/canvas.ts';
@@ -143,7 +144,8 @@ describe('render-house-drawing-canvas-image.ts', () => {
     expect(exportCapture).toHaveBeenCalledOnce();
     expect(added).toHaveLength(1);
     const objects = getCanvasGroupObjects(added[0]);
-    expect(objects.find(({isResilientBathroomFootprint}) => isResilientBathroomFootprint)?.fill).toBe('#eff9fc');
+    expect(objects.find(({isResilientBathroomFootprint}) => isResilientBathroomFootprint)?.fill)
+      .toBe(HOUSE_2D_STYLE.bathroomElevationBackgroundColor);
     const circles = objects.filter((object) => object.isPilotiCircle);
     expect(circles).toHaveLength(16);
     expect(circles.map(({pilotiId}) => pilotiId)).toEqual(expect.arrayContaining([...BATHROOM_PILOTI_IDS]));
