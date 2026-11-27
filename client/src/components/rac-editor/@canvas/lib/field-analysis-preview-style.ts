@@ -4,7 +4,7 @@ import {getBathroomPilotiPlanLabel, getBathroomPilotiPlanLabelAbove} from '@/sha
 import type {CanvasObject} from './canvas.ts';
 import type {createConfiguredHouseViewGroup} from './house-view-groups.ts';
 import {refreshTopDoorMarkerClearance} from './house-top-view-door-marker.ts';
-import {getMaxPlanPilotiNameLabelHeight, getPlanPilotiCenter, getPlanPilotiNameLabelPosition, getPlanPilotiValueLayout} from './piloti-plan-label.ts';
+import {getMaxPlanPilotiNameLabelHeight, getPlanPilotiCenter, getPlanPilotiNameLabelPosition, getPlanPilotiValueLayout, PLAN_PILOTI_RADIUS_FACTOR} from './piloti-plan-label.ts';
 
 export function layoutFieldAnalysisLabels(
   group: ReturnType<typeof createConfiguredHouseViewGroup>,
@@ -64,7 +64,8 @@ export function styleFieldAnalysisPilotis(group: ReturnType<typeof createConfigu
     const radius = (circle as unknown as Circle).radius;
     const pilotiId = circle.pilotiId ?? '';
     const bathroom = getBathroomPilotiPlanLabel(pilotiId) !== undefined;
-    const previewRadius = radius * (bathroom ? 1.25 : 1.75);
+    // A ampliação da prévia parte do raio nominal, antes do aumento aplicado à planta.
+    const previewRadius = radius / PLAN_PILOTI_RADIUS_FACTOR * (bathroom ? 1.25 : 1.75);
     const footprint = bathroom ? bathroomFootprint : houseFootprint;
     let center = {x: circle.left, y: circle.top};
     if (footprint) {

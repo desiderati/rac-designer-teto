@@ -8,7 +8,7 @@ import {
 import {getBathroomPilotiPlanLabelAbove, getResilientBathroomPlanLabels, getResilientPanelPoint, getResilientPlanSide, isResilientShortFace, orientResilientPlanPoint} from '@/shared/lib/resilient-plan.ts';
 import {formatNivel, formatPilotiHeight, getAllPilotiIds, getPilotiName} from '@/shared/types/piloti.ts';
 import {calculateRenderedDoorGeometryForTopMarker, calculateTopDoorPlacement, offsetTopDoorMarkerFromPilotis, resolveTopDoorMarkerSide} from '@/shared/lib/house-door-geometry.ts';
-import {getPlanPilotiCenter, getPlanPilotiNameBackgroundColor, getPlanPilotiNameLabelPosition, getPlanPilotiValueLayout, PLAN_PILOTI_RADIUS_FACTOR} from '@/components/rac-editor/@canvas/lib/piloti-plan-label.ts';
+import {getPlanPilotiCenter, getPlanPilotiNameBackgroundColor, getPlanPilotiNameLabelPosition, getPlanPilotiValueLayout} from '@/components/rac-editor/@canvas/lib/piloti-plan-label.ts';
 
 /** Esquema de consulta da configuração salva. */
 export function HousePlanMiniature({pilotis, house}: {
@@ -27,7 +27,7 @@ export function HousePlanMiniature({pilotis, house}: {
   }
 
   const bodyWidth = 256, bodyHeight = 146;
-  const circleRadius = 12 * PLAN_PILOTI_RADIUS_FACTOR;
+  const circleRadius = 12;
   const bounds = {left: 12, top: 12, width: bodyWidth, height: bodyHeight};
   const doorMarkerSide = house ? resolveTopDoorMarkerSide(house) : null;
   const doorGeometry = calculateRenderedDoorGeometryForTopMarker({doorMarkerSide, bodyWidth, bodyHeight});
@@ -79,11 +79,10 @@ function ResilientPlanMiniature({pilotis, definition, mirrored, showPilotiIds}: 
   const bathroomLabels = getResilientBathroomPlanLabels(definition, frontSide);
   const rectangles = [body, bathroom];
   const margin = 32;
-  const circleRadius = 23 * PLAN_PILOTI_RADIUS_FACTOR;
+  const circleRadius = 23;
   const circleStroke = 2;
   const outlineStroke = 3;
   const paintedRadius = circleRadius + circleStroke / 2;
-  const inset = paintedRadius + outlineStroke / 2;
   const left = Math.min(...rectangles.map((rect) => rect.x - rect.width / 2)) - margin;
   const right = Math.max(...rectangles.map((rect) => rect.x + rect.width / 2)) + margin;
   const top = Math.min(...rectangles.map((rect) => rect.z - rect.depth / 2)) - margin;
@@ -101,12 +100,13 @@ function ResilientPlanMiniature({pilotis, definition, mirrored, showPilotiIds}: 
     const isBathroom = support.id.startsWith('bathroom_');
     const footprint = isBathroom ? bathroom : body;
     const {x, z} = isBathroom ? orientResilientPlanPoint(support, frontSide) : support;
-    const halfWidth = footprint.width / 2 - inset;
-    const halfDepth = footprint.depth / 2 - inset;
+    const bounds = {
+      left: footprint.x - footprint.width / 2, top: footprint.z - footprint.depth / 2,
+      width: footprint.width, height: footprint.depth,
+    };
     return [{
       id: support.id, piloti, radius: paintedRadius,
-      x: Math.max(footprint.x - halfWidth, Math.min(x, footprint.x + halfWidth)),
-      y: Math.max(footprint.z - halfDepth, Math.min(z, footprint.z + halfDepth)),
+      ...getPlanPilotiCenter({x, y: z}, circleRadius, bounds, support.id, circleStroke, outlineStroke),
     }];
   });
   const marker = doorCenter && doorSide && offsetTopDoorMarkerFromPilotis({
@@ -122,23 +122,28 @@ function ResilientPlanMiniature({pilotis, definition, mirrored, showPilotiIds}: 
       height={doorDepth} fill='#d4a574' stroke='#92400e' strokeWidth={2}/> : null}
     {supports.map(({id, piloti, x, y}) => <MiniaturePiloti key={id} id={id} piloti={piloti} x={x} y={y}
       name={showPilotiIds ? getPilotiName(id, bathroomLabels) : undefined} radius={circleRadius} strokeWidth={circleStroke}
-      labelAbove={bathroom.depth > bathroom.width && bathroomLabels.has(id)
-        ? getBathroomPilotiPlanLabelAbove(bathroomLabels.get(id)) : undefined}/>)}
+      labelAbove={getBathroomPilotiPlanLabelAbove(bathroomLabels.get(id))}
+      bathroomCenterX={bathroom.width > bathroom.depth && bathroomLabels.has(id) ? bathroom.x : undefined}/>)}
   </svg>;
 }
 
-function MiniaturePiloti({id, piloti, x, y, radius, strokeWidth, name, labelAbove}: {
+function MiniaturePiloti({id, piloti, x, y, radius, strokeWidth, name, labelAbove = id.endsWith('_2'), bathroomCenterX}: {
   id: string; piloti: HousePiloti; x: number; y: number; radius: number; strokeWidth: number;
-  name?: string; labelAbove?: boolean;
+  name?: string; labelAbove?: boolean; bathroomCenterX?: number;
 }) {
   const {sizeOffsetY, levelOffsetY, sizeFontSize, levelFontSize} = getPlanPilotiValueLayout(radius);
-  const nameFontSize = radius * .65;
+  const nameFontSize = radius * .55;
   const nameWidth = name ? nameFontSize * .69 * name.length + strokeWidth * 2 : 0;
   const nameHeight = nameFontSize * 1.2;
-  const direction = id.startsWith('piloti_3_') || name === 'BA2' || name === 'BA4' ? -1 : 1;
-  const label = labelAbove === undefined
-    ? {left: x + direction * (radius + nameWidth / 2 + strokeWidth * 2), top: y + direction * radius * .45}
-    : getPlanPilotiNameLabelPosition({centerX: x, centerY: y, radius, nameHeight, labelAbove});
+  const paintedRadius = radius + strokeWidth / 2;
+  const label = getPlanPilotiNameLabelPosition({centerX: x, centerY: y, radius: paintedRadius, nameHeight, labelAbove});
+  if (bathroomCenterX !== undefined) {
+    // No banheiro horizontal, aproveitar o espaço entre as colunas para separar as duas linhas de IDs.
+    const inset = radius * .82;
+    label.left += (x < bathroomCenterX ? 1 : -1) * (inset + nameWidth / 2);
+    const verticalClearance = Math.sqrt(paintedRadius ** 2 - inset ** 2);
+    label.top += (labelAbove ? 1 : -1) * (paintedRadius - verticalClearance);
+  }
   return <g textAnchor='middle' dominantBaseline='central' fill='currentColor'>
     <circle cx={x} cy={y} r={radius} fill={piloti.isMaster ? PILOTI_MASTER_STYLE.fillColor : 'white'}
       stroke='currentColor' strokeWidth={strokeWidth}/>

@@ -4,11 +4,11 @@ import {definedPilotis} from '@/test/defined-pilotis.ts';
 import {HouseAggregate} from '@/domain/house/house.aggregate.ts';
 import {getAllPilotiIds} from '@/shared/types/piloti.ts';
 import {DEFAULT_HOUSE_PILOTI} from '@/shared/types/house.ts';
-import {HOUSE_2D_STYLE, PILOTI_MASTER_STYLE, PILOTI_STYLE} from '@/shared/config.ts';
+import {HOUSE_2D_STYLE, HOUSE_DEFAULTS, PILOTI_MASTER_STYLE, PILOTI_STYLE} from '@/shared/config.ts';
 import {describe, expect, it, vi} from 'vitest';
 import {Canvas as FabricCanvas, type Group} from 'fabric';
 import {createElement} from 'react';
-import {render, screen} from '@testing-library/react';
+import {fireEvent, render, screen} from '@testing-library/react';
 import {EditorPortsContext, type EditorPorts} from '@/bootstrap/editor-bootstrap.ts';
 import {createDefaultSettingsPort} from '@/bootstrap/editor-infra-ports.ts';
 import {createHouseTop} from '../lib/factory/house/house-top.strategy.ts';
@@ -16,10 +16,56 @@ import {createResilientHouseView} from '../lib/factory/house/resilient-house.str
 import {DEFAULT_RESILIENT_DEFINITION, getResilientGeometry} from '@/shared/types/resilient-house.ts';
 import {applyFieldAnalysisContraventamentos} from '../lib/field-analysis-contraventamentos.ts';
 import {layoutFieldAnalysisLabels, styleFieldAnalysisPilotis} from '../lib/field-analysis-preview-style.ts';
-import {getPlanPilotiValueLayout} from '../lib/piloti-plan-label.ts';
+import {getPlanPilotiValueLayout, PLAN_PILOTI_RADIUS_FACTOR} from '../lib/piloti-plan-label.ts';
 import {HouseFieldAnalysisPreview} from './HouseFieldAnalysisPreview.tsx';
 
 describe('A-008 projeção isolada da Análise de Campo', () => {
+  it.each([false, true])('mantém círculos proporcionais e alvos de toque na edição (compacta: %s)', (compact) => {
+    const definition = {...DEFAULT_RESILIENT_DEFINITION, bathroomDock: 'front' as const};
+    const pilotiIds = getResilientGeometry(definition).supports.map(({id}) => id);
+    const house = HouseAggregate.createInitialHouseState({id: 'test', pilotiIds, defaultPiloti: DEFAULT_HOUSE_PILOTI, defaultTerrainType: 1});
+    house.houseType = 'resiliente18';
+    house.houseDefinition = definition;
+    const draft = {house, selectedPilotiHeights: [1], contraventamentos: []};
+    const onSelectPiloti = vi.fn();
+    const add = vi.spyOn(FabricCanvas.prototype, 'add');
+    const width = vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(480);
+    const height = vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(340);
+    vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} });
+    try {
+      const preview = render(createElement(HouseFieldAnalysisPreview, {draft, compact, onSelectPiloti}));
+      const group = add.mock.lastCall![0] as Group;
+      const objects = group.getObjects() as CanvasObject[];
+      const circles = objects.filter(({isPilotiCircle}) => isPilotiCircle);
+      expect(circles).toHaveLength(pilotiIds.length);
+      for (const circle of circles) {
+        const factor = circle.pilotiId?.startsWith('bathroom_') ? 1.25 : 1.75;
+        expect(circle.radius).toBeCloseTo(HOUSE_DEFAULTS.pilotiRadius * HOUSE_DEFAULTS.viewScale * factor);
+        for (const isValue of ['isPilotiText', 'isPilotiNivelText'] as const) {
+          const value = objects.find((object) => object[isValue] && object.pilotiId === circle.pilotiId)!;
+          expect(value.visible).toBe(true);
+          expect(value.left).toBeCloseTo(circle.left);
+          expect(value.width).toBeLessThan(Number(circle.radius) * 2);
+          expect(Math.abs(value.top - circle.top) + value.height / 2).toBeLessThan(Number(circle.radius));
+        }
+      }
+      const target = screen.getByRole('button', {name: 'Selecionar piloti B2'});
+      const buttonWidth = Number.parseFloat(target.style.width);
+      const circleWidth = Number(circles.find(({pilotiId}) => pilotiId === 'piloti_1_1')!.radius) * 4;
+      const zoom = group.canvas!.getZoom();
+      expect(buttonWidth).toBeGreaterThan(circleWidth * zoom);
+      expect(buttonWidth).toBeGreaterThanOrEqual(44);
+      fireEvent.click(target);
+      expect(onSelectPiloti).toHaveBeenCalledExactlyOnceWith('piloti_1_1');
+      preview.unmount();
+    } finally {
+      add.mockRestore();
+      width.mockRestore();
+      height.mockRestore();
+      vi.unstubAllGlobals();
+    }
+  });
+
   it.each(['tipo6', 'resiliente18'] as const)('lê a preferência salva ao reabrir $0 e preserva as medidas a 360 px', (houseType) => {
     const resilient = houseType === 'resiliente18';
     const definition = {...DEFAULT_RESILIENT_DEFINITION, bathroomDock: 'front' as const};
@@ -120,7 +166,7 @@ describe('A-008 projeção isolada da Análise de Campo', () => {
     expect(circles).toHaveLength(12);
     for (const circle of circles) {
       const previous = before.find((entry) => entry.pilotiId === circle.pilotiId)!;
-      expect(circle.radius).toBeCloseTo(previous.radius * 1.75);
+      expect(circle.radius).toBeCloseTo(previous.radius / PLAN_PILOTI_RADIUS_FACTOR * 1.75);
       expect(circle.left).toBe(previous.left);
       const distance = Math.abs(circle.top - centerY) + Number(circle.radius);
       const wallHalf = HOUSE_2D_STYLE.outlineStrokeWidth / 2;

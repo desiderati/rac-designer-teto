@@ -11,6 +11,7 @@ import {refreshTopDoorMarkersInViews} from '../lib/house-top-view-door-marker.ts
 import {getPilotiName} from '@/shared/types/piloti.ts';
 import {getResilientBathroomPlanLabels, getSavedResilientFrontSide} from '@/shared/lib/resilient-plan.ts';
 import {createResizeObserverScheduler} from '@/shared/lib/resize-observer-scheduler.ts';
+import {PLAN_PILOTI_RADIUS_FACTOR} from '../lib/piloti-plan-label.ts';
 
 interface Target {id: string; x: number; y: number; diameter: number}
 
@@ -95,7 +96,8 @@ export function HouseFieldAnalysisPreview({
       canvas.requestRenderAll();
       const anchors = circles.filter((circle) => circle.visible).map((circle) => {
         const point = util.transformPoint(circle.getCenterPoint(), canvas.viewportTransform);
-        return {id: circle.pilotiId!, x: point.x, y: point.y, diameter: (circle as unknown as Circle).radius * 4 * scale};
+        const targetDiameter = (circle as unknown as Circle).radius * PLAN_PILOTI_RADIUS_FACTOR * 4 * scale;
+        return {id: circle.pilotiId!, x: point.x, y: point.y, diameter: targetDiameter};
       });
       setTargets(anchors.map((anchor) => {
         // O alvo quadrado do botão deve terminar antes de competir com o do piloti vizinho.

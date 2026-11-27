@@ -6,6 +6,7 @@ import {HOUSE_2D_STYLE, PILOTI_MASTER_STYLE} from '@/shared/config.ts';
 import {DEFAULT_HOUSE_PILOTI, getHouseSideLabel, type HouseState} from '@/shared/types/house.ts';
 import {DEFAULT_RESILIENT_DEFINITION, getResilientGeometry} from '@/shared/types/resilient-house.ts';
 import {getResilientPanelPoint, getResilientPlanSide, orientResilientPlanPoint} from '@/shared/lib/resilient-plan.ts';
+import {getAllPilotiIds} from '@/shared/types/piloti.ts';
 import {HousePlanMiniature} from './HousePlanMiniature.tsx';
 
 describe('mini planta da Resiliente', () => {
@@ -14,7 +15,7 @@ describe('mini planta da Resiliente', () => {
     {doorPanel: 'left-1', front: 'right', bathroomDock: 'rear', width: 80, height: 14},
     {doorPanel: 'right-1', front: 'right', bathroomDock: 'left', width: 80, height: 14},
     {doorPanel: 'rear-1', front: 'left', bathroomDock: 'left', width: 14, height: 80},
-  ] as const)('encosta a porta $doorPanel e contém os 16 pilotis no resumo', ({doorPanel, front, bathroomDock, width, height}) => {
+  ] as const)('encosta a porta $doorPanel e mantém os pilotis junto ao contorno no resumo', ({doorPanel, front, bathroomDock, width, height}) => {
     const houseDefinition = {...DEFAULT_RESILIENT_DEFINITION, doorPanel, bathroomDock};
     const {supports, panels, bathroom, body} = getResilientGeometry(houseDefinition);
     const house: Pick<HouseState, 'houseType' | 'houseDefinition' | 'sideMappings' | 'preAssignedSides'> = {
@@ -50,6 +51,11 @@ describe('mini planta da Resiliente', () => {
     }
     const footprints = [body, orientResilientPlanPoint(bathroom, front)];
     const circles = [...plant.querySelectorAll('circle')];
+    const labels = circles.map((circle) => {
+      const label = circle.parentElement!.querySelector('rect')!;
+      return {x: Number(label.getAttribute('x')), y: Number(label.getAttribute('y')),
+        width: Number(label.getAttribute('width')), height: Number(label.getAttribute('height'))};
+    });
     for (const [index, circle] of circles.entries()) {
       const {id} = supports[index];
       const isBathroom = id.startsWith('bathroom_');
@@ -57,26 +63,32 @@ describe('mini planta da Resiliente', () => {
       const cx = Number(circle.getAttribute('cx'));
       const cy = Number(circle.getAttribute('cy'));
       const radius = Number(circle.getAttribute('r')) + Number(circle.getAttribute('stroke-width')) / 2;
+      expect(2 * radius / body.width).toBeCloseTo(.0787, 4);
       expect(Math.abs(cx - footprint.x) + radius).toBeLessThan(footprint.width / 2);
       expect(Math.abs(cy - footprint.z) + radius).toBeLessThan(footprint.depth / 2);
-      const wallHalf = 1.5;
       if (isBathroom) {
         const nominal = orientResilientPlanPoint(supports[index], front);
         if (footprint.width < footprint.depth) {
-          expect(Math.abs(cx - footprint.x) + radius + wallHalf).toBeCloseTo(footprint.width / 2);
+          expect(Math.abs(cx - footprint.x) + radius + 1.5).toBeCloseTo(footprint.width / 2);
           expect(cy).toBeCloseTo(nominal.z);
         } else {
-          expect(Math.abs(cy - footprint.z) + radius + wallHalf).toBeCloseTo(footprint.depth / 2);
+          expect(Math.abs(cy - footprint.z) + radius + 1.5).toBeCloseTo(footprint.depth / 2);
           expect(cx).toBeCloseTo(nominal.x);
         }
       } else if (!id.endsWith('_1')) {
-        expect(Math.abs(cy - footprint.z) + radius + wallHalf).toBeCloseTo(footprint.depth / 2);
+        expect(Math.abs(cy - footprint.z) + radius + 1.5).toBeCloseTo(footprint.depth / 2);
+      } else {
+        expect(cy).toBeCloseTo(footprint.z);
       }
-      const label = circle.parentElement!.querySelector('rect')!;
-      const labelX = Number(label.getAttribute('x'));
-      const labelY = Number(label.getAttribute('y'));
-      const labelWidth = Number(label.getAttribute('width'));
-      const labelHeight = Number(label.getAttribute('height'));
+      const [size, level, name] = circle.parentElement!.querySelectorAll('text');
+      const {x: labelX, y: labelY, width: labelWidth, height: labelHeight} = labels[index];
+      const labelCenterX = labelX + labelWidth / 2;
+      const labelCenterY = labelY + labelHeight / 2;
+      const above = isBathroom ? ['BA3', 'BA4'].includes(name.textContent!) : id.endsWith('_2');
+      expect(above ? labelCenterY < cy : labelCenterY > cy).toBe(true);
+      if (!isBathroom || footprint.width < footprint.depth) expect(labelCenterX).toBeCloseTo(cx);
+      expect(Number(name.getAttribute('font-size'))).toBeLessThan(Number(size.getAttribute('font-size')));
+      expect(Number(level.getAttribute('y'))).toBeGreaterThan(cy);
       expect(Math.abs(labelX + labelWidth / 2 - footprint.x) + labelWidth / 2).toBeLessThan(footprint.width / 2);
       expect(Math.abs(labelY + labelHeight / 2 - footprint.z) + labelHeight / 2).toBeLessThan(footprint.depth / 2);
       for (const neighbor of circles) {
@@ -86,8 +98,31 @@ describe('mini planta da Resiliente', () => {
         const nearestY = Math.max(labelY, Math.min(neighborY, labelY + labelHeight));
         expect(Math.hypot(nearestX - neighborX, nearestY - neighborY)).toBeGreaterThan(radius);
       }
+      for (const other of labels.slice(index + 1)) {
+        const overlapX = Math.min(labelX + labelWidth, other.x + other.width) - Math.max(labelX, other.x);
+        const overlapY = Math.min(labelY + labelHeight, other.y + other.height) - Math.max(labelY, other.y);
+        expect(Math.min(overlapX, overlapY)).toBeLessThanOrEqual(0);
+      }
     }
   });
+});
+
+it('restaura o diâmetro dos pilotis da Emergencial e alinha os IDs ao centro', () => {
+  const pilotis = Object.fromEntries(getAllPilotiIds().map((id) => [id, DEFAULT_HOUSE_PILOTI]));
+  render(<HousePlanMiniature pilotis={pilotis}/>);
+  const plant = screen.getByRole('img', {name: 'Mini planta da casa'});
+  const circles = [...plant.querySelectorAll('circle')];
+  expect(circles).toHaveLength(12);
+  for (const circle of circles) {
+    const [size, level, name] = circle.parentElement!.querySelectorAll('text');
+    expect(circle).toHaveAttribute('r', '12');
+    expect(name.getAttribute('x')).toBe(circle.getAttribute('cx'));
+    const centerY = Number(circle.getAttribute('cy'));
+    const nameY = Number(name.getAttribute('y'));
+    expect(name.textContent?.startsWith('C') ? nameY < centerY : nameY > centerY).toBe(true);
+    expect(Number(size.getAttribute('y'))).toBeLessThan(centerY);
+    expect(Number(level.getAttribute('y'))).toBeGreaterThan(centerY);
+  }
 });
 
 it('aplica a preferência apenas aos IDs e mantém as duas medidas no círculo do resumo', () => {
