@@ -125,8 +125,9 @@ claramente estabelecida.
 - [UI-008 — Análise de Campo](docs/ui-definitions/UI-008-analise-de-campo.md), para planta
   expansível, grupos por largura do card e paridade do editor inline
 
-- [Contrato de referências de fotos e salvamento](docs/TECH-002-contrato-fotos-privadas.md), para
-  compatibilidade entre upload, validação e persistência e visibilidade dos erros da casa
+- [Contrato de referências de fotos e
+  salvamento](docs/architecture-diagrams/TECH-002-contrato-fotos-privadas.md), para compatibilidade
+  entre upload, validação e persistência e visibilidade dos erros da casa
 
 - [UI-006 - Editores flutuantes e teclado no
   mobile](docs/ui-definitions/UI-006-editores-flutuantes-e-teclado-mobile.md), para foco, viewport
