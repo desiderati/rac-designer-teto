@@ -1,4 +1,5 @@
 import {HouseAggregate} from '@/domain/house/house.aggregate.ts';
+import {normalizeUnplacedEmergencyPlan} from '@/domain/house/use-cases/house-views-layout.use-case.ts';
 import {getResilientLevelLayoutIssue} from '@/domain/house/use-cases/resilient-entry-access.ts';
 import {applyPilotiPatch, recalculateRecommendedPilotiData} from '@/domain/house/use-cases/house-piloti.use-case.ts';
 import {
@@ -54,7 +55,8 @@ export function createHouseFieldAnalysisDraft(house: PersistedHouseRecord): Hous
     id: house.id, pilotiIds: getAllPilotiIds(), defaultPiloti: DEFAULT_HOUSE_PILOTI, defaultTerrainType: house.terrainType,
   });
   return structuredClone({
-    house: {...state, views: {top: [], front: [], back: [], side1: [], side2: []}, id: house.id, houseType: house.houseType, terrainType: house.terrainType},
+    house: {...normalizeUnplacedEmergencyPlan(state), views: {top: [], front: [], back: [], side1: [], side2: []},
+      id: house.id, houseType: house.houseType, terrainType: house.terrainType},
     selectedPilotiHeights: house.designSettings.selectedPilotiHeights,
     contraventamentos: house.fieldAnalysis?.status === 'prepared' ? house.fieldAnalysis.contraventamentos : readPersistedBraces(house),
   });

@@ -3,7 +3,8 @@ import type {PersistedHouseRecord} from '../client/src/shared/types/construction
 import type {HouseDrawingElementDocument} from '../client/src/shared/types/house-drawing-document';
 import {setupMobileFirstRacEditorPage} from './helpers/construction-site.helpers';
 import {readConstructionSiteDocument} from './helpers/construction-site-storage.helpers';
-import {getHouseSnapshot} from './helpers/rac-editor.helpers';
+import {confirmEmergencyDoor, getHouseSnapshot} from './helpers/rac-editor.helpers';
+import {expectPlantAnnotations} from './helpers/house-lifecycle.helpers';
 
 const selectedPilotiHeights = [1, 1.2, 1.5, 1.8, 2, 2.2, 2.5, 3];
 const manualBrace = {
@@ -16,10 +17,10 @@ const manualBrace = {
 test.use({isMobile: true, hasTouch: true});
 
 for (const scenario of [
-  {width: 360, houseType: 'tipo6', typeLabel: 'Casa Tipo 6', sideLabel: 'Inferior', setup: true,
-    orientation: {front: 'bottom'}, insertionLabel: 'Frontal'},
-  {width: 767, houseType: 'tipo3', typeLabel: 'Casa Tipo 3', sideLabel: 'Direito', setup: false,
-    orientation: {side2: 'right'}, insertionLabel: 'Quadrado Aberto'},
+  {width: 360, houseType: 'tipo6', panel: 'bottom', doorSide: 'top', setup: true,
+    orientation: {front: 'top'}, insertionLabel: 'Frontal', turns: 1},
+  {width: 767, houseType: 'tipo3', panel: 'left', doorSide: 'right', setup: false,
+    orientation: {side2: 'right'}, insertionLabel: 'Quadrado Aberto', turns: 1},
 ] as const) {
   test.describe(`Análise de Campo ${scenario.houseType} em ${scenario.width}px`, () => {
     test.use({viewport: {width: scenario.width, height: 900}});
@@ -39,9 +40,7 @@ for (const scenario of [
           await page.getByRole('button', {name: 'Confirmar', exact: true}).tap();
         }
         await page.getByRole('button', {name: 'Emergencial 18 m² sem banheiro', exact: true}).tap();
-        await expect(page.getByRole('heading', {name: 'Escolha o Tipo de Casa', exact: true})).toBeVisible();
-        await page.getByRole('button', {name: scenario.typeLabel, exact: true}).tap();
-        await page.getByRole('button', {name: scenario.sideLabel, exact: true}).tap();
+        await confirmEmergencyDoor(page, scenario.panel, 'tap', {turns: scenario.turns, doorSide: scenario.doorSide});
         if (scenario.setup) {
           await page.getByRole('switch', {name: 'Definir como Mestre?'}).setChecked(true);
           await page.getByRole('textbox', {name: 'Nível do piloti em metros'}).fill('0,30');
@@ -90,6 +89,7 @@ for (const scenario of [
 
       const prepared = (await readHouse(page))!;
       expect(prepared.houseType).toBe(scenario.houseType);
+      expect(prepared.drawingDocument.house).not.toHaveProperty('planQuarterTurns');
       expect(prepared.designSettings.selectedPilotiHeights).toEqual(selectedPilotiHeights);
       expect(Object.values(prepared.drawingDocument.house!.pilotis).filter((piloti) => piloti.isMaster)).toHaveLength(1);
       expect(Object.values(prepared.drawingDocument.house!.views).flat()).toHaveLength(0);
@@ -123,6 +123,7 @@ for (const scenario of [
         await expectNoSetupModals(page);
         await expect.poll(async () => (await getHouseSnapshot(page))?.views.top.length).toBe(1);
         await expectInsertedPreparation(page, prepared);
+        await expectPlantAnnotations(page, scenario.doorSide, []);
 
         // No desktop, a nova sessão deve abrir diretamente o Canvas já persistido.
         await page.setViewportSize({width: 1280, height: 900});
@@ -130,6 +131,7 @@ for (const scenario of [
         await expect(page.locator('canvas.upper-canvas')).toBeVisible();
         await expect.poll(async () => (await getHouseSnapshot(page))?.views.top.length).toBe(1);
         await expectInsertedPreparation(page, prepared);
+        await expectPlantAnnotations(page, scenario.doorSide, []);
       });
     });
   });
@@ -146,7 +148,8 @@ test.describe('Rascunho da Análise de Campo em 420px', () => {
     await openFieldAnalysis(page);
     await page.getByRole('button', {name: /Resiliente/}).tap();
     await page.getByRole('button', {name: /Etapa 6 de 6/}).tap();
-    await page.getByRole('button', {name: 'Revisar seleção', exact: true}).tap();
+    await page.getByRole('dialog', {name: 'Configurar Resiliente', exact: true})
+      .getByRole('button', {name: 'Confirmar', exact: true}).tap();
     await expect(page.getByRole('dialog', {name: 'Níveis dos pilotis', exact: true})).toBeHidden();
     await expect.poll(async () => (await readHouse(page))?.drawingDocument.house?.houseDefinition?.bathroomDock).toBe('right');
     const pilotis = (await readHouse(page))!.drawingDocument.house!.pilotis;
@@ -183,7 +186,8 @@ test.describe('Rascunho da Análise de Campo em 420px', () => {
     await expect(page.getByRole('button', {name: /Etapa 5 de 6/})).toHaveAttribute('aria-current', 'step');
     await page.screenshot({path: testInfo.outputPath('seletor-resiliente-956x440.png'), animations: 'disabled'});
     await page.getByRole('button', {name: /Etapa 6 de 6/}).tap();
-    await page.getByRole('button', {name: 'Revisar seleção', exact: true}).tap();
+    await page.getByRole('dialog', {name: 'Configurar Resiliente', exact: true})
+      .getByRole('button', {name: 'Confirmar', exact: true}).tap();
     await page.setViewportSize({width: 420, height: 844});
     await expect(page.getByText('Orientação da frente da Resiliente', {exact: true})).toBeHidden();
     const wizard = page.getByRole('dialog', {name: 'Níveis dos pilotis', exact: true});
@@ -258,8 +262,7 @@ test.describe('Rascunho da Análise de Campo em 420px', () => {
     await openFieldAnalysis(page);
     await page.getByRole('button', {name: 'Confirmar', exact: true}).tap();
     await page.getByRole('button', {name: 'Emergencial 18 m² sem banheiro', exact: true}).tap();
-    await page.getByRole('button', {name: 'Casa Tipo 6', exact: true}).tap();
-    await page.getByRole('button', {name: 'Inferior', exact: true}).tap();
+    await confirmEmergencyDoor(page, 'bottom', 'tap');
     await page.getByRole('textbox', {name: 'Nível do piloti em metros'}).fill('0,40');
     await page.getByRole('textbox', {name: 'Nível do piloti em metros'}).press('Enter');
     await page.getByRole('button', {name: 'Cancelar', exact: true}).tap();
@@ -286,8 +289,7 @@ test.describe('Limites internos do editor inline da Análise de Campo', () => {
     });
     await openFieldAnalysis(page);
     await page.getByRole('button', {name: 'Emergencial 18 m² sem banheiro', exact: true}).tap();
-    await page.getByRole('button', {name: 'Casa Tipo 6', exact: true}).tap();
-    await page.getByRole('button', {name: 'Inferior', exact: true}).tap();
+    await confirmEmergencyDoor(page, 'bottom', 'tap');
     await expectAnalysisReady(page);
     await expectBalancedPlanFraming(page);
     await expect.poll(async () => (await readHouse(page))?.fieldAnalysis?.status).toBe('prepared');
@@ -456,7 +458,7 @@ async function openFieldAnalysis(page: Page) {
 }
 
 async function expectNoSetupModals(page: Page) {
-  await expect(page.getByRole('heading', {name: 'Escolha o Tipo de Casa', exact: true})).toBeHidden();
+  await expect(page.getByRole('dialog', {name: 'Configurar Emergencial', exact: true})).toBeHidden();
   await expect(page.getByRole('heading', {name: /^Pilotis \(/})).toBeHidden();
   await expect(page.getByRole('button', {name: 'Inserir', exact: true})).toBeHidden();
   await expect(page.getByRole('dialog')).toHaveCount(0);
@@ -522,6 +524,7 @@ function configurationOf(record: PersistedHouseRecord) {
     terrainType: record.terrainType,
     designSettings: record.designSettings,
     pilotis: record.drawingDocument.house?.pilotis,
+    planQuarterTurns: record.drawingDocument.house?.planQuarterTurns,
     preAssignedSides: record.drawingDocument.house?.preAssignedSides,
   };
 }

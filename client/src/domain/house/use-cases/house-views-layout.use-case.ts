@@ -1,5 +1,6 @@
 import {
   getHouseSideLabel,
+  getEmergencyCanvasDoorSide,
   HOUSE_VIEW_INSERTION_DECISION_TYPES,
   HOUSE_OPPOSITE_SIDE,
   HOUSE_OPPOSITE_VIEW,
@@ -10,6 +11,7 @@ import {
   type HousePreAssignedSides,
   type HouseSide,
   type HouseSideMapping,
+  type HouseState,
   HouseType,
   type HouseTypeExcludeNull,
   type HouseViewSide,
@@ -128,6 +130,22 @@ export function buildAutoAssignedSides(params: {
   }
 
   return slots;
+}
+
+/** Preparações antigas ainda sem vistas usavam a perspectiva como rotação da planta. */
+export function normalizeUnplacedEmergencyPlan(house: HouseState): HouseState {
+  const {planQuarterTurns, houseType, ...state} = house;
+  if (planQuarterTurns === undefined || (houseType !== 'tipo3' && houseType !== 'tipo6')
+    || Object.values(house.views).some(views => views.length > 0)) return house;
+
+  const side = house.preAssignedSides[houseType === 'tipo3' ? 'side2' : 'front'];
+  return {
+    ...state,
+    houseType,
+    preAssignedSides: side ? buildAutoAssignedSides({
+      houseType, initialSide: getEmergencyCanvasDoorSide(side, planQuarterTurns),
+    }) : state.preAssignedSides,
+  };
 }
 
 export function getPreAssignedSides(params: {

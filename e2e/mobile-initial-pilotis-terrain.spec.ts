@@ -3,7 +3,7 @@ import {mkdirSync} from 'node:fs';
 import {resolve} from 'node:path';
 import {expectBoundsWithinViewport} from './helpers/geometry.helpers';
 import {
-  createHouse, expectNoConsoleErrors, getActiveCanvasObjectSummaryByDebug,
+  confirmEmergencyDoor, createHouse, expectNoConsoleErrors, getActiveCanvasObjectSummaryByDebug,
   getHouseSnapshot, selectCanvasObjectByMyTypeByDebug, setupRacEditorPage,
   startConsoleErrorCapture, triggerHouseAction,
 } from './helpers/rac-editor.helpers';
@@ -33,8 +33,7 @@ test('F1: assistente inicial permite visitar os quatro cantos e inserir em 667x3
   await page.getByRole('button', {name: 'Ferramentas do Canvas', exact: true}).tap();
   await page.getByRole('button', {name: 'Casa TETO (Opções)', exact: true}).tap();
   await page.getByRole('button', {name: 'Emergencial 18 m² sem banheiro', exact: true}).tap();
-  await page.getByRole('button', {name: 'Casa Tipo 6', exact: true}).tap();
-  await page.getByRole('button', {name: 'Superior', exact: true}).tap();
+  await confirmEmergencyDoor(page, 'top', 'tap');
   const wizard = page.getByRole('dialog', {name: 'Níveis dos pilotis', exact: true});
   await expect(wizard).toBeVisible();
   await expectInsideViewport(wizard);

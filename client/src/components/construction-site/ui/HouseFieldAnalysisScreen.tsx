@@ -339,13 +339,13 @@ export function HouseFieldAnalysisScreen({
       {stage === 'type' ? <HouseTypeSelector isOpen onClose={() => {
         if (transitionRef.current) { transitionRef.current = false; return; }
         void leave();
-      }} onSelectType={(type, definition, frontSide) => {
+      }} onSelectType={(type, definition, initialSide) => {
         if (!type) return;
         transitionRef.current = true;
         setHouseType(type);
         setHouseDefinition(definition);
-        if (type === 'resiliente18') {
-          setSelectedSide(frontSide ?? 'left');
+        if (initialSide || type === 'resiliente18') {
+          setSelectedSide(initialSide ?? 'left');
           setStage(selectedSideStage);
         } else {
           setStage('side');

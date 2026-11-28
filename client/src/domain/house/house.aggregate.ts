@@ -29,6 +29,7 @@ import {
   getPreAssignedSides as getPreAssignedSidesForView,
   hasOtherViews as hasOtherViewsInViews,
   hasPreAssignedSides as hasAnyPreAssignedSides,
+  normalizeUnplacedEmergencyPlan,
 } from '@/domain/house/use-cases/house-views-layout.use-case.ts';
 import {
   createDefaultPilotis,
@@ -99,6 +100,7 @@ export class HouseAggregate {
       delete this.state.houseDefinition;
       for (const id of BATHROOM_PILOTI_IDS) delete this.state.pilotis[id];
     }
+    if (this.state.houseType !== type) delete this.state.planQuarterTurns;
     this.state.houseType = type;
     if (type === null) {
       this.state.preAssignedSides = {};
@@ -137,6 +139,7 @@ export class HouseAggregate {
 
   autoAssignAllSides(initialSide: HouseSide): void {
     if (!this.state.houseType) return;
+    delete this.state.planQuarterTurns;
     this.state.preAssignedSides = buildAutoAssignedSides({
       houseType: this.state.houseType,
       initialSide,
@@ -195,6 +198,7 @@ export class HouseAggregate {
 
       this.state.views = result.views;
       this.state.sideMappings = result.sideMappings;
+      if (result.removed) this.normalizeUnplacedPlan();
 
       return {
         removedViewType: result.removed ? params.viewType : null,
@@ -210,11 +214,19 @@ export class HouseAggregate {
 
     this.state.views = result.views;
     this.state.sideMappings = result.sideMappings;
+    if (result.removed) this.normalizeUnplacedPlan();
 
     return {
       removedViewType: result.removedViewType,
       removedCount: result.removed ? 1 : 0,
     };
+  }
+
+  private normalizeUnplacedPlan(): void {
+    const normalized = normalizeUnplacedEmergencyPlan(this.state);
+    if (normalized === this.state) return;
+    this.state.preAssignedSides = normalized.preAssignedSides;
+    delete this.state.planQuarterTurns;
   }
 
   cleanupStaleViews(

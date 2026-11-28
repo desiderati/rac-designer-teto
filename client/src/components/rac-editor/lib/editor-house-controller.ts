@@ -35,6 +35,7 @@ import type {
 } from '@/components/rac-editor/lib/construction-site-session.ts';
 import type {HouseRuntimeSnapshot} from '@/components/rac-editor/lib/house-runtime-snapshot.ts';
 import {createHouseStateSnapshot} from '@/components/rac-editor/lib/house-state-snapshot.ts';
+import {normalizeUnplacedEmergencyPlan} from '@/domain/house/use-cases/house-views-layout.use-case.ts';
 import type {
   HouseRuntimeGroupRef,
   HouseVisualRuntimePort,
@@ -264,8 +265,8 @@ export class EditorHouseController<TGroup extends HouseRuntimeGroupRef> {
     return this.queries.getHouseType();
   }
 
-  setHouseType(type: HouseType, definition?: ResilientDefinition): void {
-    this.commands.setHouseType(type, definition);
+  setHouseType(type: HouseType, definition?: ResilientDefinition, deferSave?: boolean): void {
+    this.commands.setHouseType(type, definition, deferSave);
   }
 
   getTerrainType(): number {
@@ -306,7 +307,7 @@ export class EditorHouseController<TGroup extends HouseRuntimeGroupRef> {
 
   loadHouseDrawingDocument(document: HouseDrawingDocument): void {
     this.viewer3D = normalizeHouseDrawingViewer3D(document.viewer3D);
-    this.house = createHouseStateSnapshot(document.house);
+    this.house = createHouseStateSnapshot(document.house && normalizeUnplacedEmergencyPlan(document.house));
     this.session.hydrateFromPersistedDocument({
       familyName: document.setup.familyName,
       selectedPilotiHeights: document.setup.selectedPilotiHeights,

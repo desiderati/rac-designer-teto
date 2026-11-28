@@ -9,6 +9,8 @@ export interface HouseState {
   id: HouseId;
   houseType: HouseType;
   houseDefinition?: ResilientDefinition;
+  /** Perspectiva gravada por versões anteriores do seletor da Emergencial. */
+  planQuarterTurns?: HouseQuarterTurns;
   pilotis: Record<string, HousePiloti>;
   terrainType: number;
   views: HouseViews;
@@ -31,6 +33,7 @@ export interface House3DElement {
 }
 
 export type HouseSide = 'top' | 'bottom' | 'left' | 'right';
+export type HouseQuarterTurns = 0 | 1 | 2 | 3;
 
 export type House3DFace = 'front' | 'back' | 'left' | 'right'
 
@@ -61,6 +64,11 @@ export const HOUSE_OPPOSITE_SIDE: Record<HouseSide, HouseSide> = {
   left: 'right',
   right: 'left',
 };
+
+/** Nas perspectivas opostas à inicial, o outro lado de cada eixo fica voltado para o Canvas. */
+export function getEmergencyCanvasDoorSide(side: HouseSide, perspective: HouseQuarterTurns): HouseSide {
+  return perspective === 1 || perspective === 2 ? HOUSE_OPPOSITE_SIDE[side] : side;
+}
 
 export function getHouseSideLabel(side: HouseSide): string {
   switch (side) {

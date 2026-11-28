@@ -1,17 +1,17 @@
 import {expect, test} from '@playwright/test';
 import type {HouseSide, HouseViewType} from '../client/src/shared/types/house';
-import {expectNoConsoleErrors, setupRacEditorPage, startConsoleErrorCapture, triggerHouseAction}
+import {confirmEmergencyDoor, expectNoConsoleErrors, setupRacEditorPage, startConsoleErrorCapture, triggerHouseAction}
   from './helpers/rac-editor.helpers';
 import {expectPlantAnnotations, expectReadableViewLabels, expectViews, inspectViewer, moveViewThroughUI, removeElevationThroughUI,
   saveAndReloadHouse, type Face}
   from './helpers/house-lifecycle.helpers';
 
-const scenarios: Array<{type: 'tipo3' | 'tipo6'; side: HouseSide; choice: string; face: Face}> = [
-  {type: 'tipo6', side: 'top', choice: 'Superior', face: 'front'},
-  {type: 'tipo6', side: 'bottom', choice: 'Inferior', face: 'back'},
-  {type: 'tipo3', side: 'left', choice: 'Esquerdo', face: 'right'},
-  {type: 'tipo3', side: 'right', choice: 'Direito', face: 'left'},
-];
+const scenarios = [
+  {type: 'tipo6', panel: 'top', side: 'top', face: 'front', turns: 0},
+  {type: 'tipo6', panel: 'top', side: 'bottom', face: 'back', turns: 2},
+  {type: 'tipo3', panel: 'left', side: 'left', face: 'right', turns: 3},
+  {type: 'tipo3', panel: 'left', side: 'right', face: 'left', turns: 1},
+] as const satisfies readonly {type: 'tipo3' | 'tipo6'; panel: HouseSide; side: HouseSide; face: Face; turns: number}[];
 const opposite: Record<HouseSide, HouseSide> = {top: 'bottom', bottom: 'top', left: 'right', right: 'left'};
 
 test.describe('Ciclo da casa pela interface e cena 3D', () => {
@@ -55,8 +55,7 @@ test.describe('Ciclo da casa pela interface e cena 3D', () => {
         const confirm = page.getByRole('button', {name: 'Confirmar', exact: true});
         if (await confirm.isVisible()) await confirm.click();
         await page.getByRole('button', {name: 'Emergencial 18 m² sem banheiro', exact: true}).click();
-        await page.getByRole('button', {name: scenario.type === 'tipo6' ? 'Casa Tipo 6' : 'Casa Tipo 3'}).click();
-        await page.getByRole('button', {name: scenario.choice, exact: true}).click();
+        await confirmEmergencyDoor(page, scenario.panel, 'click', {turns: scenario.turns, doorSide: scenario.side});
         const master = page.getByRole('switch', {name: 'Definir como Mestre?'});
         await expect(master).toBeVisible();
         if (await master.getAttribute('data-state') !== 'checked') await master.click();

@@ -31,7 +31,7 @@ import {
 } from '@/components/rac-editor/@canvas/lib/canvas-object-dom-events.ts';
 import {BATHROOM_PILOTI_IDS, type ResilientDefinition} from '@/shared/types/resilient-house.ts';
 import {
-  getResilientElevationViewType, getSavedResilientFrontSide, hasResilientElevationForSide, type ResilientFrontSide,
+  getResilientElevationViewType, getSavedResilientFrontSide, hasResilientElevationForSide,
 } from '@/shared/lib/resilient-plan.ts';
 import {getResilientLevelLayoutIssue} from '@/domain/house/use-cases/resilient-entry-access.ts';
 import {useHouseStoreEmitter} from '@/components/rac-editor/lib/house-store.ts';
@@ -416,8 +416,7 @@ export function useCanvasHouseViewActions({
       if (selectedSetupPilotiHeights) {
         houseWritePort.applyPilotisSetup({selectedPilotiHeights: selectedSetupPilotiHeights, deferSave: true});
       }
-      if (setup.definition) houseWritePort.setHouseType(setup.type, setup.definition);
-      else houseWritePort.setHouseType(setup.type);
+      houseWritePort.setHouseType(setup.type, setup.definition, Boolean(runHouseInsertion));
       houseWritePort.autoAssignAllSides(setup.type === 'tipo3' ? 'side2' : 'front', side);
       houseWritePort.applyInitialPilotiNiveis(setup.definition ? {...niveis, ...DEFAULT_INITIAL_BATHROOM_NIVEIS} : niveis);
       if (setup.definition) {
@@ -585,18 +584,18 @@ export function useCanvasHouseViewActions({
   };
 
   const handleHouseTypeSelected =
-    (type: HouseType, definition?: ResilientDefinition, replacement?: HouseReplacement, frontSide?: ResilientFrontSide) => {
+    (type: HouseType, definition?: ResilientDefinition, replacement?: HouseReplacement, initialSide?: HouseSide) => {
       if (!type) return;
-      if (type === 'resiliente18') {
-        if (!definition || !frontSide) return;
+      if (type === 'resiliente18' && (!definition || (initialSide !== 'left' && initialSide !== 'right'))) return;
+      if (initialSide) {
         const setup = {type, definition, replacement};
         if (shouldConfigureCornerPilotiNiveisOnHouseInsert()) {
           setPendingHouseSetup(setup);
           setPendingViewType(null);
-          setPendingNivelSide(frontSide);
+          setPendingNivelSide(initialSide);
           setNivelDefinitionOpen(true);
         } else {
-          applyPendingHouseSetup(setup, frontSide, DEFAULT_INITIAL_CORNER_NIVEIS);
+          applyPendingHouseSetup(setup, initialSide, DEFAULT_INITIAL_CORNER_NIVEIS);
         }
         return;
       }

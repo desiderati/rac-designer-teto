@@ -42,7 +42,7 @@ export function HouseFieldAnalysisPreview({
       renderOnAddRemove: false, backgroundColor: '#fff'});
     const group = createConfiguredHouseViewGroup({canvas, viewType: 'top', instanceId: 'field-analysis-preview',
       houseType: draft.house.houseType, houseDefinition: draft.house.houseDefinition,
-      frontSide, pilotis: draft.house.pilotis, terrainType: draft.house.terrainType});
+      frontSide, pilotis: house.pilotis, terrainType: house.terrainType});
     refreshTopDoorMarkersInViews({houseType: draft.house.houseType, sideMappings: draft.house.sideMappings,
       preAssignedSides: draft.house.preAssignedSides, topViews: [{instanceId: 'field-analysis-preview', group}]});
     const circles = styleFieldAnalysisPilotis(group, selectedPilotiId);
@@ -116,7 +116,7 @@ export function HouseFieldAnalysisPreview({
       scheduler.cancel();
       void canvas.dispose().then(() => element.remove());
     };
-  }, [compact, draft, frontSide, selectedPilotiId, showPilotiIds, visiblePilotiIds]);
+  }, [compact, draft, frontSide, house, selectedPilotiId, showPilotiIds, visiblePilotiIds]);
   return <div ref={containerRef} aria-label='Planta da casa: selecione um piloti'
     className={`relative w-full min-w-0${compact ? ' overflow-hidden' : ''}`}>
     {targets.map(({id, x, y, diameter}) => <button key={id} type='button' aria-label={`Selecionar piloti ${getPilotiName(id, bathroomLabels)}`}

@@ -58,8 +58,11 @@ definição e a preparação da Análise de Campo para começar uma nova configu
 ## Configuração e retomada
 
 1. Na primeira definição, a pessoa escolhe as alturas disponíveis, se essa etapa estiver habilitada,
-   e o modelo da casa. Na Emergencial, escolhe o Tipo 3 ou 6 e a orientação. Na Resiliente, escolhe
-   a porta, as três janelas, os ajustes, o banheiro e o caimento no [seletor em seis
+   e o modelo da casa. Na Emergencial, escolhe o painel da porta e revisa a seleção no mesmo seletor
+   usado pelo Canvas. O quadrado esquerdo ou direito define o Tipo 3, e a diagonal direita da
+   fachada superior ou inferior define o Tipo 6. A perspectiva da prévia define em qual desses lados
+   a porta aparece no Canvas. A planta da Emergencial é inserida na horizontal. Na Resiliente,
+   escolhe a porta, as três janelas, os ajustes, o banheiro e o caimento no [seletor em seis
    etapas](../product-requirements/PRD-006-moradia-resiliente-18m2.prd.assets/visual-selector-spec.md)
    compartilhado com o Canvas. A revisão usa a orientação indicada pela agulha e avança para os
    níveis. [Regras de vistas por modelo](BUS-003-vistas-por-tipo.md)

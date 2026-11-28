@@ -27,8 +27,8 @@ export interface HouseSetupWritePort {
  * Comandos de ciclo de vida da casa no editor.
  */
 export interface HouseLifecycleWritePort {
-  /** Define o tipo de casa ativo, ou limpa a seleção quando o valor for `null`. */
-  setHouseType(type: HouseType, definition?: ResilientDefinition): void;
+  /** Define o tipo ativo, com opção de adiar a gravação até salvar o desenho completo. */
+  setHouseType(type: HouseType, definition?: ResilientDefinition, deferSave?: boolean): void;
 
   /** Atualiza escadas automáticas conforme as configurações atuais. */
   refreshAutoStairsForCurrentSettings(): void;

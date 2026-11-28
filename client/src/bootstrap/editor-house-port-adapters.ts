@@ -82,7 +82,7 @@ export interface EditorHouseWriteSource {
   refreshHouseViewReferenceMarkersForCurrentHouse(): void;
   refreshPilotiNameLabelsForCurrentSettings(): void;
   refreshElevationNivelLabelsForCurrentSettings(): void;
-  setHouseType(type: HouseType, definition?: ResilientDefinition): void;
+  setHouseType(type: HouseType, definition?: ResilientDefinition, deferSave?: boolean): void;
   reset(houseId?: string): void;
   setTerrainType(terrainType: number): number;
   removeView(instanceId: HouseViewInstanceId): void;
@@ -196,7 +196,7 @@ export function createEditorHouseWritePort(source: EditorHouseWriteSource): Hous
     refreshHouseViewReferenceMarkersForCurrentHouse: () => source.refreshHouseViewReferenceMarkersForCurrentHouse(),
     refreshPilotiNameLabelsForCurrentSettings: () => source.refreshPilotiNameLabelsForCurrentSettings(),
     refreshElevationNivelLabelsForCurrentSettings: () => source.refreshElevationNivelLabelsForCurrentSettings(),
-    setHouseType: (type, definition) => source.setHouseType(type, definition),
+    setHouseType: (type, definition, deferSave) => source.setHouseType(type, definition, deferSave),
     resetHouse: (houseId) => houseId === undefined ? source.reset() : source.reset(houseId),
     setTerrainType: (terrainType) => source.setTerrainType(terrainType),
     removeView: (instanceId) => source.removeView(instanceId),

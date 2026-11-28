@@ -151,7 +151,7 @@ describe('useCanvasHouseViewActions house insertion events', () => {
     }
     expect(setSideSelectorOpen).not.toHaveBeenCalledWith(true);
     expect(runHouseInsertion).toHaveBeenCalledOnce();
-    expect(write.setHouseType).toHaveBeenCalledWith('resiliente18', DEFAULT_RESILIENT_DEFINITION);
+    expect(write.setHouseType).toHaveBeenCalledWith('resiliente18', DEFAULT_RESILIENT_DEFINITION, true);
     expect(write.applyPilotisSetup).toHaveBeenCalledWith({selectedPilotiHeights: [1, 1.5], deferSave: true});
     expect(write.autoAssignAllSides).toHaveBeenCalledWith('front', 'right');
     expect(write.applyInitialPilotiNiveis).toHaveBeenCalledWith(expect.objectContaining({
@@ -166,7 +166,7 @@ describe('useCanvasHouseViewActions house insertion events', () => {
     }));
   });
 
-  it('confirma a redefinição para Emergencial pela orientação quando os níveis estão desativados', async () => {
+  it('confirma a redefinição para Emergencial com a porta escolhida quando os níveis estão desativados', async () => {
     const read = createHouseReadPort();
     const write = createHouseWritePort();
     const group = createGroup({height: 100, bounds: {left: 0, top: 0, width: 300, height: 100}, objects: []});
@@ -190,16 +190,14 @@ describe('useCanvasHouseViewActions house insertion events', () => {
         shouldConfigureCornerPilotiNiveisOnHouseInsert: () => false,
       });
     });
-    act(() => result.current.handleHouseTypeSelected('tipo6', undefined, {intent, prepare}));
     expect(write.setHouseType).not.toHaveBeenCalled();
     expect(prepare).not.toHaveBeenCalled();
     await act(async () => {
-      result.current.handleSideSelected('top');
-      result.current.handleSideSelectorClose();
+      result.current.handleHouseTypeSelected('tipo6', undefined, {intent, prepare}, 'top');
     });
     expect(runHouseInsertion).toHaveBeenCalledExactlyOnceWith(expect.any(Function), intent);
     expect(prepare).toHaveBeenCalledOnce();
-    expect(write.setHouseType).toHaveBeenCalledExactlyOnceWith('tipo6');
+    expect(write.setHouseType).toHaveBeenCalledExactlyOnceWith('tipo6', undefined, true);
     expect(write.autoAssignAllSides).toHaveBeenCalledExactlyOnceWith('front', 'top');
     expect(write.applyInitialPilotiNiveis).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({piloti_0_0: {nivel: 0.2, isMaster: true}}));
     expect(setNivelDefinitionOpen).not.toHaveBeenCalledWith(true);
@@ -224,7 +222,7 @@ describe('useCanvasHouseViewActions house insertion events', () => {
       setSideSelectorMode: vi.fn(), setHouseSideSlots: vi.fn(), pendingNivelSide: null,
       setPendingNivelSide: vi.fn(), niveisAppliedRef: {current: false}, transitionToNivelRef: {current: false},
       setSideSelectorOpen: vi.fn(), setNivelDefinitionOpen: vi.fn(), runHouseInsertion,
-      getPreparedHouse: () => ({contraventamentos: []} as any),
+      getPreparedHouse: () => ({house: {houseType: 'tipo6'}, contraventamentos: []} as any),
     }));
     act(() => {
       result.current.handleAddHouseView('front');

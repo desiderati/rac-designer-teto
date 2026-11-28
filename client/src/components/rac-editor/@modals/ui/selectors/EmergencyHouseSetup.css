@@ -1,0 +1,13 @@
+.emergency-drawing {
+  min-block-size: 190px;
+}
+
+.emergency-drawing .resilient-drawing__svg [data-emergency-selected='true'] > .resilient-drawing__panel,
+.emergency-drawing .emergency-drawing__door {
+  fill: var(--selector-blue-fill);
+  stroke: var(--selector-blue);
+}
+
+.emergency-drawing .emergency-drawing__occlusion {
+  cursor: default;
+}

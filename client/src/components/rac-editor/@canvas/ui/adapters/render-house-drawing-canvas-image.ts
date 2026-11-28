@@ -4,6 +4,7 @@ import {refreshTopDoorMarkersInViews} from '../../lib/house-top-view-door-marker
 import {applyFieldAnalysisContraventamentos} from '../../lib/field-analysis-contraventamentos.ts';
 import {Canvas as FabricCanvas} from 'fabric';
 import type {PersistedHouseRecord} from '@/shared/types/construction-site.ts';
+import {normalizeUnplacedEmergencyPlan} from '@/domain/house/use-cases/house-views-layout.use-case.ts';
 import {CANVAS_STYLE} from '@/shared/config.ts';
 import {CANVAS_HEIGHT, CANVAS_WIDTH} from '@/shared/constants.ts';
 import type {CanvasImageExportOptions} from '@/components/rac-editor/@canvas/ports/CanvasDocumentPort.ts';
@@ -100,19 +101,21 @@ async function renderHouseDrawingCanvasImageDataUrlUncached(house: PersistedHous
     }
     if (house.drawingDocument.house) port.applyHouseDefinition?.(house.drawingDocument.house, house.fieldAnalysis?.status === 'prepared' ? house.fieldAnalysis.contraventamentos : undefined);
 
-    if (house.houseType && Object.values(house.drawingDocument.house?.pilotis ?? {}).some((point) => point.isMaster) && !canvas.getObjects().some((object) => (object as {myType?: string}).myType === 'house')) {
+    const savedPlan = house.drawingDocument.house;
+    if (house.houseType && savedPlan && Object.values(savedPlan.pilotis).some((point) => point.isMaster)
+      && !canvas.getObjects().some((object) => (object as {myType?: string}).myType === 'house')) {
+      const {houseDefinition, sideMappings, preAssignedSides, pilotis} = normalizeUnplacedEmergencyPlan(savedPlan);
       const group = createConfiguredHouseViewGroup({
         canvas, viewType: 'top', instanceId: 'prepared-rac-top', houseType: house.houseType,
-        houseDefinition: house.drawingDocument.house.houseDefinition,
-        frontSide: house.drawingDocument.house.sideMappings.right === 'front' ? 'right' : house.drawingDocument.house.preAssignedSides.front,
-        pilotis: house.drawingDocument.house.pilotis, terrainType: house.terrainType,
+        houseDefinition, frontSide: sideMappings.right === 'front' ? 'right' : preAssignedSides.front,
+        pilotis, terrainType: house.terrainType,
       });
-      refreshTopDoorMarkersInViews({houseType: house.houseType, sideMappings: house.drawingDocument.house.sideMappings, preAssignedSides: house.drawingDocument.house.preAssignedSides, topViews: [{instanceId: 'prepared-rac-top', group}]});
+      refreshTopDoorMarkersInViews({houseType: house.houseType, sideMappings, preAssignedSides,
+        topViews: [{instanceId: 'prepared-rac-top', group}]});
       applyFieldAnalysisContraventamentos(group, house.fieldAnalysis?.contraventamentos ?? []);
       if (house.houseType === 'resiliente18') {
         refreshAutoStairsInViews({
-          houseType: house.houseType, sideMappings: house.drawingDocument.house.sideMappings,
-          pilotis: house.drawingDocument.house.pilotis,
+          houseType: house.houseType, sideMappings, pilotis,
           topView: [{instanceId: 'prepared-rac-top', group}], elevationViews: [],
         });
       }

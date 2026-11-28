@@ -33,6 +33,7 @@ const HOUSE_STATE_KEYS = [
   'id',
   'houseType',
   'houseDefinition',
+  'planQuarterTurns',
   'pilotis',
   'terrainType',
   'views',
@@ -319,6 +320,10 @@ function isHouseState(value: unknown): value is HouseState {
   return isNonEmptyString(value.id)
     && isHouseType(value.houseType)
     && (value.houseType === 'resiliente18' ? isResilientDefinition(value.houseDefinition) : value.houseDefinition === undefined)
+    && (value.planQuarterTurns === undefined
+      || ((value.houseType === 'tipo3' || value.houseType === 'tipo6')
+        && (value.planQuarterTurns === 0 || value.planQuarterTurns === 1
+          || value.planQuarterTurns === 2 || value.planQuarterTurns === 3)))
     && isHousePilotis(value.pilotis)
     && isFiniteNumber(value.terrainType)
     && isHouseViews(value.views, value.houseType)

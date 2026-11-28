@@ -17,15 +17,15 @@ export class EditorHouseSetupCommandService {
   constructor(private readonly args: EditorHouseSetupCommandServiceArgs) {
   }
 
-  setHouseType(type: HouseType, definition?: ResilientDefinition): void {
+  setHouseType(type: HouseType, definition?: ResilientDefinition, deferSave = false): void {
     const aggregate = this.args.getAggregate();
     if (!aggregate) return;
 
     const previousType = aggregate.getHouseType();
     aggregate.setHouseType(type, definition);
     this.args.persistHouse();
-    // A configuração da Resiliente é persistida junto com o desenho ao entrar ou sair do modelo.
-    if (type !== 'resiliente18' && previousType !== 'resiliente18') this.args.syncConstructionSiteSession();
+    // Na inserção e nas transições da Resiliente, os metadados são salvos junto com o desenho.
+    if (!deferSave && type !== 'resiliente18' && previousType !== 'resiliente18') this.args.syncConstructionSiteSession();
     this.args.refreshTopDoorMarkers();
     this.args.notify();
   }

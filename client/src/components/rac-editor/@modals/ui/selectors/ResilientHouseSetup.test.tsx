@@ -21,7 +21,7 @@ describe('Seletor em perspectiva da Resiliente', () => {
     render(<ResilientHouseSetup onClose={onClose} onConfirm={onConfirm}/>);
 
     expect(step(1)).toHaveAttribute('aria-current', 'step');
-    expect(target('Revisar seleção')).toBeDisabled();
+    expect(target('Confirmar')).toBeDisabled();
     fireEvent.click(target('Girar vista'));
     expect(step(1)).toHaveAttribute('aria-current', 'step');
     expect(document.querySelector('[data-perspective]')).toHaveAttribute('data-perspective', 'rear');
@@ -35,8 +35,8 @@ describe('Seletor em perspectiva da Resiliente', () => {
     expect(step(2)).toHaveAccessibleName('Etapa 2 de 6, Ajustar Janelas 3/3');
 
     selectStep(6);
-    expect(target('Revisar seleção')).toBeEnabled();
-    fireEvent.click(target('Revisar seleção'));
+    expect(target('Confirmar')).toBeEnabled();
+    fireEvent.click(target('Confirmar'));
     expect(onConfirm).toHaveBeenCalledWith({...DEFAULT_RESILIENT_LAYOUT, windows: ['left-2', 'left-4', 'front-1']}, 'right');
     expect(onClose).not.toHaveBeenCalled();
   });
@@ -77,7 +77,7 @@ describe('Seletor em perspectiva da Resiliente', () => {
       }
 
       selectStep(6);
-      fireEvent.click(target('Revisar seleção'));
+      fireEvent.click(target('Confirmar'));
       expect(onConfirm).toHaveBeenCalledWith(DEFAULT_RESILIENT_LAYOUT, frontSide);
       expect(getResilientPlanSide(getResilientCanvasTopFace(rotationCount), frontSide)).toBe('top');
     });
@@ -97,7 +97,7 @@ describe('Seletor em perspectiva da Resiliente', () => {
     expect(screen.getByText(instruction)).not.toBeVisible();
     const compass = target(/^Topo do canvas/);
     await user.hover(compass);
-    expect(screen.getByText('A seta indica a lateral voltada para o topo do canvas.')).toBeVisible();
+    expect(screen.getByText('A seta indica o lado da casa voltado para o topo do canvas.')).toBeVisible();
     await user.hover(target('Cancelar'));
     expect(screen.getByText(instruction)).toBeVisible();
     expect(rotate).toHaveAccessibleDescription(help);
@@ -135,7 +135,7 @@ describe('Seletor em perspectiva da Resiliente', () => {
     expect(target(/^Encaixe 10 para o banheiro/)).toHaveAttribute('aria-pressed', 'true');
 
     selectStep(6);
-    fireEvent.click(target('Revisar seleção'));
+    fireEvent.click(target('Confirmar'));
     expect(onConfirm).toHaveBeenCalledWith(DEFAULT_RESILIENT_LAYOUT, 'left');
   });
 
@@ -202,7 +202,7 @@ describe('Seletor em perspectiva da Resiliente', () => {
     selectStep(5);
     expect(target(/^Inverter caimento · Direção atual: lateral direita/)).toBeEnabled();
     selectStep(6);
-    fireEvent.click(target('Revisar seleção'));
+    fireEvent.click(target('Confirmar'));
     expect(onConfirm).toHaveBeenCalledWith(expect.objectContaining({
       bathroomDock: 'rear', bathroomSlot: 0, adjustments: {front: 0, rear: 2}, roofSlope: 'right',
     }), 'left');
@@ -272,7 +272,7 @@ describe('Seletor em perspectiva da Resiliente', () => {
 
     expect(target(/^Porta de entrada · Frente · Painel 1/)).toHaveAttribute('aria-pressed', 'true');
     selectStep(6);
-    fireEvent.click(target('Revisar seleção'));
+    fireEvent.click(target('Confirmar'));
     expect(onConfirm).toHaveBeenCalledWith(expect.objectContaining({
       ...initial, bathroomSlot: 0, roofSlope: 'left',
     }), 'left');

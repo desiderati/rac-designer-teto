@@ -2,8 +2,9 @@ import {useState} from 'react';
 import {FontAwesomeIcon} from '@fortawesome/react-fontawesome';
 import {faDoorOpen, faHome} from '@fortawesome/free-solid-svg-icons';
 import {TwoCardSelector} from './TwoCardSelector.tsx';
+import {EmergencyHouseSetup} from './EmergencyHouseSetup.tsx';
 import {ResilientHouseSetup} from './ResilientHouseSetup.tsx';
-import type {HouseType} from '@/shared/types/house.ts';
+import type {HouseSide, HouseType} from '@/shared/types/house.ts';
 import type {ResilientDefinition} from '@/shared/types/resilient-house.ts';
 import type {ResilientFrontSide} from '@/shared/lib/resilient-plan.ts';
 
@@ -12,7 +13,8 @@ export interface ResilientSetupSelection {
   frontSide: ResilientFrontSide;
 }
 
-export type SelectHouseType = (type: HouseType, definition?: ResilientDefinition, frontSide?: ResilientFrontSide) => void;
+export type SelectHouseType = (type: HouseType, definition?: ResilientDefinition,
+  initialSide?: HouseSide) => void;
 
 interface HouseTypeSelectorProps {
   isOpen: boolean;
@@ -27,8 +29,8 @@ export function HouseTypeSelector({isOpen, ...props}: HouseTypeSelectorProps) {
 
 function OpenHouseTypeSelector({onClose, onSelectType, resilientToRedefine}: Omit<HouseTypeSelectorProps, 'isOpen'>) {
   const [step, setStep] = useState<'model' | 'emergency' | 'resilient'>('model');
-  const handleSelect: SelectHouseType = (type, definition, frontSide) => {
-    onSelectType(type, definition, frontSide);
+  const handleSelect: SelectHouseType = (type, definition, initialSide) => {
+    onSelectType(type, definition, initialSide);
     onClose();
   };
 
@@ -39,23 +41,8 @@ function OpenHouseTypeSelector({onClose, onSelectType, resilientToRedefine}: Omi
   }
 
   if (step === 'emergency') {
-    return (
-      <TwoCardSelector
-        isOpen
-        onClose={onClose}
-        title='Escolha o Tipo de Casa'
-        left={{
-          label: 'Casa Tipo 6',
-          icon: <FontAwesomeIcon icon={faHome} className='text-4xl text-primary'/>,
-          onClick: () => handleSelect('tipo6'),
-        }}
-        right={{
-          label: 'Casa Tipo 3',
-          icon: <FontAwesomeIcon icon={faDoorOpen} className='text-4xl text-primary'/>,
-          onClick: () => handleSelect('tipo3'),
-        }}
-      />
-    );
+    return <EmergencyHouseSetup onClose={onClose}
+      onConfirm={(type, doorSide) => handleSelect(type, undefined, doorSide)}/>;
   }
 
   return (

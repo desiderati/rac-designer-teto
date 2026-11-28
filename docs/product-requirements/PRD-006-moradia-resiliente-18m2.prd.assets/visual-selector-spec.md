@@ -123,7 +123,7 @@ O seletor oferece **dez posições candidatas** nas quatro paredes.
 
 A barra conserva a ordem numérica. As etapas anteriores ficam agrupadas à esquerda com a ativa, e as
 seguintes ficam recolhidas à direita. Só a etapa ativa mostra o nome, que pode ocupar uma linha
-própria em telas estreitas. **Revisar seleção** permanece visível à direita e só é habilitado na
+própria em telas estreitas. O botão **Confirmar** permanece visível à direita e só é habilitado na
 etapa 6 com a configuração completa e válida.
 
 - **Seleção direta.** Clicar ou tocar na superfície dos painéis para escolher porta, janelas, ajuste
@@ -148,8 +148,8 @@ etapa 6 com a configuração completa e válida.
 
 - **Rotação.** **Girar vista** fica no canto inferior direito e gira a perspectiva para a direita,
   preservando as escolhas dos painéis, do banheiro e do caimento. Alternar entre as seis etapas
-  mantém a perspectiva atual. Ao confirmar **Revisar seleção**, a lateral indicada pela agulha
-  determina o topo da planta. O assistente segue diretamente para os níveis.
+  mantém a perspectiva atual. Ao clicar em **Confirmar**, a lateral indicada pela agulha determina o
+  topo da planta. O assistente segue diretamente para os níveis.
 
 - **Agulha de orientação.** No canto superior direito, usar a agulha com moldura circular externa e
   sem anel interno. Ela aponta para a parede longa voltada para o topo do canvas na vista atual. A

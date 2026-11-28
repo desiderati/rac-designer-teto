@@ -205,7 +205,7 @@ export function ResilientHouseSetup({onClose, onConfirm, initialDefinition, init
     adjustment: 'Selecione o painel de ajuste em uma parede curta.',
     bathroom: 'Selecione nos painéis onde encaixar o banheiro.',
     slope: slopeLocked ? 'Caimento fixo para o lado oposto ao banheiro.' : 'Clique no telhado para definir o lado do caimento.',
-    review: 'Confira a configuração e clique em Revisar seleção.',
+    review: 'Confira a configuração e clique em Confirmar.',
   };
 
   return (
@@ -233,7 +233,7 @@ export function ResilientHouseSetup({onClose, onConfirm, initialDefinition, init
         </ol>
         <Button type='button' className='resilient-setup__review' disabled={!canReview || step !== 'review'}
           onClick={() => {if (canReview && step === 'review') onConfirm(definition, getResilientCanvasTopFace(view));}}>
-          Revisar seleção
+          Confirmar
         </Button>
         <p className='resilient-setup__step-caption' aria-hidden='true'>
           {STEPS.find(([key]) => key === step)?.[1]}{step === 'windows' ? ' ' + definition.windows.length + '/3' : ''}

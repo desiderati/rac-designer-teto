@@ -1,5 +1,6 @@
 import {describe, expect, it} from 'vitest';
 import {HouseAggregate} from '@/domain/house/house.aggregate.ts';
+import {normalizeUnplacedEmergencyPlan} from '@/domain/house/use-cases/house-views-layout.use-case.ts';
 import {HouseState, HouseViewType} from '@/shared/types/house.ts';
 import {DEFAULT_RESILIENT_DEFINITION} from '@/shared/types/resilient-house.ts';
 
@@ -127,6 +128,23 @@ describe('house.aggregate.ts', () => {
     expect(removed.removedCount).toBe(1);
     expect(aggregate.toState().views.front).toHaveLength(0);
     expect(aggregate.toState().sideMappings.top).toBeNull();
+  });
+
+  it('usa o lado da prévia antiga ao inserir ou reinserir uma planta Emergencial', () => {
+    const state = createState({houseType: 'tipo3'});
+    state.planQuarterTurns = 1;
+    state.preAssignedSides = {side2: 'left', side1: 'right', back_0: 'top', back_1: 'bottom'};
+
+    const prepared = normalizeUnplacedEmergencyPlan(state);
+    expect(prepared).not.toHaveProperty('planQuarterTurns');
+    expect(prepared.preAssignedSides).toEqual({side2: 'right', side1: 'left', back_0: 'top', back_1: 'bottom'});
+    expect(state.preAssignedSides.side2).toBe('left');
+
+    const aggregate = HouseAggregate.fromState(state);
+    aggregate.registerView({viewType: 'top', instanceId: 'top_0'});
+    expect(normalizeUnplacedEmergencyPlan(state)).toBe(state);
+    aggregate.removeView({instanceId: 'top_0'});
+    expect(aggregate.toState()).toEqual(prepared);
   });
 
   it('reserva uma vaga por direção e mantém a orientação ao retirar uma elevação', () => {

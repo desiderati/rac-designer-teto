@@ -59,7 +59,7 @@ export function useRacEditorController({onExit}: {onExit: () => void | Promise<v
   const [selectedSetupPilotiHeights, setSelectedSetupPilotiHeights] = useState<readonly number[]>(DEFAULT_HOUSE_PILOTI_HEIGHTS);
   const [resilientRedefinition, setResilientRedefinition] = useState<ResilientSetupSelection & {houseId: string}>();
 
-  const handleHouseTypeSelected: SelectHouseType = (type, definition, frontSide) => {
+  const handleHouseTypeSelected: SelectHouseType = (type, definition, initialSide) => {
     const replacement = resilientRedefinition ? {
       intent: {kind: 'redefine' as const, houseId: resilientRedefinition.houseId},
       prepare: () => {
@@ -71,7 +71,7 @@ export function useRacEditorController({onExit}: {onExit: () => void | Promise<v
         houseDrawingDocumentPort.setViewer3D?.({...viewer, cameraPose: null});
       },
     } : undefined;
-    handleHouseTypeSelectedFromFlow(type, definition, replacement, frontSide);
+    handleHouseTypeSelectedFromFlow(type, definition, replacement, initialSide);
   };
 
 

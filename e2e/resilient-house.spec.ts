@@ -9,7 +9,7 @@ import type {HouseDrawingElementDocument} from '../client/src/shared/types/house
 import {DEFAULT_HOUSE_PILOTI_HEIGHTS} from '../client/src/shared/types/house';
 import {formatNivel, formatPilotiHeight} from '../client/src/shared/types/piloti';
 import {
-  getHouseSnapshot, getPilotiScreenPositionByDebug, openPilotiEditorByDebug, setupRacEditorPage,
+  confirmEmergencyDoor, getHouseSnapshot, getPilotiScreenPositionByDebug, openPilotiEditorByDebug, setupRacEditorPage,
   selectCanvasObjectByMyTypeByDebug, triggerElementsAction,
 } from './helpers/rac-editor.helpers';
 import {expectReadableViewLabels, expectViews, moveViewThroughUI, readRenderedScene, saveAndReloadHouse} from './helpers/house-lifecycle.helpers';
@@ -27,7 +27,7 @@ test('insere a Resiliente sem a etapa de níveis e abre os dois modos de ediçã
   await page.getByRole('button', {name: /Resiliente/}).click();
   const setup = page.getByRole('dialog', {name: 'Configurar Resiliente'});
   await setup.getByRole('button', {name: /Etapa 6 de 6/}).click();
-  await setup.getByRole('button', {name: 'Revisar seleção', exact: true}).click();
+  await setup.getByRole('button', {name: 'Confirmar', exact: true}).click();
 
   await expectViews(page, ['top:']);
   await expect(page.getByRole('dialog', {name: 'Níveis dos pilotis', exact: true})).toBeHidden();
@@ -79,7 +79,7 @@ test.describe('Elevações da Resiliente no menu compacto', () => {
     await page.getByRole('button', {name: /Resiliente/}).click();
     const setup = page.getByRole('dialog', {name: 'Configurar Resiliente'});
     await setup.getByRole('button', {name: 'Etapa 6 de 6, Revisão Geral', exact: true}).click();
-    await setup.getByRole('button', {name: 'Revisar seleção', exact: true}).click();
+    await setup.getByRole('button', {name: 'Confirmar', exact: true}).click();
     await completeResilientLevels(page);
     await expectViews(page, ['top:']);
     await page.setViewportSize({width: 956, height: 440});
@@ -145,7 +145,7 @@ for (const {label, side, mirrored, supports} of [
     const setup = page.getByRole('dialog', {name: 'Configurar Resiliente'});
     await setup.getByRole('button', {name: 'Etapa 6 de 6, Revisão Geral', exact: true}).click();
     if (mirrored) await setup.getByRole('button', {name: 'Girar vista', exact: true}).click();
-    await setup.getByRole('button', {name: 'Revisar seleção', exact: true}).click();
+    await setup.getByRole('button', {name: 'Confirmar', exact: true}).click();
     await expectViews(page, ['top:']);
     expect(await getHouseSnapshot(page)).toMatchObject({
       houseDefinition: {bathroomDock: 'right'}, preAssignedSides: {front: mirrored ? 'right' : 'left'},
@@ -203,7 +203,7 @@ test('Resiliente conserva o encaixe frontal, o caimento e os painéis no desenho
   await page.getByRole('button', {name: /Resiliente/}).click();
   const setup = page.getByRole('dialog', {name: 'Configurar Resiliente'});
   const step = (number: number) => setup.getByRole('button', {name: new RegExp(`^Etapa ${number} de 6,`)});
-  const review = setup.getByRole('button', {name: 'Revisar seleção', exact: true});
+  const review = setup.getByRole('button', {name: 'Confirmar', exact: true});
   await expect(review).toBeDisabled();
   const entry = setup.getByRole('button', {name: 'Porta de entrada · Lateral direita · Painel 2', exact: true});
   await entry.click();
@@ -330,7 +330,7 @@ test('Reiniciar Desenho limpa a Resiliente em uma gravação e reenquadra a nova
     const setup = page.getByRole('dialog', {name: 'Configurar Resiliente'});
     if (orientation === 'right') await setup.getByRole('button', {name: 'Girar vista'}).click();
     await setup.getByRole('button', {name: 'Etapa 6 de 6, Revisão Geral', exact: true}).click();
-    await setup.getByRole('button', {name: 'Revisar seleção', exact: true}).click();
+    await setup.getByRole('button', {name: 'Confirmar', exact: true}).click();
     await completeResilientLevels(page);
     await expectViews(page, ['top:']);
   };
@@ -395,7 +395,7 @@ test('Redefinir Casa reabre o seletor e preserva o desenho até terminar a nova 
   const setup = page.getByRole('dialog', {name: 'Configurar Resiliente'});
   const review = async () => {
     await setup.getByRole('button', {name: /Etapa 6 de 6/}).click();
-    await setup.getByRole('button', {name: 'Revisar seleção', exact: true}).click();
+    await setup.getByRole('button', {name: 'Confirmar', exact: true}).click();
   };
   await review();
   await completeResilientLevels(page);
@@ -459,7 +459,7 @@ test('Redefinir Casa para Emergencial só troca a Resiliente após confirmar os 
   await page.getByRole('button', {name: /Resiliente/}).click();
   const setup = page.getByRole('dialog', {name: 'Configurar Resiliente'});
   await setup.getByRole('button', {name: /Etapa 6 de 6/}).click();
-  await setup.getByRole('button', {name: 'Revisar seleção', exact: true}).click();
+  await setup.getByRole('button', {name: 'Confirmar', exact: true}).click();
   await completeResilientLevels(page);
   await triggerElementsAction(page, 'Árvore');
   const readHouse = async () => (await readConstructionSiteDocument(page))?.constructionSites[0]?.houses[0];
@@ -469,12 +469,11 @@ test('Redefinir Casa para Emergencial só troca a Resiliente após confirmar os 
   const original = (await readHouse())!;
   const originalTrees = await readTrees();
 
-  const orientation = page.getByRole('dialog', {name: 'Lado Porta Casa Tipo 6'});
+  const orientation = page.getByRole('dialog', {name: 'Configurar Emergencial'});
   const levels = page.getByRole('dialog', {name: 'Níveis dos pilotis'});
   const selectEmergency = async () => {
     await openRedefineHouse(page);
     await page.getByRole('button', {name: 'Emergencial 18 m² sem banheiro', exact: true}).click();
-    await page.getByRole('button', {name: 'Casa Tipo 6', exact: true}).click();
     await expect(orientation).toBeVisible();
     expect(await readHouse()).toEqual(original);
   };
@@ -485,7 +484,7 @@ test('Redefinir Casa para Emergencial só troca a Resiliente após confirmar os 
   expect(await readHouse()).toEqual(original);
 
   await selectEmergency();
-  await orientation.getByRole('button', {name: 'Superior', exact: true}).click();
+  await confirmEmergencyDoor(page, 'top');
   await expect(levels).toBeVisible();
   await levels.getByRole('button', {name: 'Cancelar', exact: true}).click();
   await expect(levels).toBeHidden();
@@ -494,7 +493,7 @@ test('Redefinir Casa para Emergencial só troca a Resiliente após confirmar os 
   await expectViews(page, ['top:']);
 
   await selectEmergency();
-  await orientation.getByRole('button', {name: 'Superior', exact: true}).click();
+  await confirmEmergencyDoor(page, 'top');
   await completeInitialLevels(page, ['A4', 'C1', 'C4']);
   await expect.poll(readHouse).toMatchObject({id: original.id, version: original.version + 1, houseType: 'tipo6',
     drawingDocument: {house: {id: original.id}}});

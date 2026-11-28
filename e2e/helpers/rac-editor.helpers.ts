@@ -175,6 +175,24 @@ export async function dismissInitialHouseGuidedTourIfVisible(page: Page): Promis
   await expect(pilotiDialog).toBeHidden({timeout: 3000});
 }
 
+export async function confirmEmergencyDoor(page: Page, side: HouseSide, input: 'click' | 'tap' = 'click',
+  orientation?: {turns: number; doorSide: HouseSide}) {
+  const selector = page.getByRole('dialog', {name: 'Configurar Emergencial', exact: true});
+  const panels = {
+    left: 'Quadrado da lateral esquerda',
+    right: 'Quadrado da lateral direita',
+    top: 'Diagonal direita da vista superior',
+    bottom: 'Diagonal direita da vista inferior',
+  };
+  await selector.getByRole('button', {name: panels[side], exact: true})[input]();
+  const rotate = selector.getByRole('button', {name: 'Girar vista', exact: true});
+  for (let turn = 0; turn < (orientation?.turns ?? 0); turn++) await rotate[input]();
+  await expect(selector.getByRole('button', {name: panels[orientation?.doorSide ?? side], exact: true}))
+    .toHaveAttribute('aria-pressed', 'true');
+  await selector.getByRole('button', {name: 'Etapa 2 de 2, Revisão Geral', exact: true})[input]();
+  await selector.getByRole('button', {name: 'Confirmar', exact: true})[input]();
+}
+
 export async function createHouse(page: Page, houseType: 'tipo3' | 'tipo6', options: CreateHouseOptions = {}) {
   await ensureMainMenuOpen(page);
   await page.getByRole('button', {name: 'Casa TETO (Opções)'}).click();
@@ -185,8 +203,7 @@ export async function createHouse(page: Page, houseType: 'tipo3' | 'tipo6', opti
   }
 
   await page.getByRole('button', {name: 'Emergencial 18 m² sem banheiro', exact: true}).click();
-  await page.getByRole('button', {name: houseType === 'tipo6' ? 'Casa Tipo 6' : 'Casa Tipo 3'}).click();
-  await page.getByRole('button', {name: houseType === 'tipo6' ? 'Superior' : 'Esquerdo'}).click();
+  await confirmEmergencyDoor(page, houseType === 'tipo6' ? 'top' : 'left');
   await completeNivelDefinition(page);
   if (options.dismissInitialHouseTour ?? true) {
     await dismissInitialHouseGuidedTourIfVisible(page);

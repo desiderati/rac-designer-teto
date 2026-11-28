@@ -91,8 +91,8 @@ export class EditorHouseCommandService<TGroup extends HouseRuntimeGroupRef> {
     });
   }
 
-  setHouseType(type: HouseType, definition?: ResilientDefinition): void {
-    this.setupCommands.setHouseType(type, definition);
+  setHouseType(type: HouseType, definition?: ResilientDefinition, deferSave?: boolean): void {
+    this.setupCommands.setHouseType(type, definition, deferSave);
   }
 
   setTerrainType(terrainType: number): number {

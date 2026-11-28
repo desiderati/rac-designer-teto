@@ -85,9 +85,13 @@ export async function expectPlantAnnotations(page: Page, side: HouseSide, expect
     const group = (window as DebugWindow).__racDebug?.getHouse()?.views.top[0]?.group;
     const objects = group?.getObjects() as CanvasObject[] | undefined;
     const body = objects?.find(object => object.isHouseBody);
-    if (!body) throw new Error('Corpo da planta ausente');
+    if (!group || !body) throw new Error('Corpo da planta ausente');
     const center = body.getRelativeCenterPoint();
+    const bounds = body.getBoundingRect();
+    const worldCenter = body.getCenterPoint();
     return {
+      angle: group.angle,
+      width: bounds.width, height: bounds.height,
       halfWidth: body.width * body.scaleX / 2, halfHeight: body.height * body.scaleY / 2,
       pilotis: objects!.filter(object => object.isPilotiCircle).length,
       doors: objects!.filter(object => object.doorMarkerSide && object.visible).map((object) => {
@@ -98,7 +102,12 @@ export async function expectPlantAnnotations(page: Page, side: HouseSide, expect
         if (!frame) throw new Error('Moldura do marcador da porta ausente');
         const position = horizontal ? object.top - center.y : object.left - center.x;
         const halfThickness = (horizontal ? frame.height : frame.width) / 2;
-        return {side, innerEdge: position - outward * halfThickness};
+        const world = object.getCenterPoint();
+        const relativeX = (world.x - worldCenter.x) / bounds.width;
+        const relativeY = (world.y - worldCenter.y) / bounds.height;
+        const canvasSide = Math.abs(relativeX) > Math.abs(relativeY)
+          ? (relativeX < 0 ? 'left' : 'right') : (relativeY < 0 ? 'top' : 'bottom');
+        return {side, canvasSide, innerEdge: position - outward * halfThickness};
       }),
       markers: objects!.filter(object => object.isHouseViewReferenceMarker && object.visible).map(object => ({
         side: object.houseViewReferenceMarkerSide, x: object.left - center.x, y: object.top - center.y,
@@ -109,6 +118,9 @@ export async function expectPlantAnnotations(page: Page, side: HouseSide, expect
   expect(geometry.doors).toHaveLength(1);
   const door = geometry.doors[0];
   expect(door.side).toBe(side);
+  expect(door.canvasSide).toBe(side);
+  expect(geometry.angle).toBe(0);
+  expect(geometry.width).toBeGreaterThan(geometry.height);
   const horizontal = side === 'top' || side === 'bottom';
   expect(door.innerEdge).toBeCloseTo(
     (side === 'top' || side === 'left' ? -1 : 1) * (horizontal ? geometry.halfHeight : geometry.halfWidth), 2);

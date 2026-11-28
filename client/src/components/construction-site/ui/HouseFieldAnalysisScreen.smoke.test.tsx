@@ -85,7 +85,7 @@ function confirmResilientSetup() {
   fireEvent.click(screen.getByRole('button', {name: /Inverter caimento/}));
   fireEvent.click(step(6));
   fireEvent.click(screen.getByRole('button', {name: 'Girar vista'}));
-  fireEvent.click(screen.getByRole('button', {name: 'Revisar seleção'}));
+  fireEvent.click(screen.getByRole('button', {name: /^Confirmar$/}));
 }
 
 describe('HouseFieldAnalysisScreen', () => {
@@ -189,9 +189,10 @@ describe('HouseFieldAnalysisScreen', () => {
 
     expect(onSave).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole('button', {name: 'Emergencial 18 m² sem banheiro'}));
-    fireEvent.click(screen.getByRole('button', {name: 'Casa Tipo 6'}));
+    fireEvent.click(screen.getByRole('button', {name: 'Diagonal direita da vista superior'}));
+    fireEvent.click(screen.getByRole('button', {name: 'Etapa 2 de 2, Revisão Geral'}));
     expect(onSave).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole('button', {name: 'Superior'}));
+    fireEvent.click(screen.getByRole('button', {name: /^Confirmar$/}));
     await waitFor(() => expect(onSave).toHaveBeenCalledTimes(1));
     expect(await screen.findByTestId('field-analysis-preview')).toBeVisible();
     expect(toast.success).not.toHaveBeenCalled();
@@ -206,8 +207,9 @@ describe('HouseFieldAnalysisScreen', () => {
     expect(screen.getByText('Pilotis')).toBeVisible();
     fireEvent.click(screen.getByRole('button', {name: 'Confirmar'}));
     fireEvent.click(screen.getByRole('button', {name: 'Emergencial 18 m² sem banheiro'}));
-    fireEvent.click(screen.getByRole('button', {name: 'Casa Tipo 3'}));
-    fireEvent.click(screen.getByRole('button', {name: 'Esquerdo'}));
+    fireEvent.click(screen.getByRole('button', {name: 'Quadrado da lateral esquerda'}));
+    fireEvent.click(screen.getByRole('button', {name: 'Etapa 2 de 2, Revisão Geral'}));
+    fireEvent.click(screen.getByRole('button', {name: /^Confirmar$/}));
     expect(await screen.findByText('Piloti A1')).toBeVisible();
     expect(onSave).not.toHaveBeenCalled();
     expect(toast.success).not.toHaveBeenCalled();
