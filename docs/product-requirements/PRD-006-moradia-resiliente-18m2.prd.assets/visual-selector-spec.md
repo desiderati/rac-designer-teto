@@ -149,24 +149,26 @@ etapa 6 com a configuração completa e válida.
 - **Rotação.** **Girar vista** fica no canto inferior direito e gira a perspectiva para a direita,
   preservando as escolhas dos painéis, do banheiro e do caimento. Alternar entre as seis etapas
   mantém a perspectiva atual. Ao clicar em **Confirmar**, a lateral indicada pela agulha determina o
-  topo da planta. O assistente segue diretamente para os níveis.
+  topo da planta. O assistente abre a etapa de níveis dos cantos se ela estiver habilitada em
+  **Configurações**.
 
 - **Agulha de orientação.** No canto superior direito, usar a agulha com moldura circular externa e
   sem anel interno. Ela aponta para a parede longa voltada para o topo do canvas na vista atual. A
   referência acompanha a rotação e independe do painel da porta e do caimento.
 
 - **Mensagens.** No modo normal, as dicas da agulha e do botão **Girar vista** aparecem no canto
-  inferior esquerdo com o mouse ou com o teclado. A dica da agulha diz “A seta indica a lateral
-  voltada para o topo do canvas.” A de rotação diz “Gire a vista para a direita e veja os outros
+  inferior esquerdo com o mouse ou com o teclado. A dica da agulha diz “A seta indica o lado da casa
+  voltado para o topo do canvas.” A de rotação diz “Gire a vista para a direita e veja os outros
   lados da casa.” Sem uma dica ativa, a área mostra a instrução da etapa. Um conflito ativo tem
   prioridade sobre dicas e instruções. Em telas pequenas e em paisagem compacta, só erros e
   conflitos aparecem na área inferior. O viewport de referência em paisagem é **956 × 440 px**.
 
 ## Persistência e critérios de aceite da integração
 
-A integração parte da premissa de que a Resiliente está em teste e de que não haverá registros
-anteriores a migrar. A persistência do novo seletor cobre as dez posições aprovadas. O centro de
-cada parede longa fica fora desse catálogo.
+A primeira integração do seletor partiu da premissa de que a Resiliente estava em teste e de que não
+havia registros anteriores a migrar. A persistência do seletor cobre as dez posições aprovadas. O
+centro de cada parede longa fica fora desse catálogo. Para a reabertura de desenhos com elevações
+antigas, consulte a [BUS-003](../../business-rules/BUS-003-vistas-por-tipo.md).
 
 - [ ] Usar o seletor no fluxo de inserção do editor RAC e na Análise de Campo. Conferir que a
   escolha da Emergencial e seu fluxo continuam disponíveis.

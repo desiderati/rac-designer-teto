@@ -86,11 +86,17 @@ disponibilidade, mantendo seus bloqueios e confirmação. A compactação dos me
 no desktop é somente uma apresentação e não altera a tabela para cards nem habilita automaticamente
 essas ações de mobile.
 
-O assistente inicial pode abrir as etapas nativas de alturas, tipo da casa, lado e níveis dos cantos
-antes da tela pronta. Suas modais seguem a UI-007; não confundir esse assistente com o editor inline
-de uma análise já preparada. As etapas de altura e de nível dos cantos são desativadas por padrão e
-podem ser ativadas separadamente em **Configurações**. Os quatro apoios do banheiro recebem os
-valores iniciais automaticamente e são editáveis na planta após a preparação.
+No assistente inicial, escolha **Emergencial** ou **Resiliente** e configure a casa no seletor
+visual do modelo. A confirmação já entrega a orientação ao assistente. Na retomada de uma casa
+Emergencial antiga com tipo definido e sem lado recuperável, o assistente pode pedir o lado da
+porta. As modais do assistente seguem a UI-007. A edição de uma análise já preparada acontece na
+própria página.
+
+As etapas de altura e de nível dos cantos são desativadas por padrão e podem ser ativadas
+separadamente em **Configurações**. Os quatro apoios do banheiro recebem os valores iniciais
+automaticamente e são editáveis na planta após a preparação. Para a configuração da Emergencial,
+consulte a
+[BUS-003](../business-rules/BUS-003-vistas-por-tipo.md#orientação-da-porta-da-emergencial).
 
 Para a Resiliente, o [seletor
 visual](../product-requirements/PRD-006-moradia-resiliente-18m2.prd.assets/visual-selector-spec.md)

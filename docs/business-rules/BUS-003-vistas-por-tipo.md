@@ -38,6 +38,10 @@ interna prolonga a linha da fachada. O marcador pode cobrir uma pequena faixa do
 escada sobre o eixo do vão, o marcador fica junto à fachada, no início do acesso. A escada conserva
 a posição e as dimensões dos degraus.
 
+Na planta da Resiliente, os círculos dos pilotis do banheiro tangenciam o contorno no eixo curto do
+anexo. No eixo longo, a posição dos apoios preserva o balanço nas duas pontas. A regra acompanha a
+orientação do banheiro na planta.
+
 Na miniatura do resumo da casa, os círculos ficam inteiros dentro dos respectivos contornos. O corpo
 da casa e o banheiro são considerados separadamente. Na edição móvel de pilotis, o contorno do
 banheiro também contém os círculos de `BA1` a `BA4`, com espaço para o anel de seleção.
@@ -120,6 +124,10 @@ desenho. Ao atualizar uma vista que mostrava apenas o banheiro, a fachada mais l
 apenas se avançar sobre uma planta que antes estava ao lado. A edição dos pilotis continua separada
 entre o corpo da casa e o banheiro.
 
+Na restauração de desenhos salvos, as antigas linhas horizontais de nível projetadas para o banheiro
+são descartadas. O contorno e os pilotis tracejados do anexo permanecem, inclusive na exportação em
+PDF.
+
 A exportação em PDF inclui as vistas desenhadas. Qualquer uma das quatro elevações atende à
 recomendação de incluir uma elevação na RAC.
 
@@ -172,6 +180,21 @@ reutilizar os pilotis e níveis já definidos, use a remoção da vista e sua re
 2. Definição de níveis faz parte da preparação inicial.
 3. Após confirmar, o sistema cria a planta. As vistas elevadas podem ser inseridas depois.
 4. Se o fluxo inicial for cancelado, o estado parcial deve ser limpo.
+
+### Orientação da porta da Emergencial
+
+O Canvas e a Análise de Campo usam o mesmo seletor visual. Escolher um painel do quadrado lateral
+define o Tipo 3. Escolher o painel da diagonal direita em uma das fachadas longas define o Tipo 6. A
+etapa **Revisão Geral** antecede a confirmação da escolha.
+
+Ao confirmar a configuração da Emergencial, o painel escolhido e a perspectiva da prévia definem o
+lado da porta no Canvas. Nas perspectivas opostas à inicial, a porta passa para a borda oposta. A
+planta nova entra na horizontal, com a porta à esquerda ou à direita no Tipo 3 e na borda superior
+ou inferior no Tipo 6.
+
+Nas preparações antigas dos tipos 3 e 6, quando a perspectiva e a posição da porta estão salvas e
+ainda não há vistas inseridas, a miniatura do **Resumo da Casa** mostra o lado da porta que será
+usado na primeira inserção da planta. Consultar o resumo preserva a preparação salva.
 
 ## Regras de consistência
 

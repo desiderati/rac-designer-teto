@@ -228,6 +228,18 @@ planta, salve e reabra o desenho e confira novamente a planta e o viewer 3D em c
 funcionais estão em [BUS-003](../business-rules/BUS-003-vistas-por-tipo.md) e
 [BUS-007](../business-rules/BUS-007-viewer-3d.md).
 
+- **Orientação da porta antes da inserção.** Para mudanças na configuração ou na leitura da
+  orientação salva, abra o **Resumo da Casa** pela listagem com uma preparação antiga sem vistas,
+  nos tipos 3 e 6. Confira o lado do marcador na miniatura e a descrição acessível. Verifique se o
+  resumo preserva a preparação e se a primeira inserção coloca a porta no mesmo lado. O
+  [teste de regressão do Resumo da Casa](../../client/src/components/construction-site/ui/HouseMaterialsSummary.revision.test.tsx)
+  cobre a miniatura e a leitura da preparação sem alterações.
+
+- **Lateral antes da fachada com porta.** Para mudanças no submenu, nos títulos ou nas referências
+  da planta, insira uma lateral primeiro e confira se o título corresponde ao rótulo do submenu.
+  Insira a fachada com porta, remova-a e, após salvar e reabrir, confira novamente o título da
+  lateral e sua referência na planta. Repita nas quatro orientações da porta.
+
 As camadas existentes se complementam:
 
 - [house-orientation-lifecycle.smoke.test.ts](../../client/src/components/rac-editor/@canvas/ui/adapters/house-orientation-lifecycle.smoke.test.ts)
