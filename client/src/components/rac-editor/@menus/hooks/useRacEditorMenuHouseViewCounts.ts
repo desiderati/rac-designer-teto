@@ -28,6 +28,7 @@ export function useRacEditorMenuHouseViewCounts(houseReadPort: HouseReadPort) {
     side1ViewCount,
     side2ViewCount,
     resilientElevationAvailability,
+    emergencyViewState: houseReadPort.getEmergencyViewState?.(),
     canExportPDF,
   };
 }

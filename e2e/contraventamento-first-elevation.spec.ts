@@ -31,13 +31,13 @@ test.describe('RAC contraventamento em primeira vista elevada', () => {
     await makePilotisEligible(page, ['piloti_0_0', 'piloti_1_0', 'piloti_2_0', 'piloti_3_0']);
 
     await insertContraventamento(page, 'piloti_0_0', 'Inferior', 'piloti_3_0');
-    await triggerHouseAction(page, 'Frontal');
+    await triggerHouseAction(page, 'Vista frontal');
 
     const firstProjection = await waitForProjectionSignatures(page, 'front', 'top');
     expect(firstProjection.length).toBeGreaterThan(0);
 
     expect(await removeViewByDebug(page, 'front', 'top')).toBe(true);
-    await triggerHouseAction(page, 'Frontal');
+    await triggerHouseAction(page, 'Vista frontal');
 
     await expect
       .poll(() => getContraventamentoProjectionSignatures(page, 'front', 'top'))
@@ -49,13 +49,13 @@ test.describe('RAC contraventamento em primeira vista elevada', () => {
     await makePilotisEligible(page, ['piloti_0_0', 'piloti_0_1', 'piloti_0_2']);
 
     await insertContraventamento(page, 'piloti_0_0', 'Esquerdo', 'piloti_0_2');
-    await triggerHouseAction(page, 'Quadrado Aberto');
+    await triggerHouseAction(page, 'Quadrado aberto');
 
     const firstProjection = await waitForProjectionSignatures(page, 'side2', 'left');
     expect(firstProjection.length).toBeGreaterThan(0);
 
     expect(await removeViewByDebug(page, 'side2', 'left')).toBe(true);
-    await triggerHouseAction(page, 'Quadrado Aberto');
+    await triggerHouseAction(page, 'Quadrado aberto');
 
     await expect
       .poll(() => getContraventamentoProjectionSignatures(page, 'side2', 'left'))

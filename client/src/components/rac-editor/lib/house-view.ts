@@ -1,4 +1,5 @@
-import {HouseSide, HouseSideMapping, HouseType, HouseViewType} from '@/shared/types/house.ts';
+import {HOUSE_OPPOSITE_SIDE, type HousePreAssignedSides, type HouseSide, type HouseSideMapping, type HouseState, type HouseType, type HouseViewType} from '@/shared/types/house.ts';
+import {resolveTopDoorMarkerSide} from '@/shared/lib/house-door-geometry.ts';
 
 export function getResilientElevationLabel(side: HouseSide): string {
   return {left: 'Lateral esquerda', top: 'Vista superior', right: 'Lateral direita', bottom: 'Vista inferior'}[side];
@@ -71,22 +72,21 @@ export function getViewLabelForHouseType(viewType: HouseViewType, houseType: Hou
   }
 }
 
-export function getElevationViewLabelForHouseType(params: {
+interface HouseElevationLabelParams {
   houseType: HouseType;
   side?: HouseSide;
   sideMappings?: HouseSideMapping;
+  preAssignedSides?: HousePreAssignedSides;
   viewType: Exclude<HouseViewType, 'top'>;
-}): string {
+}
+
+export function getElevationViewLabelForHouseType(params: HouseElevationLabelParams): string {
   if (params.houseType === 'resiliente18' && params.side) return getResilientElevationLabel(params.side);
   if (params.houseType === 'tipo6') {
     if (params.viewType === 'front') return 'Frontal';
     if (params.viewType === 'back') return 'Posterior';
     if (params.viewType === 'side1') {
-      return getRelativeLateralLabel({
-        primaryViewType: 'front',
-        side: params.side,
-        sideMappings: params.sideMappings,
-      });
+      return getRelativeLateralLabel(params, 'front');
     }
   }
 
@@ -94,11 +94,7 @@ export function getElevationViewLabelForHouseType(params: {
     if (params.viewType === 'side2') return 'Quadrado Aberto';
     if (params.viewType === 'side1') return 'Quadrado Fechado';
     if (params.viewType === 'back') {
-      return getRelativeLateralLabel({
-        primaryViewType: 'side2',
-        side: params.side,
-        sideMappings: params.sideMappings,
-      });
+      return getRelativeLateralLabel(params, 'side2');
     }
   }
 
@@ -115,21 +111,56 @@ const RELATIVE_LATERAL_SIDES_BY_PRIMARY_SIDE: Record<HouseSide, {
   right: {left: 'bottom', right: 'top'},
 };
 
-function getRelativeLateralLabel(params: {
-  primaryViewType: HouseViewType;
-  side?: HouseSide;
-  sideMappings?: HouseSideMapping;
-}): string {
-  if (!params.side || !params.sideMappings) return getLateralLabel(params.side);
+export type EmergencyViewState = Pick<HouseState, 'houseType' | 'sideMappings' | 'preAssignedSides'>;
 
-  const primarySide =
-    (Object.keys(params.sideMappings) as HouseSide[])
-      .find((side) => params.sideMappings?.[side] === params.primaryViewType);
-  if (!primarySide) return getLateralLabel(params.side);
+function resolveEmergencyDoorSide(house: EmergencyViewState): HouseSide | undefined {
+  const isTipo3 = house.houseType === 'tipo3';
+  const oppositeView = isTipo3 ? 'side1' : 'back';
+  const existingOppositeSide = (Object.keys(house.sideMappings) as HouseSide[])
+    .find(canvasSide => house.sideMappings[canvasSide] === oppositeView);
+  const doorSide = resolveTopDoorMarkerSide(house)
+    ?? (existingOppositeSide && HOUSE_OPPOSITE_SIDE[existingOppositeSide]);
+  if (!doorSide || (doorSide === 'left' || doorSide === 'right') !== isTipo3) return;
+  return doorSide;
+}
+
+export function getEmergencyElevationForSide(house: EmergencyViewState, side: HouseSide): {
+  viewType: Exclude<HouseViewType, 'top'>;
+  label: string;
+} | undefined {
+  if (house.houseType !== 'tipo3' && house.houseType !== 'tipo6') return;
+
+  const isTipo3 = house.houseType === 'tipo3';
+  const doorSide = resolveEmergencyDoorSide(house);
+  if (!doorSide) return;
+
+  if (side === doorSide) {
+    return isTipo3 ? {viewType: 'side2', label: 'Quadrado aberto'} : {viewType: 'front', label: 'Vista frontal'};
+  }
+  if (side === HOUSE_OPPOSITE_SIDE[doorSide]) {
+    return isTipo3 ? {viewType: 'side1', label: 'Quadrado fechado'} : {viewType: 'back', label: 'Vista posterior'};
+  }
+  return {
+    viewType: isTipo3 ? 'back' : 'side1',
+    label: side === RELATIVE_LATERAL_SIDES_BY_PRIMARY_SIDE[doorSide].left ? 'Lateral esquerda' : 'Lateral direita',
+  };
+}
+
+function getRelativeLateralLabel(
+  {houseType, side, sideMappings, preAssignedSides}: HouseElevationLabelParams,
+  primaryViewType: 'front' | 'side2',
+): string {
+  if (!side || !sideMappings) return getLateralLabel(side);
+
+  const doorSide = resolveEmergencyDoorSide({houseType, sideMappings, preAssignedSides: preAssignedSides ?? {}});
+  const isCompatibleLateral = doorSide && side !== doorSide && side !== HOUSE_OPPOSITE_SIDE[doorSide];
+  const primarySide = isCompatibleLateral ? doorSide
+    : (Object.keys(sideMappings) as HouseSide[]).find(candidate => sideMappings[candidate] === primaryViewType);
+  if (!primarySide) return getLateralLabel(side);
 
   const relativeSides = RELATIVE_LATERAL_SIDES_BY_PRIMARY_SIDE[primarySide];
-  if (params.side === relativeSides.left) return 'Lateral Esquerda';
-  if (params.side === relativeSides.right) return 'Lateral Direita';
+  if (side === relativeSides.left) return 'Lateral Esquerda';
+  if (side === relativeSides.right) return 'Lateral Direita';
   return 'Lateral';
 }
 

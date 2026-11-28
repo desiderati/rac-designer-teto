@@ -9,6 +9,7 @@ export interface UseMenuActionsArgs {
   handleOpenHouseTypeSelector: () => void;
   handleAddHouseView: (viewType: 'front' | 'back' | 'side1' | 'side2') => void;
   handleAddResilientElevation?: MenuActionMap['addResilientElevation'];
+  handleAddEmergencyElevation?: MenuActionMap['addEmergencyElevation'];
   handleAddWall: () => void;
   handleAddSiteElement: MenuActionMap['addSiteElement'];
   handleAddStreetStraight: () => void;
@@ -58,6 +59,7 @@ export function useRacEditorMenuActions({
   handleOpenHouseTypeSelector,
   handleAddHouseView,
   handleAddResilientElevation,
+  handleAddEmergencyElevation,
   handleAddWall,
   handleAddSiteElement,
   handleAddStreetStraight,
@@ -110,6 +112,7 @@ export function useRacEditorMenuActions({
     addHouseSide1: () => handleAddHouseView('side1'),
     addHouseSide2: () => handleAddHouseView('side2'),
     addResilientElevation: handleAddResilientElevation,
+    addEmergencyElevation: handleAddEmergencyElevation,
     addWall: handleAddWall,
     addSiteElement: handleAddSiteElement,
     addStreetStraight: handleAddStreetStraight,
@@ -170,6 +173,7 @@ export function useRacEditorMenuActions({
     handleAddFossa,
     handleAddHouseView,
     handleAddResilientElevation,
+    handleAddEmergencyElevation,
     handleAddLine,
     handleAddStairs,
     handleAddStreetCorner,

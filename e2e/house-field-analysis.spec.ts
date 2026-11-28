@@ -18,9 +18,9 @@ test.use({isMobile: true, hasTouch: true});
 
 for (const scenario of [
   {width: 360, houseType: 'tipo6', panel: 'bottom', doorSide: 'top', setup: true,
-    orientation: {front: 'top'}, insertionLabel: 'Frontal', turns: 1},
+    orientation: {front: 'top'}, insertionLabel: 'Vista frontal', turns: 1},
   {width: 767, houseType: 'tipo3', panel: 'left', doorSide: 'right', setup: false,
-    orientation: {side2: 'right'}, insertionLabel: 'Quadrado Aberto', turns: 1},
+    orientation: {side2: 'right'}, insertionLabel: 'Quadrado aberto', turns: 1},
 ] as const) {
   test.describe(`Análise de Campo ${scenario.houseType} em ${scenario.width}px`, () => {
     test.use({viewport: {width: scenario.width, height: 900}});

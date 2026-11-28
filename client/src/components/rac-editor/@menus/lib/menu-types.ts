@@ -2,6 +2,7 @@ import type {SiteElementKey} from '@shared/types/site-element.ts';
 import type {HouseSide, HouseType} from '@/shared/types/house.ts';
 import type {ResilientElevationAvailability} from './menu-config.ts';
 import type {HouseDocumentSaveStatus} from '@/components/rac-editor/ports/HouseDocumentSaveStatus.ts';
+import type {EmergencyViewState} from '@/components/rac-editor/lib/house-view.ts';
 
 export type CanvasToolMode = 'select' | 'pan';
 
@@ -12,6 +13,7 @@ export interface MenuActionMap {
   addHouseSide1: () => void;
   addHouseSide2: () => void;
   addResilientElevation?: (side: HouseSide) => void;
+  addEmergencyElevation?: (side: HouseSide) => void;
   addWall: () => void;
   addSiteElement: (kind: SiteElementKey) => void;
   addStreetStraight: () => void;
@@ -101,6 +103,7 @@ export interface RacEditorMenusProps {
   side1ViewCount?: MenuViewCount;
   side2ViewCount?: MenuViewCount;
   resilientElevationAvailability?: ResilientElevationAvailability;
+  emergencyViewState?: EmergencyViewState;
   /** Nome da família exibido na barra superior. String vazia oculta o rótulo. */
   familyName: string;
   /** Zoom atual do canvas (1 = 100%). */

@@ -3,10 +3,10 @@ import {FontAwesomeIcon} from '@fortawesome/react-fontawesome';
 import type {IconDefinition} from '@fortawesome/fontawesome-svg-core';
 import {faHouseChimneyWindow} from '@fortawesome/free-solid-svg-icons';
 import {cn} from '@/components/rac-editor/lib/utils.ts';
-import type {getResilientElevationMenuItems} from '../lib/menu-config.ts';
+import type {getDirectionalElevationMenuItems} from '../lib/menu-config.ts';
 import {RailButton} from './RailButton.tsx';
 
-export function ResilientElevationIcon({arrow, horizontal}: {
+export function DirectionalElevationIcon({arrow, horizontal}: {
   arrow: IconDefinition;
   horizontal: boolean;
 }) {
@@ -19,10 +19,11 @@ export function ResilientElevationIcon({arrow, horizontal}: {
   </span>;
 }
 
-export function ResilientElevationsMenu({trigger, open, views, onDismiss, showLabels}: {
+export function DirectionalElevationsMenu({trigger, open, label, views, onDismiss, showLabels}: {
   trigger: ReactElement;
   open: boolean;
-  views: ReturnType<typeof getResilientElevationMenuItems>;
+  label: string;
+  views: NonNullable<ReturnType<typeof getDirectionalElevationMenuItems>>;
   onDismiss: () => void;
   showLabels: boolean;
 }) {
@@ -37,7 +38,7 @@ export function ResilientElevationsMenu({trigger, open, views, onDismiss, showLa
     onDismiss();
   }}>
     {trigger}
-    {open && <div role='group' aria-label='Vistas da Resiliente' data-testid='rac-side-rail-submenu'
+    {open && <div role='group' aria-label={label} data-testid='rac-side-rail-submenu'
       className={cn(
         'absolute left-full top-1/2 z-50 ml-2 flex w-max max-w-[calc(100vw-7rem)] -translate-y-1/2 items-center gap-1 border border-slate-200 bg-white/90 shadow-md backdrop-blur-xl',
         showLabels
@@ -54,7 +55,7 @@ export function ResilientElevationsMenu({trigger, open, views, onDismiss, showLa
           focusTrigger();
           view.onSelect();
         }}>
-        <ResilientElevationIcon arrow={view.arrow} horizontal={view.horizontal}/>
+        <DirectionalElevationIcon arrow={view.arrow} horizontal={view.horizontal}/>
       </RailButton>)}
     </div>}
   </div>;

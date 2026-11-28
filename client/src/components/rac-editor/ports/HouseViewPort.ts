@@ -7,6 +7,7 @@ import type {
   ResilientElevationPart,
 } from '@/shared/types/house.ts';
 import type {ResilientViewState} from '@/shared/lib/resilient-plan.ts';
+import type {EmergencyViewState} from '@/components/rac-editor/lib/house-view.ts';
 
 export interface HouseViewCountSnapshot {
   /** Quantidade de vistas já registradas para o tipo solicitado. */
@@ -51,6 +52,7 @@ export interface HouseViewRegistration {
  */
 export interface HouseViewReadPort {
   getResilientViewState?(): ResilientViewState | undefined;
+  getEmergencyViewState?(): EmergencyViewState | undefined;
 
   /** Retorna a contagem atual e o limite para uma vista da casa. */
   getViewCount(viewType: HouseViewType): HouseViewCountSnapshot;

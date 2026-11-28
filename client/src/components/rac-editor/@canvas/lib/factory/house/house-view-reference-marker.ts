@@ -5,6 +5,7 @@ import {getResilientElevationFace, getResilientElevationZones, getSavedResilient
 import {HOUSE_DIMENSIONS} from '@/shared/types/house-dimensions.ts';
 import {DEFAULT_RESILIENT_DEFINITION, getResilientGeometry} from '@/shared/types/resilient-house.ts';
 import {
+  type HousePreAssignedSides,
   type HouseRuntimeViewInstance,
   type HouseSide,
   type HouseSideMapping,
@@ -59,6 +60,7 @@ export function collectHouseViewReferenceEntries(params: {
   elevationViews: Record<Exclude<HouseViewType, 'top'>, HouseRuntimeViewInstance<CanvasGroup>[]>;
   houseType: HouseType;
   sideMappings?: HouseSideMapping;
+  preAssignedSides?: HousePreAssignedSides;
 }): HouseViewReferenceEntry[] {
   const entries = ELEVATION_VIEW_TYPES.flatMap((viewType) =>
     params.elevationViews[viewType].filter((instance) => instance.group.visible !== false).map((instance) => ({
@@ -68,6 +70,7 @@ export function collectHouseViewReferenceEntries(params: {
         houseType: params.houseType,
         side: instance.side,
         sideMappings: params.sideMappings,
+        preAssignedSides: params.preAssignedSides,
         viewType,
       }),
       side: instance.side,
@@ -189,6 +192,7 @@ export function refreshHouseViewReferenceMarkersInViews(params: {
   elevationViews: Record<Exclude<HouseViewType, 'top'>, HouseRuntimeViewInstance<CanvasGroup>[]>;
   houseType: HouseType;
   sideMappings?: HouseSideMapping;
+  preAssignedSides?: HousePreAssignedSides;
   resilientPlan?: ResilientViewState;
   topViews: HouseRuntimeViewInstance<CanvasGroup>[];
 }): boolean {
@@ -199,6 +203,7 @@ export function refreshHouseViewReferenceMarkersInViews(params: {
     elevationViews: params.elevationViews,
     houseType: params.houseType,
     sideMappings: params.sideMappings,
+    preAssignedSides: params.preAssignedSides,
   }).map((reference) => {
     const face = getResilientElevationFace(reference.viewType);
     return {...reference, face,

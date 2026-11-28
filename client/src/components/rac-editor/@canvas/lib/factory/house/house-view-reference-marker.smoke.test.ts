@@ -351,4 +351,35 @@ describe('house-view-reference-marker.ts', () => {
 
     expect(rightSideMarker.text).toBe('Lateral Esquerda');
   });
+
+  it.each([
+    {houseType: 'tipo6', doorSide: 'top', doorViewType: 'front', side: 'left', viewType: 'side1'},
+    {houseType: 'tipo3', doorSide: 'right', doorViewType: 'side2', side: 'top', viewType: 'back'},
+  ] as const)('conserva a lateral direita do $houseType mesmo sem a fachada da porta', ({
+    houseType, doorSide, doorViewType, side, viewType,
+  }) => {
+    const plant = createMockGroup([{isHouseBody: true, width: 366, height: 132, scaleX: 1, scaleY: 1}]);
+    const lateral = createMockGroup([{left: 0, top: 0, width: 150, height: 160}]);
+    const door = createMockGroup([{left: 0, top: 0, width: 150, height: 160}]);
+    const sideMappings = {top: null, bottom: null, left: null, right: null, [side]: viewType};
+    const elevationViews = {front: [], back: [], side1: [], side2: [],
+      [viewType]: [{instanceId: `${viewType}_1`, group: lateral, side}]};
+
+    for (const hasDoorView of [false, true, false]) {
+      refreshHouseViewReferenceMarkersInViews({
+        houseType,
+        preAssignedSides: {[doorViewType]: doorSide},
+        sideMappings: hasDoorView ? {...sideMappings, [doorSide]: doorViewType} : sideMappings,
+        topViews: [{instanceId: 'top_1', group: plant}],
+        elevationViews: hasDoorView ? {
+          ...elevationViews, [doorViewType]: [{instanceId: `${doorViewType}_1`, group: door, side: doorSide}],
+        } : elevationViews,
+      });
+
+      const title = lateral.getCanvasObjects().find(object => object.isHouseViewReferenceMarker);
+      const marker = plant.getCanvasObjects().find(object => object.houseViewReferenceMarkerSide === side);
+      expect(title?.houseViewReferenceMarkerLabel).toBe('Lateral Direita');
+      expect(marker?.houseViewReferenceMarkerLabel).toBe('Lateral Direita');
+    }
+  });
 });

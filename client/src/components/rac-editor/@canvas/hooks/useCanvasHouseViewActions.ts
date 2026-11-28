@@ -15,7 +15,7 @@ import {
 } from '@/shared/types/house.ts';
 import {HouseSideSelectorMode} from '@/components/rac-editor/@modals/ui/selectors/HouseSideSelector.tsx';
 import {APP_SETTINGS_DEFAULTS, PILOTI_CORNER_ID, TIMINGS, TOAST_MESSAGES} from '@/shared/config.ts';
-import {getResilientElevationLabel, getViewLabelForHouseType} from '@/components/rac-editor/lib/house-view.ts';
+import {getEmergencyElevationForSide, getResilientElevationLabel, getViewLabelForHouseType} from '@/components/rac-editor/lib/house-view.ts';
 import {CanvasGroup, CanvasObject} from '@/components/rac-editor/@canvas/lib';
 import type {HouseReadPort} from '@/components/rac-editor/ports/HouseReadPort.ts';
 import type {HouseWritePort} from '@/components/rac-editor/ports/HouseWritePort.ts';
@@ -554,24 +554,40 @@ export function useCanvasHouseViewActions({
     setPendingViewType(null);
   };
 
-  const handleAddHouseView =
-    (viewType: HouseViewType) => {
-      closeAllMenus();
-      if (preparedInsertionPendingRef.current) return;
-      const prepared = getPreparedHouse?.();
-      if (prepared && runHouseInsertion) {
-        preparedInsertionPendingRef.current = true;
-        void runHouseInsertion(() => {
-          if (!addViewToCanvas('top', undefined, prepared)) throw new Error('Não foi possível inserir a planta preparada.');
-        }).then(() => {
-          toast.success('Casa inserida com a Análise de Campo.');
-        }).catch(() => {
-          toast.error('Não foi possível salvar a inclusão. A Análise de Campo foi preservada; tente novamente.');
-        }).finally(() => { preparedInsertionPendingRef.current = false; });
-        return;
-      }
-      requestAddView(viewType);
-    };
+  const insertPreparedPlant = () => {
+    const prepared = getPreparedHouse?.();
+    if (!prepared || !runHouseInsertion) return false;
+
+    preparedInsertionPendingRef.current = true;
+    void runHouseInsertion(() => {
+      if (!addViewToCanvas('top', undefined, prepared)) throw new Error('Não foi possível inserir a planta preparada.');
+    }).then(() => {
+      toast.success('Casa inserida com a Análise de Campo.');
+    }).catch(() => {
+      toast.error('Não foi possível salvar a inclusão. A Análise de Campo foi preservada; tente novamente.');
+    }).finally(() => { preparedInsertionPendingRef.current = false; });
+    return true;
+  };
+
+  const handleAddHouseView = (viewType: HouseViewType) => {
+    closeAllMenus();
+    if (preparedInsertionPendingRef.current || insertPreparedPlant()) return;
+    requestAddView(viewType);
+  };
+
+  const handleAddEmergencyElevation = (side: HouseSide) => {
+    closeAllMenus();
+    if (preparedInsertionPendingRef.current || insertPreparedPlant()) return;
+    const house = houseReadPort.getEmergencyViewState?.();
+    if (!house) return;
+    const elevation = getEmergencyElevationForSide(house, side);
+    if (!elevation) return;
+    if (house.sideMappings[side] !== null || houseReadPort.isViewAtLimit(elevation.viewType)) {
+      toast.error(TOAST_MESSAGES.houseViewLimitReached(elevation.label));
+      return;
+    }
+    addViewToCanvas(elevation.viewType, side);
+  };
 
   const handleAddResilientElevation = (side: HouseSide) => {
     const house = houseReadPort.getResilientViewState?.();
@@ -625,6 +641,7 @@ export function useCanvasHouseViewActions({
     handleNivelDefinitionClose,
     handleSideSelectorClose,
     handleAddHouseView,
+    handleAddEmergencyElevation,
     handleAddResilientElevation,
     handleHouseTypeSelected,
   };

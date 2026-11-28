@@ -19,7 +19,7 @@ async function fixture(page: Page, {front = false, built = false} = {}) {
   await page.setViewportSize({width: 1280, height: 900});
   await setupRacEditorPage(page);
   await createHouse(page, 'tipo6');
-  if (front) await triggerHouseAction(page, 'Frontal');
+  if (front) await triggerHouseAction(page, 'Vista frontal');
   await expect.poll(async () => (await readConstructionSiteDocument(page))?.constructionSites[0].houses[0]
     .drawingDocument.canvas.objects.filter(object => object.kind === 'house').length).toBe(front ? 2 : 1);
   // A fábrica cria a planta real. Somente os dados fictícios deste navegador E2E são preparados.

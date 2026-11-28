@@ -60,6 +60,32 @@ banheiro também contém os círculos de `BA1` a `BA4`, com espaço para o anel 
 4. Quadrado fechado: 1
 5. Quadrado aberto: 1
 
+### Submenu de elevações da Emergencial
+
+No menu **Casa TETO**, as quatro setas seguem a ordem fixa **← esquerda, ↑ cima, → direita, ↓
+baixo** e correspondem às bordas da planta na posição original. Com a planta já girada no Canvas,
+cada seta continua selecionando a mesma borda da planta. Por exemplo, **↑** seleciona a borda
+superior original, mesmo quando ela aparece à direita na tela. Ao escolher uma seta com a planta
+inserida, a elevação daquela borda é adicionada diretamente. Remover a elevação libera a vaga
+daquela borda.
+
+No **Tipo 3**, **Quadrado aberto** indica a fachada com porta e **Quadrado fechado** indica a
+fachada oposta. No **Tipo 6**, essas fachadas são **Vista frontal** e **Vista posterior**. As
+laterais esquerda e direita são identificadas do ponto de vista de quem está do lado de fora,
+olhando de frente para a porta. Quando a orientação da porta é conhecida, o submenu, os títulos das
+laterais e suas referências na planta seguem essa orientação mesmo sem a fachada da porta inserida.
+
+| Tipo e lado da porta | ← Esquerda       | ↑ Cima           | → Direita        | ↓ Baixo          |
+|----------------------|------------------|------------------|------------------|------------------|
+| Tipo 3 à esquerda    | Quadrado aberto  | Lateral esquerda | Quadrado fechado | Lateral direita  |
+| Tipo 3 à direita     | Quadrado fechado | Lateral direita  | Quadrado aberto  | Lateral esquerda |
+| Tipo 6 em cima       | Lateral direita  | Vista frontal    | Lateral esquerda | Vista posterior  |
+| Tipo 6 embaixo       | Lateral esquerda | Vista posterior  | Lateral direita  | Vista frontal    |
+
+Se a casa estiver preparada sem planta, a primeira ação insere a planta usando a orientação já
+definida. Para desenhos antigos sem uma orientação que possa ser recuperada, o menu pode solicitar a
+escolha de lado ao inserir uma elevação.
+
 ### Resiliente de 18 m²
 
 A Resiliente admite uma planta conjunta e até quatro elevações. No menu **Casa TETO**, as opções

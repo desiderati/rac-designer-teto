@@ -2,6 +2,7 @@ import {afterEach, describe, expect, it, vi} from 'vitest';
 import {cleanup, render, screen, within} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import {TooltipProvider} from '@/components/ui/tooltip.tsx';
+import type {EmergencyViewState} from '@/components/rac-editor/lib/house-view.ts';
 import {CanvasToolsMenu} from './CanvasToolsMenu.tsx';
 
 const MobileCanvasToolsMenu = CanvasToolsMenu as React.ComponentType<any>;
@@ -13,6 +14,7 @@ const actions = {
   addHouseSide1: vi.fn(),
   addHouseSide2: vi.fn(),
   addResilientElevation: vi.fn(),
+  addEmergencyElevation: vi.fn(),
   addWall: vi.fn(),
   addSiteElement: vi.fn(),
   addStreetStraight: vi.fn(),
@@ -53,13 +55,22 @@ const actions = {
 };
 
 const resilientElevationAvailability = {left: false, top: true, right: true, bottom: true};
+const emptySideMappings = {left: null, top: null, right: null, bottom: null};
 
-function renderCanvasToolsMenu({viewportWidth = 700, activeSubmenu = 'elements', houseType = 'tipo6', frontViewCount = {current: 0, max: 1}, showToolMenuLabels = false}: {
+function renderCanvasToolsMenu({
+  viewportWidth = 700,
+  activeSubmenu = 'elements',
+  houseType = 'tipo6',
+  frontViewCount = {current: 0, max: 1},
+  showToolMenuLabels = false,
+  emergencyViewState,
+}: {
   viewportWidth?: number;
   activeSubmenu?: 'house' | 'elements' | 'geometry' | null;
-  houseType?: 'resiliente18' | 'tipo6' | null;
+  houseType?: 'resiliente18' | 'tipo6' | 'tipo3' | null;
   frontViewCount?: {current: number; max: number};
   showToolMenuLabels?: boolean;
+  emergencyViewState?: EmergencyViewState;
 } = {}) {
   setViewportWidth(viewportWidth);
 
@@ -72,10 +83,11 @@ function renderCanvasToolsMenu({viewportWidth = 700, activeSubmenu = 'elements',
         activeSubmenu={activeSubmenu}
         houseType={houseType}
         frontViewCount={frontViewCount}
-        backViewCount={{current: 0, max: 1}}
+        backViewCount={{current: 0, max: houseType === 'tipo3' ? 2 : 1}}
         side1ViewCount={{current: 0, max: 2}}
-        side2ViewCount={{current: 0, max: 0}}
+        side2ViewCount={{current: 0, max: houseType === 'tipo3' ? 1 : 0}}
         resilientElevationAvailability={resilientElevationAvailability}
+        emergencyViewState={emergencyViewState}
         showToolMenuLabels={showToolMenuLabels}
       />
     </TooltipProvider>,
@@ -365,6 +377,82 @@ describe('CanvasToolsMenu.tsx', () => {
     expect(actions.toggleHouseMenu).toHaveBeenCalledOnce();
     expect(trigger).toHaveFocus();
   });
+
+  it('oferece as quatro vistas da Emergencial tipo 3 e bloqueia o lado ocupado', async () => {
+    const user = userEvent.setup();
+    renderCanvasToolsMenu({
+      viewportWidth: 1280,
+      activeSubmenu: 'house',
+      houseType: 'tipo3',
+      emergencyViewState: {
+        houseType: 'tipo3',
+        sideMappings: {...emptySideMappings, right: 'side1'},
+        preAssignedSides: {side2: 'left'},
+      },
+    });
+    const trigger = screen.getByRole('button', {name: 'Casa TETO (Opções)'});
+    const views = within(screen.getByRole('group', {name: 'Vistas da Emergencial'})).getAllByRole('button');
+    expect(views.map(button => button.getAttribute('aria-label'))).toEqual([
+      'Quadrado aberto', 'Lateral esquerda', 'Quadrado fechado', 'Lateral direita',
+    ]);
+    expect(views.map(button => button.querySelector('svg:nth-child(2)')?.getAttribute('data-icon')))
+      .toEqual(['arrow-left', 'arrow-up', 'arrow-right', 'arrow-down']);
+    expect(views[2]).toHaveAttribute('aria-disabled', 'true');
+    trigger.focus();
+    await user.tab();
+    await user.tab();
+    await user.tab();
+    expect(views[2]).toHaveFocus();
+    await user.keyboard('{Enter}');
+    expect(actions.addEmergencyElevation).not.toHaveBeenCalled();
+    await user.tab();
+    await user.keyboard('{Enter}');
+    expect(actions.addEmergencyElevation).toHaveBeenCalledExactlyOnceWith('bottom');
+    expect(trigger).toHaveFocus();
+  });
+
+  it('mantém as opções tradicionais quando a posição da porta da Emergencial é desconhecida', async () => {
+    const user = userEvent.setup();
+    renderCanvasToolsMenu({
+      viewportWidth: 1280,
+      activeSubmenu: 'house',
+      emergencyViewState: {houseType: 'tipo6', sideMappings: emptySideMappings, preAssignedSides: {}},
+    });
+    expect(screen.queryByRole('group', {name: 'Vistas da Emergencial'})).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', {name: 'Frontal'}));
+    expect(actions.addHouseFront).toHaveBeenCalledOnce();
+    expect(actions.addEmergencyElevation).not.toHaveBeenCalled();
+  });
+
+  it.each([{width: 390, height: 844}, {width: 956, height: 440}])(
+    'oferece as quatro vistas da Emergencial tipo 6 no radial em $width × $height',
+    async ({width, height}) => {
+      const user = userEvent.setup();
+      setLandscapeViewport();
+      Object.defineProperty(window, 'innerHeight', {configurable: true, value: height});
+      renderCanvasToolsMenu({
+        viewportWidth: width,
+        activeSubmenu: null,
+        emergencyViewState: {
+          houseType: 'tipo6', sideMappings: emptySideMappings, preAssignedSides: {front: 'top'},
+        },
+        frontViewCount: {current: 1, max: 1},
+      });
+      await user.click(screen.getByRole('button', {name: 'Ferramentas do Canvas'}));
+      await user.click(screen.getByRole('button', {name: 'Casa TETO (Opções)'}));
+      const views = within(screen.getByRole('toolbar', {name: 'Opções de Casa TETO (Opções)'})).getAllByRole('button');
+      expect(views.map(button => button.getAttribute('aria-label'))).toEqual([
+        'Lateral direita', 'Vista frontal', 'Lateral esquerda', 'Vista posterior',
+      ]);
+      expect(views[1]).toBeDisabled();
+      for (const view of views) {
+        expect(view.querySelector('svg')).toHaveAttribute('data-icon', 'house-chimney-window');
+      }
+      await user.click(views[2]!);
+      expect(actions.addEmergencyElevation).toHaveBeenCalledExactlyOnceWith('right');
+      expect(screen.getByRole('button', {name: 'Ferramentas do Canvas'})).toHaveFocus();
+    },
+  );
 
   it.each([{width: 390, height: 844}, {width: 956, height: 440}])(
     'oferece as quatro vistas diretamente no radial em $width × $height',

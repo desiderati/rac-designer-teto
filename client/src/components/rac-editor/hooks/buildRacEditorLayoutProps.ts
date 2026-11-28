@@ -16,6 +16,7 @@ interface BuildRacEditorLayoutPropsArgs {
   currentHouseType: LayoutProps['menus']['houseType'];
   frontViewCount: LayoutProps['menus']['frontViewCount'];
   resilientElevationAvailability?: LayoutProps['menus']['resilientElevationAvailability'];
+  emergencyViewState?: LayoutProps['menus']['emergencyViewState'];
   backViewCount: LayoutProps['menus']['backViewCount'];
   side1ViewCount: LayoutProps['menus']['side1ViewCount'];
   side2ViewCount: LayoutProps['menus']['side2ViewCount'];
@@ -138,6 +139,7 @@ export function buildRacEditorLayoutProps(args: BuildRacEditorLayoutPropsArgs): 
       houseType: args.currentHouseType,
       frontViewCount: args.frontViewCount,
       resilientElevationAvailability: args.resilientElevationAvailability,
+      emergencyViewState: args.emergencyViewState,
       backViewCount: args.backViewCount,
       side1ViewCount: args.side1ViewCount,
       side2ViewCount: args.side2ViewCount,

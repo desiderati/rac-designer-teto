@@ -1,4 +1,6 @@
-import {expect, test} from '@playwright/test';
+import {expect, test, type Page} from '@playwright/test';
+import type {CanvasGroup} from '../client/src/components/rac-editor/@canvas/lib';
+import type {HouseRuntimeSnapshot} from '../client/src/components/rac-editor/lib/house-runtime-snapshot';
 import type {HouseSide, HouseViewType} from '../client/src/shared/types/house';
 import {confirmEmergencyDoor, expectNoConsoleErrors, setupRacEditorPage, startConsoleErrorCapture, triggerHouseAction}
   from './helpers/rac-editor.helpers';
@@ -7,12 +9,36 @@ import {expectPlantAnnotations, expectReadableViewLabels, expectViews, inspectVi
   from './helpers/house-lifecycle.helpers';
 
 const scenarios = [
-  {type: 'tipo6', panel: 'top', side: 'top', face: 'front', turns: 0},
-  {type: 'tipo6', panel: 'top', side: 'bottom', face: 'back', turns: 2},
-  {type: 'tipo3', panel: 'left', side: 'left', face: 'right', turns: 3},
-  {type: 'tipo3', panel: 'left', side: 'right', face: 'left', turns: 1},
-] as const satisfies readonly {type: 'tipo3' | 'tipo6'; panel: HouseSide; side: HouseSide; face: Face; turns: number}[];
+  {type: 'tipo6', panel: 'top', side: 'top', face: 'front', turns: 0, labels: [
+    'Lateral direita', 'Vista frontal', 'Lateral esquerda', 'Vista posterior',
+  ]},
+  {type: 'tipo6', panel: 'top', side: 'bottom', face: 'back', turns: 2, labels: [
+    'Lateral esquerda', 'Vista posterior', 'Lateral direita', 'Vista frontal',
+  ]},
+  {type: 'tipo3', panel: 'left', side: 'left', face: 'right', turns: 3, labels: [
+    'Quadrado aberto', 'Lateral esquerda', 'Quadrado fechado', 'Lateral direita',
+  ]},
+  {type: 'tipo3', panel: 'left', side: 'right', face: 'left', turns: 1, labels: [
+    'Quadrado fechado', 'Lateral direita', 'Quadrado aberto', 'Lateral esquerda',
+  ]},
+] as const satisfies readonly {
+  type: 'tipo3' | 'tipo6'; panel: HouseSide; side: HouseSide; face: Face; turns: number;
+  labels: readonly [string, string, string, string];
+}[];
+const sideOrder: readonly HouseSide[] = ['left', 'top', 'right', 'bottom'];
 const opposite: Record<HouseSide, HouseSide> = {top: 'bottom', bottom: 'top', left: 'right', right: 'left'};
+
+async function expectLateralTitles(page: Page, viewType: 'side1' | 'back', expected: {side: HouseSide; label: string}[]) {
+  await expect.poll(() => page.evaluate(({viewType}) => {
+    const debug = (window as Window & {__racDebug?: {getHouse(): HouseRuntimeSnapshot<CanvasGroup> | null}}).__racDebug;
+    const house = debug?.getHouse();
+    return (house?.views[viewType] ?? []).map(({group, side}) => ({
+      side,
+      label: group.getCanvasObjects().find(object => object.isHouseViewReferenceMarker)
+        ?.houseViewReferenceMarkerLabel?.toLowerCase(),
+    })).sort((a, b) => String(a.side).localeCompare(String(b.side)));
+  }, {viewType})).toEqual(expected);
+}
 
 test.describe('Ciclo da casa pela interface e cena 3D', () => {
   test.use({viewport: {width: 1440, height: 1000}});
@@ -29,18 +55,22 @@ test.describe('Ciclo da casa pela interface e cena 3D', () => {
       const expected = ['top:'];
       const doorView: HouseViewType = scenario.type === 'tipo6' ? 'front' : 'side2';
       const otherView: HouseViewType = scenario.type === 'tipo6' ? 'back' : 'side1';
-      const lateralView: HouseViewType = scenario.type === 'tipo6' ? 'side1' : 'back';
-      const doorLabel = scenario.type === 'tipo6' ? 'Frontal' : 'Quadrado Aberto';
-      const otherLabel = scenario.type === 'tipo6' ? 'Posterior' : 'Quadrado Fechado';
+      const lateralView = scenario.type === 'tipo6' ? 'side1' : 'back';
+      const labelFor = (side: HouseSide) => scenario.labels[sideOrder.indexOf(side)];
       const lateralSides: HouseSide[] = scenario.type === 'tipo6' ? ['left', 'right'] : ['top', 'bottom'];
       const checkpoints = async (label: string) => test.step(label, async () => {
         await expectViews(page, expected);
         const sides = expected.filter(slot => slot !== 'top:').map(slot => slot.split(':')[1] as HouseSide);
+        const lateralTitles = lateralSides.filter(side => expected.includes(`${lateralView}:${side}`))
+          .map(side => ({side, label: labelFor(side).toLowerCase()}))
+          .sort((a, b) => a.side.localeCompare(b.side));
         await expectPlantAnnotations(page, scenario.side, sides);
         await expectReadableViewLabels(page, sides.length);
+        await expectLateralTitles(page, lateralView, lateralTitles);
         await saveAndReloadHouse(page, expected);
         await expectPlantAnnotations(page, scenario.side, sides);
         await expectReadableViewLabels(page, sides.length);
+        await expectLateralTitles(page, lateralView, lateralTitles);
         await page.screenshot({path: testInfo.outputPath(`${label}-planta.png`)});
         const viewer = await inspectViewer(page, scenario.face, scenario.type);
         const screenshot = testInfo.outputPath(`${label}-3d.png`);
@@ -66,17 +96,27 @@ test.describe('Ciclo da casa pela interface e cena 3D', () => {
       });
       await checkpoints('01-planta-isolada');
 
+      const houseMenu = page.getByRole('button', {name: 'Casa TETO (Opções)', exact: true});
+      const elevations = page.getByRole('group', {name: 'Vistas da Emergencial', exact: true});
+      await houseMenu.click();
+      await expect(elevations.getByRole('button')).toHaveCount(4);
+      expect(await elevations.getByRole('button').evaluateAll(buttons => buttons.map(button => button.getAttribute('aria-label'))))
+        .toEqual(scenario.labels);
+      await houseMenu.click();
+
       const targets = [{x: 340, y: 430}, {x: 1100, y: 430}, {x: 480, y: 760}, {x: 960, y: 760}];
-      for (const [index, elevation] of [
-        {label: doorLabel, view: doorView, side: scenario.side},
-        {label: otherLabel, view: otherView, side: opposite[scenario.side]},
-        {label: 'Lateral', view: lateralView, side: lateralSides[0]},
-        {label: 'Lateral', view: lateralView, side: lateralSides[1]},
-      ].entries()) {
-        await triggerHouseAction(page, elevation.label, elevation.side === 'left' ? 'Esquerdo'
-          : elevation.side === 'right' ? 'Direito' : elevation.side === 'top' ? 'Superior' : 'Inferior');
+      for (const [index, elevation] of ([
+        {view: lateralView, side: lateralSides[0]},
+        {view: doorView, side: scenario.side},
+        {view: otherView, side: opposite[scenario.side]},
+        {view: lateralView, side: lateralSides[1]},
+      ] as const).entries()) {
+        await triggerHouseAction(page, labelFor(elevation.side));
         expected.push(`${elevation.view}:${elevation.side}`);
         await expectViews(page, expected);
+        if (index === 0) {
+          await expectLateralTitles(page, lateralView, [{side: elevation.side, label: labelFor(elevation.side).toLowerCase()}]);
+        }
         await moveViewThroughUI(page, elevation.view, elevation.side, targets[index]);
       }
       await checkpoints('02-quatro-elevacoes');
@@ -90,7 +130,7 @@ test.describe('Ciclo da casa pela interface e cena 3D', () => {
         await expectViews(page, expected);
       }
       await checkpoints('04-planta-restante');
-      await triggerHouseAction(page, doorLabel);
+      await triggerHouseAction(page, labelFor(scenario.side));
       expected.push(`${doorView}:${scenario.side}`);
       await checkpoints('05-fachada-reinserida');
     });

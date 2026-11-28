@@ -166,6 +166,10 @@ export function createEditorHouseReadPort<TGroup extends HouseRuntimeGroupRef>(
       const house = source.getHouseState?.();
       return house?.houseType === 'resiliente18' ? house : undefined;
     },
+    getEmergencyViewState: () => {
+      const house = source.getHouseState?.();
+      return house?.houseType === 'tipo3' || house?.houseType === 'tipo6' ? house : undefined;
+    },
     getFamilyName: () => source.getFamilyName(),
     getSelectedPilotiHeights: () => source.getSelectedPilotiHeights(),
     getTerrainType: () => source.getTerrainType(),

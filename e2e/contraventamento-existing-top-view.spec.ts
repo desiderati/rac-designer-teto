@@ -10,7 +10,7 @@ test('insere contraventamentos tangentes na planta existente após inserir a fro
   for (const id of ['piloti_0_0', 'piloti_0_1', 'piloti_0_2', 'piloti_1_0', 'piloti_2_0', 'piloti_3_0']) {
     await updatePilotiByDebug(page, id, {height: 1.5, nivel: 0.4});
   }
-  await triggerHouseAction(page, 'Frontal');
+  await triggerHouseAction(page, 'Vista frontal');
   await page.getByRole('button', {name: 'Abrir menu da conta'}).click();
   await page.getByRole('button', {name: 'Configurações', exact: true}).click();
   await page.getByLabel('Permitir o contraventamento mesmo que os pilotis estejam dentro da proporção').check();

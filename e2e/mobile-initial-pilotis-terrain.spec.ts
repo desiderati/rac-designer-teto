@@ -61,7 +61,7 @@ test('F1: assistente inicial permite visitar os quatro cantos e inserir em 667x3
 
 test('O2: barra de seleção some no editor de terreno e retorna ao cancelar ou confirmar', async ({page}) => {
   await createHouse(page, 'tipo6');
-  await triggerHouseAction(page, 'Frontal');
+  await triggerHouseAction(page, 'Vista frontal');
   await page.setViewportSize({width: 667, height: 375});
   await expect(page.getByTestId('house-canvas-loading')).toHaveCount(0);
   await expect(page.getByText('Vista Frontal adicionada!', {exact: true})).toBeHidden();

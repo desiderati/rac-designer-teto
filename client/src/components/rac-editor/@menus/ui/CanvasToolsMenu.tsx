@@ -6,15 +6,16 @@ import {useCanvasMobileViewport} from '@/components/rac-editor/lib/use-canvas-mo
 import {PointerEvent, ReactElement, useEffect, useRef, useState} from 'react';
 import {IconDefinition} from '@fortawesome/fontawesome-svg-core';
 import {RailButton} from './RailButton.tsx';
-import {ResilientElevationIcon, ResilientElevationsMenu} from './ResilientElevationsMenu.tsx';
+import {DirectionalElevationIcon, DirectionalElevationsMenu} from './DirectionalElevationsMenu.tsx';
 import {cn} from '@/components/rac-editor/lib/utils.ts';
+import {getEmergencyElevationForSide, getResilientElevationLabel, type EmergencyViewState} from '@/components/rac-editor/lib/house-view.ts';
 import {
   GEOMETRY_MENU_CONFIG,
   HOUSE_MENU_CONFIG,
   HouseMenuLimitKey,
   LINES_MENU_CONFIG,
   MAIN_MENU_ICONS,
-  getResilientElevationMenuItems,
+  getDirectionalElevationMenuItems,
   type ResilientElevationAvailability,
 } from '../lib/menu-config.ts';
 import type {
@@ -34,6 +35,7 @@ interface CanvasToolsMenuProps {
   side1ViewCount: MenuViewCount;
   side2ViewCount: MenuViewCount;
   resilientElevationAvailability?: ResilientElevationAvailability;
+  emergencyViewState?: EmergencyViewState;
   isMobile: boolean;
   disabled?: boolean;
   showToolMenuLabels?: boolean;
@@ -49,6 +51,7 @@ export function CanvasToolsMenu({
   side1ViewCount,
   side2ViewCount,
   resilientElevationAvailability,
+  emergencyViewState,
   isMobile,
   disabled = false,
   showToolMenuLabels = false,
@@ -56,9 +59,22 @@ export function CanvasToolsMenu({
   const {compact} = useCanvasMobileViewport({showToolMenuLabels});
   const showLabels = showToolMenuLabels && !compact;
   const houseMenuItems = houseType === 'tipo6' || houseType === 'tipo3' ? HOUSE_MENU_CONFIG[houseType] : [];
-  const resilientElevationItems = houseType === 'resiliente18'
-    ? getResilientElevationMenuItems(resilientElevationAvailability, actions.addResilientElevation, disabled)
-    : null;
+  const viewCounts = {
+    front: frontViewCount, back: backViewCount, side1: side1ViewCount, side2: side2ViewCount,
+  };
+  const isResilient = houseType === 'resiliente18';
+  const elevationItems = getDirectionalElevationMenuItems(side => {
+    if (isResilient) {
+      return {label: getResilientElevationLabel(side), atLimit: resilientElevationAvailability?.[side] === false};
+    }
+    if (!emergencyViewState || emergencyViewState.houseType !== houseType) return;
+    const elevation = getEmergencyElevationForSide(emergencyViewState, side);
+    if (!elevation) return;
+    return {
+      label: elevation.label,
+      atLimit: emergencyViewState.sideMappings[side] !== null || resolveLimitState(elevation.viewType, viewCounts),
+    };
+  }, isResilient ? actions.addResilientElevation : actions.addEmergencyElevation, disabled);
   const isHouseMenuOpen = activeSubmenu === 'house' && !!houseType;
   const isToolbarCollapseViewport = useToolbarCollapseViewport();
   const shouldDefaultCollapse = usePhoneToolbarCollapseViewport();
@@ -67,20 +83,18 @@ export function CanvasToolsMenu({
   const isCollapsed = !compact && shouldShowMobileHandle && (collapsedOverride ?? shouldDefaultCollapse);
   const dragStartXRef = useRef<number | null>(null);
   const didDragRef = useRef(false);
-  const houseRadialChildren = resilientElevationItems
-    ? resilientElevationItems.map(view => ({
+  const houseRadialChildren = elevationItems
+    ? elevationItems.map(view => ({
       ...view,
       disabled: view.disabled || view.atLimit,
-      content: <ResilientElevationIcon arrow={view.arrow} horizontal={view.horizontal}/>,
+      content: <DirectionalElevationIcon arrow={view.arrow} horizontal={view.horizontal}/>,
     }))
     : houseMenuItems.map(item => ({
       id: item.title,
       label: item.title,
       icon: item.icon,
       disabled,
-      atLimit: resolveLimitState(item.limitKey, {
-        frontViewCount, backViewCount, side1ViewCount, side2ViewCount,
-      }),
+      atLimit: resolveLimitState(item.limitKey, viewCounts),
       onSelect: actions[item.action],
     }));
   const houseRadialItem: RadialMenuItem = {
@@ -175,7 +189,7 @@ export function CanvasToolsMenu({
       title='Casa TETO (Opções)'
       onClick={() => (houseType ? actions.toggleHouseMenu() : actions.openHouseTypeSelector())}
       isActive={activeSubmenu === 'house'}
-      isExpanded={resilientElevationItems ? isHouseMenuOpen && !disabled : undefined}
+      isExpanded={elevationItems ? isHouseMenuOpen && !disabled : undefined}
       isDisabled={disabled}
       hideTooltip={activeSubmenu === 'house'}
       showLabel={showLabels}
@@ -200,10 +214,11 @@ export function CanvasToolsMenu({
         data-guided-tour-id='rac-toolbar'
         aria-disabled={disabled}
       >
-        {resilientElevationItems ? <ResilientElevationsMenu
+        {elevationItems ? <DirectionalElevationsMenu
           open={!disabled && isHouseMenuOpen}
+          label={isResilient ? 'Vistas da Resiliente' : 'Vistas da Emergencial'}
           trigger={houseTrigger}
-          views={resilientElevationItems}
+          views={elevationItems}
           onDismiss={actions.toggleHouseMenu}
           showLabels={showLabels}
         /> : <RailItemWithSubmenu
@@ -214,12 +229,7 @@ export function CanvasToolsMenu({
             title: item.title,
             onClick: actions[item.action],
             isDisabled: disabled,
-            isAtLimit: resolveLimitState(item.limitKey, {
-              frontViewCount,
-              backViewCount,
-              side1ViewCount,
-              side2ViewCount,
-            }),
+            isAtLimit: resolveLimitState(item.limitKey, viewCounts),
           }))}
           showLabels={showLabels}
         />}
@@ -427,17 +437,7 @@ function usePhoneToolbarCollapseViewport() {
   return isPhoneViewport;
 }
 
-function resolveLimitState(
-  limitKey: HouseMenuLimitKey,
-  limits: {
-    frontViewCount: MenuViewCount;
-    backViewCount: MenuViewCount;
-    side1ViewCount: MenuViewCount;
-    side2ViewCount: MenuViewCount;
-  },
-): boolean {
-  if (limitKey === 'front') return limits.frontViewCount.current >= limits.frontViewCount.max;
-  if (limitKey === 'back') return limits.backViewCount.current >= limits.backViewCount.max;
-  if (limitKey === 'side1') return limits.side1ViewCount.current >= limits.side1ViewCount.max;
-  return limits.side2ViewCount.current >= limits.side2ViewCount.max;
+function resolveLimitState(limitKey: HouseMenuLimitKey, limits: Record<HouseMenuLimitKey, MenuViewCount>): boolean {
+  const {current, max} = limits[limitKey];
+  return current >= max;
 }

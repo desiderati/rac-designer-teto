@@ -228,7 +228,7 @@ test.describe('RAC guided tour', () => {
     const elevationDialog = page.getByRole('dialog').filter({hasText: 'Vista Elevada'});
     await expect(elevationDialog).toBeHidden();
 
-    await triggerHouseAction(page, 'Frontal');
+    await triggerHouseAction(page, 'Vista frontal');
 
     await expect(elevationDialog).toBeVisible();
     await expect(elevationDialog).toContainText('Vista Elevada');

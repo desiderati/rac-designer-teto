@@ -23,6 +23,7 @@ export function RacEditorMenus({
   houseType,
   frontViewCount = {current: 0, max: 0},
   resilientElevationAvailability,
+  emergencyViewState,
   backViewCount = {current: 0, max: 0},
   side1ViewCount = {current: 0, max: 0},
   side2ViewCount = {current: 0, max: 0},
@@ -59,6 +60,7 @@ export function RacEditorMenus({
         houseType={houseType}
         frontViewCount={frontViewCount}
         resilientElevationAvailability={resilientElevationAvailability}
+        emergencyViewState={emergencyViewState}
         backViewCount={backViewCount}
         side1ViewCount={side1ViewCount}
         side2ViewCount={side2ViewCount}

@@ -84,6 +84,7 @@ export function refreshHouseViewReferenceMarkers(params: {
     refreshHouseViewReferenceMarkersInViews({
       houseType: params.house.houseType,
       sideMappings: params.house.sideMappings,
+      preAssignedSides: params.house.preAssignedSides,
       resilientPlan: params.house.houseType === 'resiliente18' ? params.house : undefined,
       topViews: params.house.views.top,
       elevationViews: {

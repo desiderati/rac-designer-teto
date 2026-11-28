@@ -56,7 +56,6 @@ import {IconDefinition} from '@fortawesome/fontawesome-svg-core';
 import type {MenuActionMap} from './menu-types.ts';
 import type {HouseSide} from '@/shared/types/house.ts';
 import {TOOLBAR_THEME} from '@/shared/config.ts';
-import {getResilientElevationLabel} from '@/components/rac-editor/lib/house-view.ts';
 
 export type HouseMenuLimitKey = 'front' | 'back' | 'side1' | 'side2';
 
@@ -168,27 +167,31 @@ export const HOUSE_MENU_CONFIG: Record<'tipo6' | 'tipo3', HouseMenuCommandConfig
 
 export type ResilientElevationAvailability = Record<HouseSide, boolean>;
 
-const RESILIENT_ELEVATION_DIRECTIONS = [
+const ELEVATION_DIRECTIONS = [
   {side: 'left', arrow: faArrowLeft, horizontal: true},
   {side: 'top', arrow: faArrowUp, horizontal: false},
   {side: 'right', arrow: faArrowRight, horizontal: true},
   {side: 'bottom', arrow: faArrowDown, horizontal: false},
 ] as const;
 
-export function getResilientElevationMenuItems(
-  availability: ResilientElevationAvailability | undefined,
-  addElevation: MenuActionMap['addResilientElevation'],
+export function getDirectionalElevationMenuItems(
+  resolveOption: (side: HouseSide) => {label: string; atLimit: boolean} | undefined,
+  addElevation: ((side: HouseSide) => void) | undefined,
   disabled: boolean,
 ) {
-  return RESILIENT_ELEVATION_DIRECTIONS.map(({side, arrow, horizontal}) => ({
-    id: side,
-    label: getResilientElevationLabel(side),
-    arrow,
-    horizontal,
-    atLimit: availability?.[side] === false,
-    disabled: disabled || !addElevation,
-    onSelect: () => addElevation?.(side),
-  }));
+  const items = ELEVATION_DIRECTIONS.flatMap(({side, arrow, horizontal}) => {
+    const option = resolveOption(side);
+    if (!option) return [];
+    return [{
+      id: side,
+      arrow,
+      horizontal,
+      ...option,
+      disabled: disabled || !addElevation,
+      onSelect: () => addElevation?.(side),
+    }];
+  });
+  return items.length === ELEVATION_DIRECTIONS.length ? items : null;
 }
 
 export const ELEMENTS_MENU_CONFIG: MenuCommandConfig[] = [

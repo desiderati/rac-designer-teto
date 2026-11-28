@@ -4,6 +4,7 @@ import {
   createViewGroupMetadataPatch,
   extractViewGroupRemovalHints,
   getElevationViewLabelForHouseType,
+  getEmergencyElevationForSide,
   getViewLabelForHouseType,
 } from './house-view.ts';
 import type {HouseSideMapping} from '@/shared/types/house.ts';
@@ -25,10 +26,49 @@ describe('house-view.ts', () => {
     });
   });
 
+  it('recupera a orientação da Emergencial quando só a fachada oposta foi inserida', () => {
+    const house = {
+      houseType: 'tipo6',
+      sideMappings: {top: 'back', bottom: null, left: null, right: null},
+      preAssignedSides: {},
+    } as const;
+    expect(getEmergencyElevationForSide(house, 'bottom')).toEqual({viewType: 'front', label: 'Vista frontal'});
+    expect(getEmergencyElevationForSide(house, 'left')).toEqual({viewType: 'side1', label: 'Lateral esquerda'});
+    expect(getEmergencyElevationForSide({...house, sideMappings: {...house.sideMappings, top: null}}, 'bottom'))
+      .toBeUndefined();
+  });
+
   it('maps view labels according to house type', () => {
     expect(getViewLabelForHouseType('back', 'tipo3')).toBe('Lateral');
     expect(getViewLabelForHouseType('back', 'tipo6')).toBe('Posterior');
     expect(getViewLabelForHouseType('side1', 'tipo6')).toBe('Lateral');
+  });
+
+  it('recupera o título da lateral quando apenas a fachada oposta à porta é conhecida', () => {
+    expect(getElevationViewLabelForHouseType({
+      houseType: 'tipo6',
+      viewType: 'side1',
+      side: 'left',
+      sideMappings: {top: null, bottom: 'back', left: 'side1', right: null},
+    })).toBe('Lateral Direita');
+  });
+
+  it('mantém o título relativo ao mapeamento legado da porta fora do eixo atual', () => {
+    expect(getElevationViewLabelForHouseType({
+      houseType: 'tipo6',
+      viewType: 'side1',
+      side: 'top',
+      sideMappings: {top: 'side1', bottom: null, left: null, right: 'front'},
+    })).toBe('Lateral Direita');
+  });
+
+  it('mantém o rótulo legado quando o lado da lateral coincide com o da porta inferida', () => {
+    expect(getElevationViewLabelForHouseType({
+      houseType: 'tipo6',
+      viewType: 'side1',
+      side: 'top',
+      sideMappings: {top: 'side1', bottom: 'back', left: null, right: null},
+    })).toBe('Lateral Esquerda');
   });
 
   it('maps elevation labels using house type and plant side', () => {
