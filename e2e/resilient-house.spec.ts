@@ -72,7 +72,7 @@ test('insere a Resiliente sem a etapa de níveis e abre os dois modos de ediçã
 test.describe('Elevações da Resiliente no menu compacto', () => {
   test.use({hasTouch: true});
 
-  test('insere a vista unificada por toque em paisagem e mantém os editores de pilotis separados', async ({page}) => {
+  test('edita os pilotis da casa e do banheiro juntos e insere a vista unificada por toque em paisagem', async ({page}) => {
     const button = (name: string) => page.getByRole('button', {name, exact: true});
     await setupRacEditorPage(page);
     await button('Casa TETO (Opções)').click();
@@ -86,7 +86,8 @@ test.describe('Elevações da Resiliente no menu compacto', () => {
 
     await expect.poll(() => selectCanvasObjectByMyTypeByDebug(page, 'house', false)).toBe(true);
     const selectionBar = page.locator('[aria-label="Ações da seleção"]');
-    await expect(selectionBar.getByRole('button')).toHaveCount(4);
+    await expect(selectionBar.getByRole('button')).toHaveCount(3);
+    await expect(selectionBar.getByRole('button', {name: 'Editar pilotis do banheiro'})).toHaveCount(0);
     expect(await selectionBar.evaluate((bar) => {
       const {left, right} = bar.getBoundingClientRect();
       return [...bar.querySelectorAll('button')].every((action) => {
@@ -95,24 +96,44 @@ test.describe('Elevações da Resiliente no menu compacto', () => {
       });
     })).toBe(true);
     const editor = page.getByRole('dialog', {name: 'Editar pilotis da planta', exact: true});
-    const bathroomPiloti = (name: string) => editor.getByRole('button', {name: `Selecionar piloti ${name}`, exact: true});
-    await button('Editar pilotis do banheiro').tap();
-    await expect(editor).toBeVisible();
-    await expect(bathroomPiloti('BA1')).toHaveAttribute('aria-pressed', 'true');
-    await expect(editor.getByRole('switch', {name: 'Definir como Mestre?'})).toHaveCount(0);
-    for (const name of ['BA2', 'BA3', 'BA4']) {
-      await bathroomPiloti(name).tap();
-      await expect(bathroomPiloti(name)).toHaveAttribute('aria-pressed', 'true');
-    }
-    await expect(editor.getByRole('button', {name: /^Selecionar piloti [ABC][1-4]$/})).toHaveCount(0);
-    await page.keyboard.press('Escape');
-    await expect(editor).toBeHidden();
-    await expect.poll(() => selectCanvasObjectByMyTypeByDebug(page, 'house', false)).toBe(true);
+    const piloti = (name: string) => editor.getByRole('button', {name: `Selecionar piloti ${name}`, exact: true});
+    const master = editor.getByRole('switch', {name: 'Definir como Mestre?'});
     await button('Editar').tap();
-    await expect(editor.getByRole('button', {name: /^Selecionar piloti [ABC][1-4]$/})).toHaveCount(12);
-    await expect(editor.getByRole('button', {name: /^Selecionar piloti BA/})).toHaveCount(0);
+    await expect(editor).toBeVisible();
+    const mainPilotis = editor.getByRole('button', {name: /^Selecionar piloti [ABC][1-4]$/});
+    await expect(mainPilotis).toHaveCount(12);
+    await expect(editor.getByRole('button', {name: /^Selecionar piloti BA[1-4]$/})).toHaveCount(4);
+    await expect(piloti('A1')).toHaveAttribute('aria-pressed', 'true');
+    await expect(master).toBeVisible();
+    const overlappedPilotis = () => editor.getByRole('button', {name: /^Selecionar piloti /}).evaluateAll(targets =>
+      targets.filter(target => {
+        const {left, top, width, height} = target.getBoundingClientRect();
+        return !target.contains(document.elementFromPoint(left + width / 2, top + height / 2));
+      }).map(target => target.getAttribute('aria-label')),
+    );
+    await expect.poll(overlappedPilotis).toEqual([]);
+    await page.setViewportSize({width: 740, height: 390});
+    await expect.poll(overlappedPilotis).toEqual([]);
+
+    for (const name of ['BA1', 'BA2', 'BA3', 'BA4']) {
+      await piloti(name).tap();
+      await expect(piloti(name)).toHaveAttribute('aria-pressed', 'true');
+      await expect(master).toHaveCount(0);
+    }
+    const level = editor.getByRole('textbox', {name: 'Nível do piloti em metros'});
+    await editor.getByRole('button', {name: 'Aumentar nível do piloti'}).tap();
+    await expect(level).toHaveText('0,21');
+    await piloti('C4').tap();
+    await expect(piloti('C4')).toHaveAttribute('aria-pressed', 'true');
+    await expect(level).toHaveText('0,20');
+    await piloti('A1').tap();
+    await expect(master).toBeChecked();
+    await expect(level).toHaveText('0,20');
+    await piloti('BA4').tap();
+    await expect(level).toHaveText('0,21');
     await page.keyboard.press('Escape');
     await expect(editor).toBeHidden();
+    await page.setViewportSize({width: 956, height: 440});
 
     const openViews = async () => {
       await button('Ferramentas do Canvas').tap();
@@ -126,6 +147,9 @@ test.describe('Elevações da Resiliente no menu compacto', () => {
     await openViews();
     await expect(button('Lateral esquerda')).toBeDisabled();
     await expect(button('Vista inferior')).toBeEnabled();
+
+    await page.setViewportSize({width: 440, height: 956});
+    await expect(page.getByRole('heading', {name: 'Gire seu celular', exact: true})).toBeVisible();
   });
 });
 

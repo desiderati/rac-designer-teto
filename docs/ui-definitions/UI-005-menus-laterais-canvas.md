@@ -199,6 +199,10 @@ destino, Escape primeiro cancela essa escolha. As três abas têm larguras iguai
 aba ativa combina texto azul, fundo azul-claro e linha inferior azul; as inativas mantêm texto
 escuro sobre a superfície branca e a mesma linha de base clara.
 
+No mobile horizontal, a ação `Editar` da planta da Resiliente reúne os pilotis da casa e do banheiro
+no mesmo painel. O controle de mestre aparece apenas para os pilotis do corpo da casa. No painel
+lateral por compactação de altura no desktop, a edição continua separada por parte.
+
 Selecionar um piloti na planta do painel atualiza seus controles. As regras de mestre, nível, modo
 automático, alturas disponíveis e elegibilidade do contraventamento continuam sendo as do editor
 existente. Ao escolher um lado de contraventamento, os destinos válidos são selecionados diretamente

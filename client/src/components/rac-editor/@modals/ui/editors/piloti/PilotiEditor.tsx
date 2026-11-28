@@ -29,6 +29,7 @@ import './PilotiEditor.css';
 
 interface PilotiEditorProps {
   presentation?: 'floating' | 'inline' | 'mobile-panel';
+  includeAllPlanPilotis?: boolean;
   previewDraft?: HouseFieldAnalysisDraft | null;
   destinationPilotiIds?: readonly string[];
   onDestinationPilotiSelect?: (id: string) => void;
@@ -63,6 +64,7 @@ interface PilotiEditorProps {
 
 export function PilotiEditor({
   presentation = 'floating',
+  includeAllPlanPilotis = false,
   previewDraft,
   destinationPilotiIds,
   onDestinationPilotiSelect,
@@ -132,6 +134,7 @@ export function PilotiEditor({
     currentNivel,
     pilotiIds,
     bathroomLabels,
+    includeAllPlanPilotis,
     onHeightChange,
     onNavigate,
     pilotiReadPort,

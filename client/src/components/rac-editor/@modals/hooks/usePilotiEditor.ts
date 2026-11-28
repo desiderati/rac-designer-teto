@@ -29,6 +29,7 @@ interface UsePilotiEditorArgs {
   currentNivel: number;
   pilotiIds: readonly string[];
   bathroomLabels?: ReadonlyMap<string, string>;
+  includeAllPlanPilotis?: boolean;
   onHeightChange: (newHeight: number) => void;
   onNavigate?: (pilotiId: string, height: number, isMaster: boolean, nivel: number) => void;
   pilotiReadPort?: HousePilotiReadPort;
@@ -45,6 +46,7 @@ export function usePilotiEditor({
   currentNivel,
   pilotiIds,
   bathroomLabels: fieldBathroomLabels,
+  includeAllPlanPilotis = false,
   onHeightChange,
   onNavigate,
   pilotiReadPort,
@@ -83,11 +85,12 @@ export function usePilotiEditor({
   const bathroomPilotiName = pilotiId ? bathroomLabels?.get(pilotiId) ?? getBathroomPilotiPlanLabel(pilotiId) : undefined;
   const isBathroomPiloti = bathroomPilotiName !== undefined;
   const navigationPilotiIds = useMemo<readonly string[]>(() => {
+    if (includeAllPlanPilotis && pilotiIds.length > 0) return pilotiIds;
     if (isBathroomPiloti) {
       return bathroomLabels ? Array.from(bathroomLabels.keys()) : BATHROOM_PILOTI_IDS;
     }
     return pilotiIds.length > 0 ? pilotiIds.filter((id) => !getBathroomPilotiPlanLabel(id)) : getAllPilotiIds();
-  }, [bathroomLabels, isBathroomPiloti, pilotiIds]);
+  }, [bathroomLabels, includeAllPlanPilotis, isBathroomPiloti, pilotiIds]);
 
   const selectedHeights = resolvedPilotiReadPort.getSelectedPilotiHeights();
   const selectedHeightsRef = useRef(selectedHeights);

@@ -118,7 +118,7 @@ export function RacEditorModalEditors({
   onTerrainEditorClose,
   onTerrainApply,
 }: RacEditorModalEditorsProps) {
-  const {mobile, portrait, compact} = useCanvasMobileViewport();
+  const {mobile, portrait, landscape, compact} = useCanvasMobileViewport();
   const blockEditors = mobile && portrait;
   useEffect(() => {
     if (!blockEditors) return;
@@ -153,6 +153,7 @@ export function RacEditorModalEditors({
 
       <PilotiEditor
         presentation={mobilePanel ? 'mobile-panel' : 'floating'}
+        includeAllPlanPilotis={landscape && pilotiSelection?.houseView === 'top'}
         previewDraft={previewDraft}
         destinationPilotiIds={destinationPilotiIds}
         onDestinationPilotiSelect={(id) => {

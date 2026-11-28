@@ -9,18 +9,16 @@ interface MobileCanvasSelectionBarProps {
   rotationAngle?: number | null;
   canEdit: boolean;
   onEdit: () => void;
-  onEditBathroom?: () => void;
   onToggleTransform: () => void;
   onDelete?: () => void;
 }
 
 export function MobileCanvasSelectionBar({
-  count, transforming, canTransform, rotationAngle, canEdit, onEdit, onEditBathroom, onToggleTransform, onDelete,
+  count, transforming, canTransform, rotationAngle, canEdit, onEdit, onToggleTransform, onDelete,
 }: MobileCanvasSelectionBarProps) {
   if (!count) return null;
   const showRotationAngle = count === 1 && rotationAngle != null;
   const buttonClasses = 'flex h-11 items-center justify-center gap-1 rounded-xl border px-2 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2 disabled:cursor-not-allowed';
-  const actionWidth = onEditBathroom ? 'w-24' : 'w-28';
   const modeClasses = (active: boolean) => `${buttonClasses} disabled:opacity-40 ${active ? 'border-blue-600 bg-blue-600 text-white' : 'border-blue-200 bg-blue-50 text-blue-700 hover:bg-blue-100'}`;
   return <div
     aria-label='Ações da seleção'
@@ -40,15 +38,11 @@ export function MobileCanvasSelectionBar({
     <div className='flex shrink-0 items-center gap-2'>
       {count === 1 ? <button type='button' disabled={!canEdit} onClick={onEdit}
         title={canEdit ? 'Editar item selecionado' : 'Este item não possui editor associado'}
-        className={`${buttonClasses} ${actionWidth} border-blue-600 bg-blue-600 text-white hover:bg-blue-700 disabled:border-slate-100 disabled:bg-slate-100 disabled:text-slate-400`}>
+        className={`${buttonClasses} w-28 border-blue-600 bg-blue-600 text-white hover:bg-blue-700 disabled:border-slate-100 disabled:bg-slate-100 disabled:text-slate-400`}>
         <Pencil aria-hidden='true' className='size-4'/>Editar
       </button> : null}
-      {count === 1 && onEditBathroom ? <button type='button' aria-label='Editar pilotis do banheiro' onClick={onEditBathroom}
-        className={modeClasses(false)}>
-        Banheiro
-      </button> : null}
       <button type='button' aria-pressed={transforming} disabled={!transforming && !canTransform} onClick={onToggleTransform}
-        className={`${modeClasses(transforming)} ${actionWidth}`}>
+        className={`${modeClasses(transforming)} w-28`}>
         {transforming ? <Move aria-hidden='true' className='size-4'/> : <Scaling aria-hidden='true' className='size-4'/>}
         {transforming ? 'Mover' : 'Transformar'}
       </button>

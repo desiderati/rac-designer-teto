@@ -9,11 +9,42 @@ import {createConfiguredHouseViewGroup} from '../lib/house-view-groups.ts';
 import {applyFieldAnalysisContraventamentos} from '../lib/field-analysis-contraventamentos.ts';
 import {refreshTopDoorMarkersInViews} from '../lib/house-top-view-door-marker.ts';
 import {getPilotiName} from '@/shared/types/piloti.ts';
-import {getResilientBathroomPlanLabels, getSavedResilientFrontSide} from '@/shared/lib/resilient-plan.ts';
+import {getBathroomPilotiPlanLabel, getResilientBathroomPlanLabels, getSavedResilientFrontSide} from '@/shared/lib/resilient-plan.ts';
 import {createResizeObserverScheduler} from '@/shared/lib/resize-observer-scheduler.ts';
 import {PLAN_PILOTI_RADIUS_FACTOR} from '../lib/piloti-plan-label.ts';
 
-interface Target {id: string; x: number; y: number; diameter: number}
+interface Target {
+  id: string;
+  x: number;
+  y: number;
+  diameter: number;
+  clipPath?: string;
+}
+
+function separateTouchTarget(target: Target, targets: readonly Target[]): Target {
+  const radius = target.diameter / 2;
+  let top = 0, right = 0, bottom = 0, left = 0;
+  for (const neighbor of targets) {
+    if (neighbor === target) continue;
+    const dx = neighbor.x - target.x;
+    const dy = neighbor.y - target.y;
+    const reach = radius + neighbor.diameter / 2;
+    if (Math.abs(dx) >= reach || Math.abs(dy) >= reach) continue;
+
+    // A linha média divide somente o eixo em que os dois alvos mais se afastam.
+    if (Math.abs(dx) >= Math.abs(dy)) {
+      const inset = radius - Math.abs(dx) / 2;
+      if (dx < 0) left = Math.max(left, inset);
+      else right = Math.max(right, inset);
+    } else {
+      const inset = radius - Math.abs(dy) / 2;
+      if (dy < 0) top = Math.max(top, inset);
+      else bottom = Math.max(bottom, inset);
+    }
+  }
+  if (top === 0 && right === 0 && bottom === 0 && left === 0) return target;
+  return {...target, clipPath: `inset(${top}px ${right}px ${bottom}px ${left}px)`};
+}
 
 /** Projeção isolada: nunca altera o documento nem a geometria real da casa. */
 export function HouseFieldAnalysisPreview({
@@ -99,12 +130,15 @@ export function HouseFieldAnalysisPreview({
         const targetDiameter = (circle as unknown as Circle).radius * PLAN_PILOTI_RADIUS_FACTOR * 4 * scale;
         return {id: circle.pilotiId!, x: point.x, y: point.y, diameter: targetDiameter};
       });
-      setTargets(anchors.map((anchor) => {
+      const touchTargets = anchors.map((anchor) => {
         // O alvo quadrado do botão deve terminar antes de competir com o do piloti vizinho.
         const spacing = Math.min(...anchors.filter((other) => anchor !== other)
           .map((other) => Math.max(Math.abs(anchor.x - other.x), Math.abs(anchor.y - other.y))));
         return {...anchor, diameter: Math.max(44, Math.min(anchor.diameter, Math.floor(spacing)))};
-      }));
+      });
+      const hasBothParts = compact && touchTargets.some(({id}) => getBathroomPilotiPlanLabel(id))
+        && touchTargets.some(({id}) => !getBathroomPilotiPlanLabel(id));
+      setTargets(hasBothParts ? touchTargets.map((target) => separateTouchTarget(target, touchTargets)) : touchTargets);
     };
     fit();
     const scheduler = createResizeObserverScheduler(fit);
@@ -119,10 +153,10 @@ export function HouseFieldAnalysisPreview({
   }, [compact, draft, frontSide, house, selectedPilotiId, showPilotiIds, visiblePilotiIds]);
   return <div ref={containerRef} aria-label='Planta da casa: selecione um piloti'
     className={`relative w-full min-w-0${compact ? ' overflow-hidden' : ''}`}>
-    {targets.map(({id, x, y, diameter}) => <button key={id} type='button' aria-label={`Selecionar piloti ${getPilotiName(id, bathroomLabels)}`}
+    {targets.map(({id, x, y, diameter, clipPath}) => <button key={id} type='button' aria-label={`Selecionar piloti ${getPilotiName(id, bathroomLabels)}`}
       aria-pressed={id === selectedPilotiId}
       disabled={destinationPilotiIds !== undefined && !destinationPilotiIds.includes(id)} onClick={() => onSelectPiloti?.(id)}
-      style={{left: x, top: y, width: diameter, height: diameter, transform: 'translate(-50%, -50%)'}}
-      className={`absolute z-10 touch-manipulation rounded-full focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600 ${destinationPilotiIds?.includes(id) ? 'ring-2 ring-blue-500 bg-blue-100/30' : ''}`} />) }
+      style={{left: x, top: y, width: diameter, height: diameter, clipPath, transform: 'translate(-50%, -50%)'}}
+      className={`absolute z-10 touch-manipulation rounded-full focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600 ${clipPath ? 'focus-visible:-outline-offset-2' : ''} ${destinationPilotiIds?.includes(id) ? 'ring-2 ring-blue-500 bg-blue-100/30' : ''}`} />) }
   </div>;
 }

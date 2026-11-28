@@ -121,8 +121,11 @@ altura da cobertura na fachada observada. A planta tem uma referência por eleva
 reabrir desenhos com as peças separadas, as vistas da mesma direção são reunidas na posição do piso
 da casa. Se só houver uma vista anterior naquela direção, seu piso serve de referência para o
 desenho. Ao atualizar uma vista que mostrava apenas o banheiro, a fachada mais larga é afastada
-apenas se avançar sobre uma planta que antes estava ao lado. A edição dos pilotis continua separada
-entre o corpo da casa e o banheiro.
+apenas se avançar sobre uma planta que antes estava ao lado.
+
+No Canvas em mobile na horizontal, a ação **Editar** da planta abre os 12 pilotis do corpo da casa e
+os quatro do banheiro no mesmo painel. No desktop, a edição segue separada por parte. O piloti mestre
+pertence ao corpo da casa.
 
 Na restauração de desenhos salvos, as antigas linhas horizontais de nível projetadas para o banheiro
 são descartadas. O contorno e os pilotis tracejados do anexo permanecem, inclusive na exportação em

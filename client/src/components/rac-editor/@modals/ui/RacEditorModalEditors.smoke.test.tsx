@@ -9,7 +9,12 @@ vi.mock('@/components/rac-editor/lib/use-canvas-mobile-viewport.ts', () => ({
 }));
 vi.mock('@/components/rac-editor/lib/house-store.ts', () => ({useHouseRuntimeSnapshot: () => null}));
 vi.mock('./editors/piloti/PilotiEditor.tsx', () => ({
-  PilotiEditor: ({isOpen, presentation}: {isOpen: boolean; presentation: string}) => isOpen ? <div role='dialog' aria-label='Piloti' data-presentation={presentation}/> : null,
+  PilotiEditor: ({isOpen, presentation, includeAllPlanPilotis}: {
+    isOpen: boolean;
+    presentation: string;
+    includeAllPlanPilotis: boolean;
+  }) => isOpen ? <div role='dialog' aria-label='Piloti' data-presentation={presentation}
+    data-include-all-plan-pilotis={includeAllPlanPilotis}/> : null,
 }));
 vi.mock('./editors/generic/GenericObjectEditor.tsx', () => ({
   GenericObjectEditor: ({isOpen, presentation}: {isOpen: boolean; presentation: string}) => isOpen ? <div role='dialog' aria-label='Objeto' data-presentation={presentation}/> : null,
@@ -64,6 +69,30 @@ function props(): ComponentProps<typeof RacEditorModalEditors> {
 beforeEach(() => Object.assign(viewport, {mobile: false, portrait: false, landscape: false, compact: false}));
 
 describe('editores ao mudar para o Canvas mobile', () => {
+  it('reúne os pilotis da planta somente em paisagem mobile', () => {
+    const pilotiId = 'bathroom_1';
+    const screenPosition = {x: 0, y: 0};
+    const input = {...props(), isPilotiEditorOpen: true, pilotiSelection: {
+      pilotiId, pilotiIds: ['piloti_0_0', pilotiId], houseView: 'top' as const,
+      currentHeight: 1, currentNivel: 0.2, currentIsMaster: false, screenPosition,
+      editorSelection: {type: 'piloti' as const, pilotiId, houseView: 'top' as const, screenPosition},
+    }};
+    const {rerender} = render(<RacEditorModalEditors {...input}/>);
+    const dialog = () => screen.getByRole('dialog', {name: 'Piloti'});
+    expect(dialog()).toHaveAttribute('data-include-all-plan-pilotis', 'false');
+
+    Object.assign(viewport, {mobile: true, landscape: true, compact: true});
+    rerender(<RacEditorModalEditors {...input}/>);
+    expect(dialog()).toHaveAttribute('data-include-all-plan-pilotis', 'true');
+    expect(dialog()).toHaveAttribute('data-presentation', 'mobile-panel');
+
+    Object.assign(viewport, {mobile: false, landscape: false});
+    rerender(<RacEditorModalEditors {...input}/>);
+    expect(dialog()).toHaveAttribute('data-include-all-plan-pilotis', 'false');
+    expect(dialog()).toHaveAttribute('data-presentation', 'mobile-panel');
+    expect(input.onPilotiEditorClose).not.toHaveBeenCalled();
+  });
+
   it.each([true, false])('cancela a escolha de destino com editor fechado (retrato inicial: %s)', (initiallyPortrait) => {
     Object.assign(viewport, {mobile: initiallyPortrait, portrait: initiallyPortrait});
     const input = {...props(), isContraventamentoMode: true};
