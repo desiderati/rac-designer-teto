@@ -7,10 +7,11 @@ import {createFabricCanvasDocumentPort} from './fabric-canvas-document-port.ts';
 import {EditorHouseVisualRuntime} from '@/components/rac-editor/lib/editor-house-visual-runtime.ts';
 import {createHouse3DProjectionFromCanvasHouse} from '@/components/rac-editor/@canvas/lib/house-3d-projection.ts';
 import {normalizeHouseDrawingViewer3D, type HouseDrawingCanvasDocument} from '@/shared/types/house-drawing-document.ts';
-import {HOUSE_2D_STYLE, PILOTI_CORNER_IDS, PILOTI_MASTER_STYLE, PILOTI_STYLE} from '@/shared/config.ts';
+import {HOUSE_2D_STYLE, HOUSE_DEFAULTS, PILOTI_CORNER_IDS, PILOTI_MASTER_STYLE, PILOTI_STYLE} from '@/shared/config.ts';
 import {getPlanPilotiValueLayout, PLAN_PILOTI_RADIUS_FACTOR} from '../../lib/piloti-plan-label.ts';
-import type {HouseState} from '@/shared/types/house.ts';
-import {BATHROOM_PILOTI_IDS, DEFAULT_RESILIENT_DEFINITION, getResilientGeometry} from '@/shared/types/resilient-house.ts';
+import type {HouseSide, HouseState, HouseViewType, ResilientElevationPart} from '@/shared/types/house.ts';
+import {HOUSE_DIMENSIONS} from '@/shared/types/house-dimensions.ts';
+import {BATHROOM_PILOTI_IDS, DEFAULT_RESILIENT_DEFINITION, getResilientGeometry, RESILIENT_WALL_HEIGHT} from '@/shared/types/resilient-house.ts';
 import {DEFAULT_HOUSE_PILOTI} from '@/shared/types/house.ts';
 
 const PIXEL = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVQIHWP4z8DwHwAFgAI/ScL/nwAAAABJRU5ErkJggg==';
@@ -209,6 +210,35 @@ it('mantém tamanho e nível do piloti na captura 2D com IDs ocultos', async () 
   }
 });
 
+// Dados mínimos de uma peça salva antes da unificação. A migração lê a largura do corpo e a posição do piso.
+function makeLegacyElevationFixture({
+  houseDefinition, viewType, side, instanceId, part, scale = HOUSE_DEFAULTS.viewScale,
+}: {
+  houseDefinition: NonNullable<HouseState['houseDefinition']>;
+  viewType: Exclude<HouseViewType, 'top'>;
+  side: HouseSide;
+  instanceId: string;
+  part: ResilientElevationPart;
+  scale?: number;
+}): CanvasGroup {
+  const geometry = getResilientGeometry(houseDefinition);
+  const footprint = part === 'bathroom' ? geometry.bathroom : geometry.body;
+  const width = (viewType === 'front' || viewType === 'back' ? footprint.depth : footprint.width) * scale;
+  const wallHeight = RESILIENT_WALL_HEIGHT * scale;
+  const body = toCanvasObject(new Rect({left: 0, top: -wallHeight, width, height: wallHeight, strokeWidth: 0}));
+  body.isHouseBody = true;
+  const {floorHeight, floorBeamHeight} = HOUSE_DIMENSIONS.structure;
+  const floors = [{top: 0, height: floorHeight}, {top: floorHeight, height: floorBeamHeight}].map(({top, height}) => {
+    const floor = toCanvasObject(new Rect({left: 0, top: top * scale, width, height: height * scale, strokeWidth: 0}));
+    floor.isHouseFoundation = true;
+    floor.houseViewPart = part;
+    return floor;
+  });
+  const group = toCanvasGroup(new Group([body, ...floors], {originX: 'center', originY: 'center'}));
+  Object.assign(group, {myType: 'house', houseViewType: viewType, houseSide: side, houseInstanceId: instanceId, houseViewPart: part});
+  return group;
+}
+
 it.each([{geometryVersion: 1, paired: false}, {geometryVersion: 3, paired: true}])(
   'reúne elevações salvas na versão $geometryVersion e preserva a posição do piso', async ({geometryVersion, paired}) => {
   const canvas = new Canvas(document.createElement('canvas'), {width: 1000, height: 700});
@@ -222,22 +252,18 @@ it.each([{geometryVersion: 1, paired: false}, {geometryVersion: 3, paired: true}
       side1: [{instanceId: 'bathroom', side: 'top', part: 'bathroom'}], side2: [],
     },
   };
-  if (paired) house.views.side1.unshift({instanceId: 'main', side: 'top', part: 'main'});
+  if (paired) house.views.side1.push({instanceId: 'main', side: 'top', part: 'main'});
   const elevation = (viewType: 'side1' | 'back') => {
-    const {instanceId, part, side} = house.views[viewType][0];
-    return createConfiguredHouseViewGroup({
-      canvas, houseType: house.houseType, houseDefinition, pilotis, frontSide: 'left',
-      terrainType: house.terrainType, viewType, instanceId, part, side,
-    });
+    const {instanceId, side} = house.views[viewType].find(({part}) => part === 'main')!;
+    return makeLegacyElevationFixture({houseDefinition, viewType, instanceId, part: 'main', side: side!});
   };
   const floors = (group: CanvasGroup) => getCanvasGroupObjects(group).filter((object) => object.isHouseFoundation);
   const floorAnchor = (group: CanvasGroup, part: 'main' | 'bathroom') => {
     const [left, right] = floors(group).find((floor) => floor.houseViewPart === part)!.getCoords();
     return left.midPointFrom(right);
   };
-  const bathroom = createConfiguredHouseViewGroup({
-    canvas, houseType: house.houseType, houseDefinition, pilotis, frontSide: 'left',
-    terrainType: house.terrainType, viewType: 'side1', instanceId: 'bathroom', part: 'bathroom', side: 'top',
+  const bathroom = makeLegacyElevationFixture({
+    houseDefinition, viewType: 'side1', instanceId: 'bathroom', part: 'bathroom', side: 'top',
   });
   const contact = elevation('back');
   contact.set({visible: false, selectable: false, evented: false});
@@ -295,10 +321,12 @@ it.each([
       [viewType]: [{instanceId, side}]},
   };
   const elevationScale = .7;
-  const original = createConfiguredHouseViewGroup({
-    canvas, houseType: house.houseType, houseDefinition, pilotis, viewType, side, instanceId,
-    frontSide: 'left', terrainType: house.terrainType, part: version >= 8 ? undefined : 'bathroom', elevationScale,
-  });
+  const original = version < 8
+    ? makeLegacyElevationFixture({houseDefinition, viewType, side, instanceId, part: 'bathroom', scale: elevationScale})
+    : createConfiguredHouseViewGroup({
+      canvas, houseType: house.houseType, houseDefinition, pilotis, viewType, side, instanceId,
+      frontSide: 'left', terrainType: house.terrainType, elevationScale,
+    });
   // Antes da versão 8, a vista unificada podia conter só o banheiro mesmo sem `part`.
   delete original.houseViewPart;
   original.resilientElevationGeometryVersion = version;

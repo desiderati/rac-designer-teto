@@ -1,7 +1,7 @@
 import {type Canvas as FabricCanvas, Group, Line, Polygon, Polyline, Rect, Text} from 'fabric';
 import {CANVAS_ELEMENT_STYLE, CANVAS_STYLE, HOUSE_2D_STYLE, HOUSE_DEFAULTS, PILOTI_STYLE} from '@/shared/config.ts';
 import {NUMERIC_EPSILON, PILOTI_BASE_HEIGHT_PX} from '@/shared/constants.ts';
-import {DEFAULT_HOUSE_PILOTI, type HouseSide, type HouseViewType, type ResilientElevationPart} from '@/shared/types/house.ts';
+import {DEFAULT_HOUSE_PILOTI, type HouseSide, type HouseViewType} from '@/shared/types/house.ts';
 import {HOUSE_DIMENSIONS} from '@/shared/types/house-dimensions.ts';
 import {
   BATHROOM_PILOTI_IDS, DEFAULT_RESILIENT_DEFINITION, getResilientGeometry, getResilientRoofHeight,
@@ -154,10 +154,9 @@ function elevationObjects(params: {
   face: ResilientFace;
   side: HouseSide;
   frontSide?: HouseSide;
-  part?: ResilientElevationPart;
   elevationScale?: number;
 }): CanvasObject[] {
-  const {canvas, geometry, definition, face, side, frontSide, part, elevationScale} = params;
+  const {canvas, geometry, definition, face, side, frontSide, elevationScale} = params;
   const short = isResilientShortFace(face);
   const scale = elevationScale ?? getHouseScaleFactors(canvas)[short ? 'depthFactor' : 'widthFactor'];
   // A elevação é sempre vista de fora da casa para dentro.
@@ -174,16 +173,14 @@ function elevationObjects(params: {
     x: project(point), y: -getResilientRoofHeight(zone, point.x, point.z, definition) * scale - roofDisplayOffset,
   });
   const faceDirection = face === 'front' || face === 'left' ? -1 : 1;
-  const zones = part ? [part === 'bathroom' ? 'bathroom' : 'body'] as const
-    : getResilientElevationZones(definition.bathroomDock, face);
-  const showBathroomProjection = !part && face === definition.bathroomDock;
-  const boundsZone = zones[0];
-  const boundsRect = geometry[boundsZone];
+  const zones = getResilientElevationZones(definition.bathroomDock, face);
+  const showBathroomProjection = face === definition.bathroomDock;
+  const boundsRect = geometry.body;
   const width = (short ? boundsRect.depth : boundsRect.width) * scale;
   const xSigns = short ? [faceDirection] : [-1, 1];
   const zSigns = short ? [-1, 1] : [faceDirection];
   const bodyTop = Math.max(...xSigns.flatMap((xSign) => zSigns.map((zSign) =>
-    getResilientRoofHeight(boundsZone,
+    getResilientRoofHeight('body',
       boundsRect.x + xSign * boundsRect.width / 2,
       boundsRect.z + zSign * boundsRect.depth / 2,
       definition,
@@ -259,7 +256,7 @@ function elevationObjects(params: {
   const bathroomEdge = side === 'top' || side === 'left' ? Math.min(...axes) : Math.max(...axes);
   const visibleSupports = supports.filter((support) => {
     if (isBathroom(support.id)) return zones.includes('bathroom') && support[axis] === bathroomEdge;
-    return zones.includes('body') && mainEdge.test(support.id);
+    return mainEdge.test(support.id);
   });
 
   if (showBathroomProjection) {
@@ -309,7 +306,6 @@ export function createResilientHouseView(params: {
   houseDefinition?: ResilientDefinition;
   frontSide?: HouseSide;
   side?: HouseSide;
-  part?: ResilientElevationPart;
   elevationScale?: number;
 }): CanvasGroup {
   const {canvas, viewType, frontSide} = params;
@@ -318,7 +314,7 @@ export function createResilientHouseView(params: {
   const face = viewType === 'top' ? undefined : getResilientElevationFace(viewType);
   const side = face ? params.side ?? getResilientPlanSide(face, frontSide) : undefined;
   const elements = face && side
-    ? elevationObjects({canvas, geometry, definition, face, side, frontSide, part: params.part, elevationScale: params.elevationScale})
+    ? elevationObjects({canvas, geometry, definition, face, side, frontSide, elevationScale: params.elevationScale})
     : planObjects(geometry, frontSide);
   const group = new Group(elements, {
     left: canvas.getWidth() / 2, top: canvas.getHeight() / 2,

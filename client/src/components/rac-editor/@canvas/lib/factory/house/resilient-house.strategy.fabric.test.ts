@@ -262,116 +262,46 @@ describe('vistas Fabric da Casa Resiliente', () => {
     expect(getCanvasGroupObjects(views[0]).find((part) => part.isHouseBody)?.width).toBe(150);
   });
 
-  it.each(['left', 'right'] as const)('desenha a altura real de cada face e as faixas de piso e viga para %s', (frontSide) => {
+  it.each(['left', 'right'] as const)('alinha cobertura, parede, piso e viga na vista unificada para %s', (frontSide) => {
     const scale = HOUSE_DEFAULTS.viewScale;
-    const parts = {
-      main: {highBandHeight: 65, lowBandHeight: 22},
-      bathroom: {highBandHeight: 19, lowBandHeight: 0},
-    } as const;
-    for (const part of ['main', 'bathroom'] as const) {
-      const {highBandHeight, lowBandHeight} = parts[part];
-      for (const [viewType, bandHeight] of [['side1', highBandHeight], ['side2', lowBandHeight]] as const) {
-        const group = createResilientHouseView({...initial, frontSide, viewType, part});
-        const objects = getCanvasGroupObjects(group);
-        const band = objects.find((object) => object instanceof Polygon)!;
+    const views = [
+      {viewType: 'side1', roofHeights: [65, 19]},
+      {viewType: 'side2', roofHeights: [22, 0]},
+    ] as const;
+    for (const {viewType, roofHeights} of views) {
+      const group = createResilientHouseView({...initial, frontSide, viewType});
+      const objects = getCanvasGroupObjects(group);
+      const roofs = objects.filter((object) => object instanceof Polygon);
+      const walls = objects.filter((object) => object instanceof Polyline && !(object instanceof Polygon));
+      const windows = objects.filter((object) => object instanceof Rect && object.height === 70 * scale);
+      expect(roofs).toHaveLength(2);
+      expect(walls).toHaveLength(2);
+      expect(windows.map(({fill}) => fill)).toEqual(['#fff']);
+      expect(objects.filter((object) => object instanceof Line)).toHaveLength(4);
+      const parts = ['main', 'bathroom'] as const;
+      for (const [index, part] of parts.entries()) {
+        const band = roofs[index];
+        const wall = walls[index];
         expect(band.fill).toBe('#B6D7EC');
-        expect(band.height).toBeCloseTo(bandHeight * scale + 2 * Number(band.strokeWidth));
-        const walls = objects.filter((object) => object instanceof Polyline && !(object instanceof Polygon));
-        expect(walls).toHaveLength(1);
-        const [wall] = walls;
+        expect(band.height).toBeCloseTo(roofHeights[index] * scale + 2 * Number(band.strokeWidth));
         expect(wall.height).toBeCloseTo(RESILIENT_WALL_HEIGHT * scale);
         expect(band.top + band.height).toBeCloseTo(wall.top);
         expect(band.left).toBeCloseTo(wall.left);
         expect(band.width).toBeCloseTo(wall.width);
-        const [floor, beam] = objects.filter(({isHouseFoundation}) => isHouseFoundation);
+        const [floor, beam] = objects.filter(({isHouseFoundation, houseViewPart}) => isHouseFoundation && houseViewPart === part);
         expect(floor.height).toBeCloseTo(HOUSE_DIMENSIONS.structure.floorHeight * scale);
         expect(beam.height).toBeCloseTo(HOUSE_DIMENSIONS.structure.floorBeamHeight * scale);
         expect(floor.top + floor.height).toBeCloseTo(beam.top);
-        expect(beam.top + beam.height).toBeCloseTo(objects.find(({isPilotiRect}) => isPilotiRect)!.top);
+        const supports = objects.filter(({isPilotiRect, pilotiId}) =>
+          isPilotiRect && (part === 'bathroom' ? pilotiId?.startsWith('bathroom_') : pilotiId?.startsWith('piloti_')));
+        expect(supports).toHaveLength(part === 'bathroom' ? 2 : 4);
+        for (const support of supports) expect(beam.top + beam.height).toBeCloseTo(support.top);
       }
     }
   });
 
-  it.each([
-    {bathroomDock: 'rear', frontSide: 'left', viewType: 'back', leftId: 'bathroom_4', rightId: 'bathroom_3'},
-    {bathroomDock: 'rear', frontSide: 'right', viewType: 'back', leftId: 'bathroom_4', rightId: 'bathroom_3'},
-    {bathroomDock: 'left', frontSide: 'left', viewType: 'front', leftId: 'bathroom_3', rightId: 'bathroom_1'},
-    {bathroomDock: 'left', frontSide: 'right', viewType: 'side1', leftId: 'bathroom_4', rightId: 'bathroom_3'},
-  ] as const)('desenha o terreno do banheiro em $bathroomDock, vista $viewType e orientação $frontSide', ({
-    bathroomDock, frontSide, viewType, leftId, rightId,
-  }) => {
-    const levels = {
-      ...pilotis,
-      [leftId]: {...DEFAULT_HOUSE_PILOTI, nivel: 0.15},
-      [rightId]: {...DEFAULT_HOUSE_PILOTI, nivel: 0.65},
-    };
-    const houseDefinition = {...DEFAULT_RESILIENT_DEFINITION, bathroomDock};
-    const group = createConfiguredHouseViewGroup({
-      ...initial, frontSide, viewType, part: 'bathroom', houseDefinition, instanceId: 'bathroom', pilotis: levels,
-    });
-    const assertTerrain = (levelDifference: number) => {
-      const objects = getCanvasGroupObjects(group);
-      const ground = objects.find((object) => object.isGroundLine && object instanceof Polyline) as Polyline | undefined;
-      expect(ground).toBeDefined();
-      expect(objects.some(({isGroundFill}) => isGroundFill)).toBe(true);
-      expect(objects.filter(({isNivelLabel}) => isNivelLabel)).toHaveLength(2);
-      expect(ground!.points.at(-1)!.y - ground!.points[0].y)
-        .toBeCloseTo(levelDifference * 100 * HOUSE_DEFAULTS.viewScale);
-    };
-    assertTerrain(0.5);
-    applyPilotiDataToGroup(group, {...levels, [leftId]: {...DEFAULT_HOUSE_PILOTI, nivel: 0.4}});
-    assertTerrain(0.25);
-  });
-
-  it.each([
-    {
-      bathroomDock: 'rear', frontSide: 'left', dockingView: 'back', passageView: 'front',
-      visibleBathroomPilotis: [[1, 2], [3, 4], [1, 3], [2, 4]],
-    },
-    {
-      bathroomDock: 'left', frontSide: 'right', dockingView: 'side1', passageView: 'side2',
-      visibleBathroomPilotis: [[1, 3], [2, 4], [3, 4], [1, 2]],
-    },
-  ] as const)('separa as elevações com banheiro em $bathroomDock na orientação $frontSide', ({
-    bathroomDock, frontSide, dockingView, passageView, visibleBathroomPilotis,
-  }) => {
-    const definition = {...DEFAULT_RESILIENT_DEFINITION, bathroomDock};
-    const viewTypes = ['front', 'back', 'side1', 'side2'] as const;
-    for (const [index, viewType] of viewTypes.entries()) {
-      const params = {...initial, viewType, houseDefinition: definition, frontSide};
-      const main = getCanvasGroupObjects(createResilientHouseView({...params, part: 'main'}));
-      const bathroom = getCanvasGroupObjects(createResilientHouseView({...params, part: 'bathroom'}));
-      const mainSupports = main.filter(({isPilotiRect}) => isPilotiRect);
-      const bathroomSupports = bathroom.filter(({isPilotiRect}) => isPilotiRect);
-
-      expect(main.filter(({isHouseFoundation}) => isHouseFoundation)).toHaveLength(2);
-      expect(bathroom.filter(({isHouseFoundation}) => isHouseFoundation)).toHaveLength(2);
-      expect(main.filter((part) => part instanceof Polygon)).toHaveLength(1);
-      expect(mainSupports).toHaveLength(viewType === 'front' || viewType === 'back' ? 3 : 4);
-      expect(mainSupports.every(({pilotiId}) => pilotiId?.startsWith('piloti_'))).toBe(true);
-      expect(bathroomSupports.map(({pilotiId}) => pilotiId))
-        .toEqual(visibleBathroomPilotis[index].map((id) => `bathroom_${id}`));
-      expect(main.filter(({isHouseDoor}) => isHouseDoor)).toHaveLength(viewType === 'front' ? 1 : 0);
-      const mainWindows = main.filter((object) => object instanceof Rect && object.height === 70 * HOUSE_DEFAULTS.viewScale);
-      expect(mainWindows.map(({fill}) => fill)).toEqual(viewType === 'back' ? [] : ['#fff']);
-      expect(bathroom.some(({isHouseDoor}) => isHouseDoor)).toBe(false);
-      const bathroomWindows = bathroom.filter((object) => object instanceof Rect && object.height === 45 * HOUSE_DEFAULTS.viewScale);
-      expect(bathroomWindows.map(({fill}) => fill)).toEqual(viewType === dockingView ? ['#fff'] : []);
-      const mainJoints = main.filter((object) => object instanceof Line);
-      const bathroomJoints = bathroom.filter((object) => object instanceof Line);
-      expect(mainJoints).toHaveLength(viewType === 'front' || viewType === 'back' ? 2 : 4);
-      expect(bathroomJoints).toHaveLength(viewType === dockingView || viewType === passageView ? 1 : 0);
-      const opening = bathroom.find((part) => part instanceof Rect && Math.abs(part.height - 191 * HOUSE_DEFAULTS.viewScale) < 0.01);
-      expect(Boolean(opening)).toBe(viewType === passageView);
-      const elevationBounds = bathroom.find(({isHouseBody}) => isHouseBody)!;
-      const floor = bathroom.find(({isHouseFoundation}) => isHouseFoundation)!;
-      expect(elevationBounds.width).toBeCloseTo(floor.width);
-      expect(elevationBounds.left).toBeCloseTo(floor.left);
-    }
-  });
-
   it('mantém o vão da passagem inteiro nas fachadas que intersectam juntas', () => {
-    const group = createResilientHouseView({...initial, viewType: 'back', part: 'main'});
+    const group = createResilientHouseView({...initial, viewType: 'back'});
     const objects = getCanvasGroupObjects(group);
     const joints = objects.filter((object) => object instanceof Line);
     const openings = objects.filter((object) => object instanceof Rect && object.height === 191 * HOUSE_DEFAULTS.viewScale);

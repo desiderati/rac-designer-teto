@@ -6,7 +6,7 @@ import {getResilientGeometry, type ResilientDefinition} from '@/shared/types/res
 import {createResilientHouseView} from './factory/house/resilient-house.strategy.ts';
 import {applyPilotiDataToGroup} from './piloti-visual.ts';
 import {createViewGroupMetadataPatch} from '@/components/rac-editor/lib/house-view.ts';
-import {getResilientElevationFace, getResilientElevationSide, getResilientElevationZones, getSavedResilientFrontSide, isResilientContactSide} from '@/shared/lib/resilient-plan.ts';
+import {getResilientElevationFace, getResilientElevationSide, getSavedResilientFrontSide, isResilientContactSide} from '@/shared/lib/resilient-plan.ts';
 import {rebuildSideMappingsFromViews} from '@/domain/house/use-cases/house-views.use-case.ts';
 import {refreshAutoStairsInViews} from './house-auto-stairs.ts';
 import {refreshHouseViewReferenceMarkersInViews} from './factory/house/house-view-reference-marker.ts';
@@ -18,7 +18,6 @@ export function createHouseGroupForView(params: {
   canvas: FabricCanvas;
   viewType: HouseViewType;
   side?: HouseSide;
-  part?: ResilientElevationPart;
   houseType?: HouseType;
   houseDefinition?: ResilientDefinition;
   frontSide?: HouseSide;
@@ -34,7 +33,6 @@ export function createConfiguredHouseViewGroup(params: {
   viewType: HouseViewType;
   instanceId: string;
   side?: HouseSide;
-  part?: ResilientElevationPart;
   houseType?: HouseType;
   houseDefinition?: ResilientDefinition;
   frontSide?: HouseSide;
@@ -45,7 +43,6 @@ export function createConfiguredHouseViewGroup(params: {
 }): CanvasGroup {
   const group = createHouseGroupForView(params);
   Object.assign(group, createViewGroupMetadataPatch<HouseViewType, HouseSide>({...params, side: params.side ?? group.houseSide}));
-  if (params.part) group.houseViewPart = params.part;
   if (params.houseType === 'resiliente18' && params.viewType !== 'top') {
     group.resilientElevationGeometryVersion = RESILIENT_ELEVATION_GEOMETRY_VERSION;
   }
@@ -85,7 +82,6 @@ function getReplacementClearanceX(replacement: GroupBounds, plant: GroupBounds, 
 
 function unifyResilientElevationViews(house: HouseState, groups: CanvasGroup[]): HouseState {
   const views = {...house.views};
-  const dock = house.houseDefinition!.bathroomDock;
   const groupIds = new Set(groups.map((group) => group.houseInstanceId));
   let changed = false;
   for (const type of ALL_HOUSE_VIEW_TYPES) {
@@ -95,9 +91,7 @@ function unifyResilientElevationViews(house: HouseState, groups: CanvasGroup[]):
 
     const present = views[type].filter(({instanceId}) => groupIds.has(instanceId));
     const candidates = present.length ? present : views[type];
-    const [anchorZone] = getResilientElevationZones(dock, getResilientElevationFace(type));
-    const anchorPart = anchorZone === 'bathroom' ? 'bathroom' : 'main';
-    const anchor = candidates.find(({part}) => !part) ?? candidates.find(({part}) => part === anchorPart) ?? candidates[0];
+    const anchor = candidates.find(({part}) => !part) ?? candidates.find(({part}) => part === 'main') ?? candidates[0];
     views[type] = [{instanceId: anchor.instanceId, side}];
     changed = true;
   }

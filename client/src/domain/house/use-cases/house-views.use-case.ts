@@ -5,7 +5,6 @@ import {
   HouseViewInstanceId,
   HouseViews,
   HouseViewType,
-  ResilientElevationPart
 } from '@/shared/types/house.ts';
 
 export function cloneViews(
@@ -27,7 +26,6 @@ export function cloneMappings(
 export function registerViewInstance(params: {
   instanceId: HouseViewInstanceId;
   side?: HouseSide;
-  part?: ResilientElevationPart;
   sideMappings: HouseSideMapping;
   viewType: HouseViewType;
   views: HouseViews;
@@ -41,11 +39,10 @@ export function registerViewInstance(params: {
   const instance: HouseViewInstance = {
     side: params.side,
     instanceId: params.instanceId,
-    ...(params.part ? {part: params.part} : {}),
   };
 
   nextViews[params.viewType].push(instance);
-  if (params.side && params.part !== 'bathroom') {
+  if (params.side) {
     nextMappings[params.side] = params.viewType;
   }
 

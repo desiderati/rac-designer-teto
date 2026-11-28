@@ -4,7 +4,6 @@ import type {
   HouseType,
   HouseViewInstanceId,
   HouseViewType,
-  ResilientElevationPart,
 } from '@/shared/types/house.ts';
 import type {ResilientViewState} from '@/shared/lib/resilient-plan.ts';
 import type {EmergencyViewState} from '@/components/rac-editor/lib/house-view.ts';
@@ -29,7 +28,6 @@ export interface HouseViewRegistrationRequest {
 
   /** Lado da casa associado à vista, quando aplicável. */
   side?: HouseSide;
-  part?: ResilientElevationPart;
 }
 
 export interface HouseViewRegistration {
