@@ -57,3 +57,28 @@ it('A-014 não inventa a posição da porta sem orientação definida', () => {
   fireEvent.click(screen.getByRole('button', {name: 'Resumo da Casa de Sem orientação'}));
   expect(within(screen.getByRole('dialog', {name: 'Resumo da Casa'})).queryByText('Porta', {exact: true})).not.toBeInTheDocument();
 });
+
+it.each([
+  {houseType: 'tipo3', preAssignedSides: {side2: 'left'}, expectedLabel: 'direito', axis: 1, edge: 268},
+  {houseType: 'tipo6', preAssignedSides: {front: 'top'}, expectedLabel: 'inferior', axis: 2, edge: 158},
+] as const)('mostra o lado efetivo da porta da $houseType em uma preparação antiga sem planta',
+  ({houseType, preAssignedSides, expectedLabel, axis, edge}) => {
+    const house = {houseType, fieldAnalysis: {status: 'prepared', contraventamentos: []}, drawingDocument: {
+      house: {
+        houseType, planQuarterTurns: 1, pilotis: {},
+        views: {top: [], front: [], back: [], side1: [], side2: []},
+        sideMappings: {top: null, bottom: null, left: null, right: null}, preAssignedSides,
+      },
+      canvas: {schemaVersion: 1, objects: []},
+    }} as unknown as PersistedHouseRecord;
+    const before = structuredClone(house);
+    render(<HouseMaterialsSummary familyName='Porta' house={house}/>);
+    fireEvent.click(screen.getByRole('button', {name: 'Resumo da Casa de Porta'}));
+
+    const miniature = screen.getByRole('img', {name: `Mini planta da casa, porta no lado ${expectedLabel}`});
+    expect(miniature).toBeVisible();
+    const door = within(miniature).getByText('Porta', {exact: true});
+    const position = door.parentElement?.getAttribute('transform')?.match(/translate\(([-\d.]+), ([-\d.]+)\)/);
+    expect(Number(position?.[axis])).toBeGreaterThan(edge);
+    expect(house).toEqual(before);
+  });

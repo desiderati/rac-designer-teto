@@ -5,6 +5,7 @@ import {getExtraMaterialSummary} from '@/shared/lib/house-extra-materials.ts';
 import {Dialog, DialogClose, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger} from '@/components/ui/dialog.tsx';
 import {Drawer, DrawerClose, DrawerContent, DrawerDescription, DrawerHeader, DrawerTitle, DrawerTrigger} from '@/components/ui/drawer.tsx';
 import {ModalFrame} from '@/components/ui/ModalFrame.tsx';
+import {normalizeUnplacedEmergencyPlan} from '@/domain/house/use-cases/house-views-layout.use-case.ts';
 import {useCanvasMobileViewport} from '@/components/rac-editor/lib/use-canvas-mobile-viewport.ts';
 import {HousePlanMiniature} from './HousePlanMiniature.tsx';
 
@@ -18,13 +19,15 @@ export function HouseMaterialsSummary({familyName, materials, guidedTourId, hous
   const [open, setOpen] = useState(false);
   const {mobile} = useCanvasMobileViewport();
   const rows = getExtraMaterialSummary(materials);
+  const savedHouse = house?.drawingDocument.house;
+  const plan = savedHouse && normalizeUnplacedEmergencyPlan(savedHouse);
   const trigger = <button type='button' aria-label={`Resumo da Casa de ${familyName}`}
     data-guided-tour-id={guidedTourId} onKeyDown={event => event.stopPropagation()}
     className='grid h-9 w-9 shrink-0 cursor-pointer place-items-center rounded-full bg-transparent text-slate-400 transition-colors hover:bg-amber-100 hover:text-amber-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500'>
     <ClipboardList className='h-4 w-4' aria-hidden='true'/>{children}
   </button>;
   const content = <div className='space-y-4'>
-    {house ? <HousePlanMiniature pilotis={house.drawingDocument.house?.pilotis ?? {}} house={house.drawingDocument.house}/> : null}
+    {house ? <HousePlanMiniature pilotis={plan?.pilotis ?? {}} house={plan}/> : null}
     {MATERIAL_SECTIONS.map((section, index) => {
       const sectionRows = rows.filter(row => section.labels.some(label => label === row.label));
       return <section key={section.title} aria-label={section.title}>
