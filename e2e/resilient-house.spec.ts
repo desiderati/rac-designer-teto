@@ -131,6 +131,19 @@ test.describe('Elevações da Resiliente no menu compacto', () => {
     await expect(level).toHaveText('0,20');
     await piloti('BA4').tap();
     await expect(level).toHaveText('0,21');
+
+    await page.setViewportSize({width: 1100, height: 520});
+    await editor.getByRole('tab', {name: 'Tamanho', exact: true}).tap();
+    const panelContent = editor.locator('[data-rac-modal-region="content"]');
+    const verticalOverflow = () => panelContent.evaluate(content => content.scrollHeight - content.clientHeight);
+    await expect.poll(verticalOverflow).toBe(0);
+    const lastHeight = editor.getByRole('button', {name: 'Piloti de 3,0 metros', exact: true});
+    await expect(lastHeight).toBeInViewport({ratio: 1});
+
+    await page.setViewportSize({width: 740, height: 350});
+    await expect.poll(verticalOverflow).toBeGreaterThan(0);
+    await lastHeight.scrollIntoViewIfNeeded();
+    await expect(lastHeight).toBeInViewport({ratio: 1});
     await page.keyboard.press('Escape');
     await expect(editor).toBeHidden();
     await page.setViewportSize({width: 956, height: 440});

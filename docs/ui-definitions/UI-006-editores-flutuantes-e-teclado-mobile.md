@@ -84,9 +84,10 @@ quando essa API não está disponível.
   foco, acesso ao campo e às ações. Somente o conteúdo rola; a região de ações permanece fora da
   rolagem em qualquer altura.
 
-O painel lateral compartilha essa leitura da viewport visual, usa altura de conteúdo até 425 px para
-objetos e terreno e altura de 425 px para pilotis, limitada a `viewport.height - 16px` e
-centralizada com recuos verticais mínimos de 8 px. Até 999 px de largura, a direita fica colada e
+O painel lateral compartilha essa leitura da viewport visual. A altura acompanha o conteúdo de
+objetos e terreno até 425 px. Para pilotis, a altura é de 425 px ou de 440 px na edição unificada da
+Resiliente em mobile horizontal. O painel é limitado a `viewport.height - 16px` e centralizado com
+recuos verticais mínimos de 8 px. Até 999 px de largura, a direita fica colada e
 somente os cantos esquerdos são arredondados; a partir de 1000 px, há recuo direito de 16 px e
 quatro cantos arredondados. Planta, abas e controles rolam juntos dentro de `content`, e ações
 presentes ficam fora. O Drawer do editor flutuante mantém o limite visual e o deslocamento inferior

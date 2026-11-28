@@ -15,7 +15,6 @@
   color: #0f172a;
   box-shadow: var(--rac-shadow);
 }
-.canvas-side-editor-fixed { height: 425px; }
 .rac-standard-modal.canvas-side-editor-panel { padding: 0; --rac-modal-padding: 0px; }
 .canvas-side-editor-panel .canvas-side-editor-frame { --rac-modal-padding: 0px; }
 .canvas-side-editor-panel .canvas-side-editor-frame > [data-rac-modal-region='actions'] { margin-top: 0; }

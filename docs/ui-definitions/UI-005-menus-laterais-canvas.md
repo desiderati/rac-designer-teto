@@ -191,11 +191,12 @@ abaixo, sem reduzir seu desenho ou os alvos de toque. O painel dispensa título 
 288 px acomoda quatro botões por linha e mantém espaço para os alvos de toque da planta, sem
 reservar metade da viewport. Até 999 px de largura, fica encostado à direita, com apenas os cantos
 esquerdos de 12 px; a partir de 1000 px, usa largura de 304 px, recuo direito de 16 px e os quatro
-cantos de 12 px. Tem altura de 425 px, centralizada verticalmente e limitada à viewport visual menos
-16 px, preservando recuos verticais de pelo menos 8 px. Planta, abas e controles ficam na região
-`content` de `ModalFrame`; o contêiner externo não rola. Quando o painel possui ações de rodapé,
-elas ficam fora dessa região. Tocar fora ou pressionar Escape fecha a edição; durante a escolha de
-destino, Escape primeiro cancela essa escolha. As três abas têm larguras iguais e altura de 36 px. A
+cantos de 12 px. A altura é de 425 px. Na edição unificada da Resiliente em mobile horizontal,
+ela sobe para 440 px para acomodar a aba `Tamanho`. O painel é centralizado verticalmente e limitado
+à viewport visual menos 16 px, preservando recuos verticais de pelo menos 8 px. Planta, abas e
+controles ficam na região rolável `content` de `ModalFrame`. As ações de rodapé ficam fora dessa
+região. Tocar fora ou pressionar Escape fecha a edição. Durante a escolha de destino, Escape
+primeiro cancela essa escolha. As três abas têm larguras iguais e altura de 36 px. A
 aba ativa combina texto azul, fundo azul-claro e linha inferior azul; as inativas mantêm texto
 escuro sobre a superfície branca e a mesma linha de base clara.
 
@@ -234,9 +235,9 @@ eixos e seus limites ficam na [UI-006](UI-006-editores-flutuantes-e-teclado-mobi
 
 Quando apresentados no painel lateral, os editores genéricos e de terreno usam a mesma superfície
 dos pilotis: 288 px e direita colada até 999 px; 304 px e recuo direito de 16 px a partir de 1000
-px. A altura acompanha o conteúdo, limitada a 425 px e à viewport visual disponível; a
-planta/pilotis conserva altura de 425 px. Somente o conteúdo rola, com ações no rodapé separado e
-acesso preservado quando o teclado abre, conforme a
+px. A altura acompanha o conteúdo, limitada a 425 px e à viewport visual disponível.
+Somente o conteúdo rola, com ações no rodapé separado e acesso preservado quando o teclado abre,
+conforme a
 [UI-006](UI-006-editores-flutuantes-e-teclado-mobile.md). Cada objeto genérico usa o roteamento
 nativo de edição correspondente ao seu tipo.
 

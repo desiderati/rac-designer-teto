@@ -246,6 +246,7 @@ export function PilotiEditor({
 
   if (isMobilePanel) {
     return <PilotiMobilePanel tab={mobileTab} onTabChange={setMobileTab}
+      panelHeight={includeAllPlanPilotis && previewDraft?.house.houseType === 'resiliente18' ? 440 : 425}
       selectedPilotiId={pilotiId} previewDraft={previewDraft}
       visiblePilotiIds={navigationPilotiIds}
       destinationPilotiIds={destinationPilotiIds} onCancelDestination={onCancelDestination}
@@ -308,11 +309,12 @@ export function PilotiEditor({
 type MobilePilotiTab = 'nivel' | 'tamanho' | 'contraventamento';
 
 function PilotiMobilePanel({
-  tab, onTabChange, selectedPilotiId, previewDraft, visiblePilotiIds, destinationPilotiIds,
+  tab, onTabChange, panelHeight, selectedPilotiId, previewDraft, visiblePilotiIds, destinationPilotiIds,
   onSelectPiloti, onCancelDestination, onClose, content,
 }: {
   tab: MobilePilotiTab;
   onTabChange: (tab: MobilePilotiTab) => void;
+  panelHeight: number;
   selectedPilotiId: string | null;
   previewDraft?: HouseFieldAnalysisDraft | null;
   visiblePilotiIds: readonly string[];
@@ -323,7 +325,7 @@ function PilotiMobilePanel({
   content: ReactNode;
 }) {
   const selectingDestination = destinationPilotiIds !== undefined;
-  return <CanvasSideEditorPanel ariaLabel='Editar pilotis da planta' fixedHeight
+  return <CanvasSideEditorPanel ariaLabel='Editar pilotis da planta' fixedHeight={panelHeight}
     data-tab={tab} className='piloti-mobile-panel' onClose={onClose}
     onEscape={selectingDestination ? () => onCancelDestination?.() : onClose}>
     <div className='piloti-mobile-preview'>

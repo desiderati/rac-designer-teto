@@ -8,7 +8,7 @@ import './CanvasSideEditorPanel.css';
 
 interface CanvasSideEditorPanelProps extends HTMLAttributes<HTMLElement> {
   ariaLabel: string;
-  fixedHeight?: boolean;
+  fixedHeight?: number;
   children: ReactNode;
   onClose: () => void;
   onEscape?: () => void;
@@ -17,11 +17,11 @@ interface CanvasSideEditorPanelProps extends HTMLAttributes<HTMLElement> {
 
 /** Superfície comum dos editores explícitos no Canvas mobile horizontal. */
 export function CanvasSideEditorPanel({
-  ariaLabel, fixedHeight = false, children, onClose, onEscape, onConfirm, className = '', ...attributes
+  ariaLabel, fixedHeight, children, onClose, onEscape, onConfirm, className = '', ...attributes
 }: CanvasSideEditorPanelProps) {
   const viewport = useFloatingEditorViewport(true);
   const panelRef = useRef<HTMLElement>(null);
-  const maxHeight = Math.min(425, Math.max(0, viewport.height - 16));
+  const maxHeight = Math.min(fixedHeight ?? 425, Math.max(0, viewport.height - 16));
 
   useEffect(() => {
     const close = (event: KeyboardEvent) => {
@@ -48,8 +48,8 @@ export function CanvasSideEditorPanel({
       onClose();
     }}/>
     <aside {...attributes} ref={panelRef} role='dialog' aria-label={ariaLabel} aria-modal='false'
-      className={`rac-theme rac-modal-shell rac-standard-modal canvas-side-editor-panel${fixedHeight ? ' canvas-side-editor-fixed' : ''} ${className}`}
-      style={{top: `calc(100% - ${viewport.bottom + viewport.height / 2}px)`, maxHeight}}
+      className={`rac-theme rac-modal-shell rac-standard-modal canvas-side-editor-panel ${className}`}
+      style={{top: `calc(100% - ${viewport.bottom + viewport.height / 2}px)`, height: fixedHeight, maxHeight}}
       onMouseDown={event => event.stopPropagation()}
       onTouchStart={event => event.stopPropagation()}
       onClick={event => event.stopPropagation()}>
