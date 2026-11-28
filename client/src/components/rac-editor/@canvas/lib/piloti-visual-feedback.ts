@@ -42,22 +42,6 @@ function applyHighlightedPilotiStyle(piloti: CanvasObject, stroke: string): void
   });
 }
 
-export function highlightAllHousePilotis(canvasObjects: unknown[]): void {
-  forEachHousePiloti(canvasObjects, (piloti) => {
-    applyHighlightedPilotiStyle(piloti, PILOTI_VISUAL_FEEDBACK_COLORS.emphasizedStrokeColor);
-  });
-}
-
-export function highlightPilotiAcrossViews(
-  canvasObjects: unknown[],
-  pilotiId: string,
-): void {
-  forEachHousePiloti(canvasObjects, (piloti) => {
-    if (piloti.pilotiId !== pilotiId) return;
-    applyHighlightedPilotiStyle(piloti, PILOTI_VISUAL_FEEDBACK_COLORS.focusedStrokeColor);
-  });
-}
-
 export function applyPilotiSelectionVisuals(
   canvasObjects: unknown[],
   pilotiId: string,

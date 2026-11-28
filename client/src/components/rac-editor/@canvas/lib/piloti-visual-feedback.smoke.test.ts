@@ -2,8 +2,6 @@ import {describe, expect, it} from 'vitest';
 import {
   applyPilotiEditorCloseVisuals,
   applyPilotiSelectionVisuals,
-  highlightAllHousePilotis,
-  highlightPilotiAcrossViews,
 } from './piloti-visual-feedback.ts';
 
 function createPiloti(params: {
@@ -28,47 +26,6 @@ function createPiloti(params: {
 }
 
 describe('piloti-visual-feedback.ts', () => {
-  it('highlights all pilotis in house groups', () => {
-    const a = createPiloti({pilotiId: 'piloti_0_0'});
-    const b = createPiloti({pilotiId: 'piloti_1_0', isRect: true});
-
-    highlightAllHousePilotis([
-      {
-        type: 'group',
-        myType: 'house',
-        getObjects: () => [a.object, b.object],
-      },
-    ]);
-
-    expect(a.state.stroke).toBe('#facc15');
-    expect(a.state.strokeWidth).toBe(3);
-    expect(a.state.strokeUniform).toBe(false);
-    expect(b.state.stroke).toBe('#facc15');
-    expect(b.state.strokeWidth).toBe(4);
-    expect(b.state.strokeUniform).toBe(true);
-  });
-
-  it('highlights only target piloti across views', () => {
-    const target = createPiloti({pilotiId: 'piloti_2_1'});
-    const other = createPiloti({pilotiId: 'piloti_0_0', isRect: true});
-
-    highlightPilotiAcrossViews(
-      [
-        {
-          type: 'group',
-          myType: 'house',
-          getObjects: () => [target.object, other.object],
-        },
-      ],
-      'piloti_2_1',
-    );
-
-    expect(target.state.stroke).toBe('#3b82f6');
-    expect(target.state.strokeWidth).toBe(3);
-    expect(target.state.strokeUniform).toBe(false);
-    expect(other.state.stroke).toBeUndefined();
-  });
-
   it('applies full selection visuals in one operation', () => {
     const target = createPiloti({pilotiId: 'piloti_2_1'});
     const other = createPiloti({pilotiId: 'piloti_0_0', isRect: true});

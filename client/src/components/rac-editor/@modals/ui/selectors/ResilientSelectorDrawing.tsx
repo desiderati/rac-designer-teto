@@ -1,11 +1,11 @@
-import {useEffect, useId, useRef, useState} from 'react';
-import type {CSSProperties, ReactNode} from 'react';
-import {RotateCw} from 'lucide-react';
+import {useState, type ReactNode} from 'react';
 import {
   DEFAULT_RESILIENT_DOOR_PANEL, getEffectiveResilientRoofSlope, getResilientBathroomDocks,
   getResilientGeometry, getResilientLayoutPanels, isResilientShortFace, RESILIENT_WALL_HEIGHT,
   type ResilientFace, type ResilientLayoutDefinition,
 } from '@/shared/types/resilient-house.ts';
+import {HouseSelectorDrawingControls} from './HouseSelectorDrawingControls.tsx';
+import {getDrawingPointBounds, getDrawingTargetStyle, useDrawingSize} from './house-selector-drawing-layout.ts';
 import type {ResilientSelectorStep} from './ResilientHouseSetup.tsx';
 import {getResilientRoofEdges} from './resilient-roof-visibility.ts';
 import {getResilientCanvasTopFace, getResilientSightDirection, projectResilientOblique, type SpacePoint} from './resilient-selector-perspective.ts';
@@ -43,31 +43,11 @@ const FACES = ['front', 'rear', 'left', 'right'] as const;
 const VIEWS = ['right', 'rear', 'left', 'front'] as const;
 const NORMALS: Record<ResilientFace, Point> = {front: [-1, 0], rear: [1, 0], left: [0, -1], right: [0, 1]};
 const PANEL_HEIGHT = 152;
-const COMPASS_HELP = 'A seta indica o lado da casa voltado para o topo do canvas.';
-const ROTATE_HELP = 'Gire a vista para a direita e veja os outros lados da casa.';
 const ROOF_PREVIEW_COLOR = '#496D7F';
 const ROOF_LOW_FACE_PREVIEW_COLOR = '#B6D7EC';
 
 const coord = (points: readonly Point[]) => points.map(([x, y]) => x + ',' + y).join(' ');
 const overlaps = (from: number, to: number, otherFrom: number, otherTo: number) => from < otherTo && to > otherFrom;
-
-function extent(points: readonly Point[]) {
-  const xs = points.map(([x]) => x);
-  const ys = points.map(([, y]) => y);
-  return {minX: Math.min(...xs), maxX: Math.max(...xs), minY: Math.min(...ys), maxY: Math.max(...ys)};
-}
-
-function targetPosition(points: readonly Point[], width: number, height: number): CSSProperties {
-  const {minX, maxX, minY, maxY} = extent(points);
-  const targetWidth = Math.max(1, maxX - minX);
-  const targetHeight = Math.max(1, maxY - minY);
-  const polygon = points.map(([x, y]) => (x - minX) / targetWidth * 100 + '% ' + (y - minY) / targetHeight * 100 + '%');
-  return {
-    left: minX / width * 100 + '%', top: minY / height * 100 + '%',
-    width: targetWidth / width * 100 + '%', height: targetHeight / height * 100 + '%',
-    clipPath: 'polygon(' + polygon.join(',') + ')',
-  };
-}
 
 function convexHull(points: Point[]) {
   const sorted = [...points].sort((a, b) => a[0] - b[0] || a[1] - b[1]);
@@ -83,38 +63,13 @@ function convexHull(points: Point[]) {
   return [...chain(sorted), ...chain(sorted.reverse())];
 }
 
-function useDrawingSize() {
-  const ref = useRef<HTMLDivElement>(null);
-  const [size, setSize] = useState({width: 860, height: 420});
-  useEffect(() => {
-    const element = ref.current;
-    if (!element) return;
-    const measure = () => {
-      const {width, height} = element.getBoundingClientRect();
-      if (width && height) setSize(previous => previous.width === width && previous.height === height ? previous : {width, height});
-    };
-    measure();
-    if (typeof ResizeObserver === 'undefined') return;
-    const observer = new ResizeObserver(measure);
-    observer.observe(element);
-    return () => observer.disconnect();
-  }, []);
-  return {ref, ...size};
-}
-
 export function ResilientSelectorDrawing({
   id, step, view, setView, definition, targets, instruction, conflict, clearConflict, slopeLocked, flipSlope, stairDepth = 100,
 }: ResilientSelectorDrawingProps) {
-  const {ref, width, height} = useDrawingSize();
-  const helpId = useId();
-  const rotateHelpId = useId();
+  const {ref, width, height} = useDrawingSize('bounding');
   const [preview, setPreview] = useState<{id: string; source: 'pointer' | 'keyboard'}>();
-  const [compassHelp, setCompassHelp] = useState(false);
-  const [rotateHovered, setRotateHovered] = useState(false);
-  const [rotateFocused, setRotateFocused] = useState(false);
   const active = targets.find(target => target.id === preview?.id);
   const viewingFace = VIEWS[view];
-  const compassPreview = useRef(false);
   const angle = view * Math.PI / 2;
   const sin = Math.sin(angle);
   const cos = Math.cos(angle);
@@ -144,7 +99,6 @@ export function ResilientSelectorDrawing({
   const topFace = getResilientCanvasTopFace(view);
   const [compassX, compassY] = oblique(world(topFace, 0, 1));
   const compassAngle = Math.atan2(compassX, -compassY);
-  const compassLabel = 'Topo do canvas na diagonal superior ' + (compassAngle < 0 ? 'esquerda' : 'direita');
   const bounds = [
     [-halfX - 160, -halfZ - 138, 0], [-halfX - 160, halfZ + 138, 0],
     [halfX + 160, -halfZ - 138, 0], [halfX + 160, halfZ + 138, 0],
@@ -153,7 +107,7 @@ export function ResilientSelectorDrawing({
     [-halfX, -halfZ, 340], [-halfX, halfZ, 340], [halfX, -halfZ, 340], [halfX, halfZ, 340],
     [-halfX - 122, -halfZ, 311], [-halfX - 122, halfZ, 311], [halfX + 122, -halfZ, 311], [halfX + 122, halfZ, 311],
   ] satisfies SpacePoint[];
-  const {minX, minY, maxX, maxY} = extent(bounds.map(oblique));
+  const {minX, minY, maxX, maxY} = getDrawingPointBounds(bounds.map(oblique));
   const spanX = maxX - minX;
   const spanY = maxY - minY;
   const scale = Math.min((width - 12) / spanX, (height - 14) / spanY);
@@ -269,7 +223,7 @@ export function ResilientSelectorDrawing({
     ...(slopeLocked ? [] : [{id: 'bathroom', x: bathroom.x, corners: roofCorners(bathroom, 254)}]),
   ].map(roof => ({...roof, silhouette: convexHull(roof.corners.map(project))})) : [];
   const silhouettes = roofs.map(roof => roof.silhouette);
-  const roofOffset = roofs.length ? Math.max(0, Math.min(22, width * .045, width - extent(silhouettes.flat()).maxX - 6)) : 0;
+  const roofOffset = roofs.length ? Math.max(0, Math.min(22, width * .045, width - getDrawingPointBounds(silhouettes.flat()).maxX - 6)) : 0;
   const lowSide = slope === 'left' ? 0 : 2;
   function renderRoofs() {
     if (roofs.length === 0) return null;
@@ -316,10 +270,6 @@ export function ResilientSelectorDrawing({
   }
 
   const conflictText = conflict || active?.reason;
-  const hasConflict = Boolean(conflictText);
-  const showRotateHelp = !hasConflict && (rotateHovered || rotateFocused);
-  const showCompassHelp = !hasConflict && !showRotateHelp && compassHelp;
-  const compassStyle = {rotate: compassAngle + 'rad'};
   const floor: SpacePoint[] = [[-halfX, -halfZ, 0], [halfX, -halfZ, 0], [halfX, halfZ, 0], [-halfX, halfZ, 0]];
   return (
     <div ref={ref} id={id} className='resilient-drawing' data-perspective={viewingFace} data-selector-step={step}>
@@ -337,7 +287,7 @@ export function ResilientSelectorDrawing({
         <div className='resilient-drawing__targets' role='group' aria-label={step === 'bathroom' ? 'Posições do banheiro no desenho' : 'Painéis da casa em perspectiva'}>
           {targets.map(target => (
             <button key={target.id} type='button' className='resilient-drawing__target'
-              style={{...targetPosition(footprintForTarget(target), width, height), zIndex: orderedFaces.indexOf(target.face)}}
+              style={{...getDrawingTargetStyle(footprintForTarget(target), width, height), zIndex: orderedFaces.indexOf(target.face)}}
               aria-label={target.label + (target.reason ? ' · ' + target.reason : '')}
               aria-pressed={target.selected} aria-disabled={Boolean(target.reason)}
               onPointerEnter={event => {
@@ -364,59 +314,17 @@ export function ResilientSelectorDrawing({
       )}
       {step === 'slope' && silhouettes.length > 0 && (
         <button type='button' className='resilient-drawing__target resilient-drawing__roof-target'
-          style={targetPosition(silhouettes[0].map(([x, y]) => [x + roofOffset, y]), width, height)}
+          style={getDrawingTargetStyle(silhouettes[0].map(([x, y]) => [x + roofOffset, y]), width, height)}
           aria-label={slopeLocked ? instruction : 'Inverter caimento · Direção atual: ' + (slope === 'left' ? 'lateral esquerda' : 'lateral direita')}
           disabled={slopeLocked} onClick={flipSlope}/>
       )}
-      <div className='resilient-drawing__feedback' data-conflict={hasConflict}>
-        <p className='resilient-drawing__instruction' hidden={hasConflict || showCompassHelp || showRotateHelp}>{instruction}</p>
-        <p className='resilient-drawing__conflict' aria-hidden='true' hidden={!hasConflict}>{conflictText}</p>
-        <p className='resilient-drawing__help' id={helpId} hidden={!showCompassHelp}>{COMPASS_HELP}</p>
-        <p className='resilient-drawing__help' id={rotateHelpId} hidden={!showRotateHelp}>{ROTATE_HELP}</p>
-      </div>
-      <span role='status' className='sr-only'>{conflict}</span>
-      <button type='button' className='resilient-drawing__tool resilient-drawing__compass'
-        aria-label={compassLabel} aria-expanded={showCompassHelp} aria-controls={helpId}
-        onPointerEnter={event => {
-          if (event.pointerType === 'mouse') {
-            compassPreview.current = true;
-            setCompassHelp(true);
-          }
-        }}
-        onPointerLeave={() => {
-          if (compassPreview.current) {
-            compassPreview.current = false;
-            setCompassHelp(false);
-          }
-        }}
-        onBlur={() => setCompassHelp(false)}
-        onKeyDown={event => {
-          if (event.key === 'Escape' && compassHelp) {
-            event.stopPropagation();
-            setCompassHelp(false);
-          }
-        }}
-        onClick={() => setCompassHelp(open => compassPreview.current || !open)}>
-        <span className='resilient-drawing__needle' style={compassStyle} aria-hidden='true'/>
-      </button>
-      <span className='resilient-drawing__tool resilient-drawing__compass-static' role='img' aria-label={compassLabel}>
-        <span className='resilient-drawing__needle' style={compassStyle} aria-hidden='true'/>
-      </span>
-      <button type='button' className='resilient-drawing__tool resilient-drawing__rotate' aria-label='Girar vista'
-        aria-describedby={rotateHelpId}
-        onPointerEnter={event => {
-          if (event.pointerType === 'mouse') setRotateHovered(true);
-        }}
-        onPointerLeave={() => setRotateHovered(false)}
-        onFocus={event => setRotateFocused(event.currentTarget.matches(':focus-visible'))}
-        onBlur={() => setRotateFocused(false)}
-        onClick={() => {
+      <HouseSelectorDrawingControls compassAngle={compassAngle} instruction={instruction}
+        conflict={{message: conflictText, announcement: conflict}}
+        onRotate={() => {
           setView((view + 1) % VIEWS.length);
           setPreview(undefined);
           clearConflict();
-        }}>
-        <RotateCw aria-hidden='true' size={18}/>
-      </button>
+        }}/>
     </div>
   );
 }
