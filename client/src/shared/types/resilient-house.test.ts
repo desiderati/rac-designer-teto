@@ -1,12 +1,12 @@
 import {describe, expect, it} from 'vitest';
 import {
   DEFAULT_RESILIENT_DEFINITION, DEFAULT_RESILIENT_LAYOUT, getResilientBathroomDocks, getResilientGeometry,
-  getResilientLayoutIssue, getResilientLayoutPanels, getResilientPanels, getResilientRoofHeight, isResilientDefinition,
+  getResilientLayoutIssue, getResilientLayoutPanels, getResilientRoofHeight, isResilientDefinition,
 } from './resilient-house.ts';
 
 describe('geometria da Resiliente de 18 m²', () => {
   it.each(['rear', 'left', 'right'] as const)('mantém passagem interna e quatro apoios próprios no encaixe %s', dock => {
-    const slots = getResilientPanels(dock).filter(slot => slot.available);
+    const slots = getResilientLayoutPanels({bathroomDock: dock}).filter(slot => slot.available);
     const definition = {...DEFAULT_RESILIENT_DEFINITION, bathroomDock: dock, windows: slots.slice(0, 3).map(slot => slot.id)};
     expect(isResilientDefinition(definition)).toBe(true);
     const {panels, body, bathroom, supports, fixtures} = getResilientGeometry(definition);

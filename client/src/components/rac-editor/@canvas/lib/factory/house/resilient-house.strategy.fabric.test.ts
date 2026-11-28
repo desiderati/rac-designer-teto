@@ -1,7 +1,7 @@
 import {describe, expect, it} from 'vitest';
 import {Line, Point, Polygon, Polyline, Rect, Text, util, type Canvas} from 'fabric';
 import {
-  BATHROOM_PILOTI_IDS, DEFAULT_RESILIENT_DEFINITION, getResilientGeometry, getResilientPanels, RESILIENT_WALL_HEIGHT,
+  BATHROOM_PILOTI_IDS, DEFAULT_RESILIENT_DEFINITION, getResilientGeometry, getResilientLayoutPanels, RESILIENT_WALL_HEIGHT,
   type ResilientDefinition,
 } from '@/shared/types/resilient-house.ts';
 import {getAllPilotiIds} from '@/shared/types/piloti.ts';
@@ -520,7 +520,7 @@ describe('vistas Fabric da Casa Resiliente', () => {
   }) => {
     const houseDefinition: ResilientDefinition = {
       ...DEFAULT_RESILIENT_DEFINITION, bathroomDock,
-      windows: getResilientPanels(bathroomDock).filter((panel) => panel.available).slice(0, 3).map(({id}) => id),
+      windows: getResilientLayoutPanels({bathroomDock}).filter((panel) => panel.available).slice(0, 3).map(({id}) => id),
     };
     const group = createConfiguredHouseViewGroup({...initial, houseDefinition, frontSide, instanceId: viewType, viewType});
     const groundPoints = (drawing: CanvasGroup) => {
@@ -560,7 +560,7 @@ describe('vistas Fabric da Casa Resiliente', () => {
   }) => {
     const definition: ResilientDefinition = {
       ...DEFAULT_RESILIENT_DEFINITION, doorPanel, bathroomDock,
-      windows: getResilientPanels(bathroomDock, doorPanel).filter((panel) => panel.available).slice(0, 3).map(({id}) => id),
+      windows: getResilientLayoutPanels({bathroomDock, doorPanel}).filter((panel) => panel.available).slice(0, 3).map(({id}) => id),
     };
     const unevenPilotis = Object.fromEntries(geometry.supports.map(({id, x, z}) =>
       [id, {...DEFAULT_HOUSE_PILOTI, nivel: 0.5 + (x + z) / 1000}]));

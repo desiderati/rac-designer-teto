@@ -113,10 +113,6 @@ function wallSlots(face: ResilientFace, adjustments: Adjustments) {
   return Array.from({length: 5}, (_, i) => ({index: i + 1, along: (i - 2) * standardWidth, width: standardWidth}));
 }
 
-export function getResilientPanels(dock: BathroomDock, doorPanel = DEFAULT_RESILIENT_DOOR_PANEL) {
-  return getResilientLayoutPanels({bathroomDock: dock, doorPanel});
-}
-
 export function getResilientLayoutPanels(definition: Pick<ResilientDefinition, 'bathroomDock' | 'bathroomSlot' | 'adjustments' | 'doorPanel'>) {
   const center = bathroomCenter(definition);
   const doorPanel = definition.doorPanel ?? DEFAULT_RESILIENT_DOOR_PANEL;
