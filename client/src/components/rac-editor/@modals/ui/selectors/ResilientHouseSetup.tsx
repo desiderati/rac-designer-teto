@@ -1,11 +1,4 @@
 import {useId, useState} from 'react';
-import type {ReactNode} from 'react';
-import {X} from 'lucide-react';
-import {Button} from '@/components/ui/button.tsx';
-import {Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle} from '@/components/ui/dialog.tsx';
-import {Drawer, DrawerContent, DrawerDescription, DrawerHeader, DrawerTitle} from '@/components/ui/drawer.tsx';
-import {ModalFrame} from '@/components/ui/ModalFrame.tsx';
-import {useIsMobile} from '@/components/rac-editor/lib/use-mobile.tsx';
 import type {ResilientFrontSide} from '@/shared/lib/resilient-plan.ts';
 import {
   DEFAULT_RESILIENT_DOOR_PANEL,
@@ -23,18 +16,19 @@ import {
 import {ResilientSelectorDrawing} from './ResilientSelectorDrawing.tsx';
 import type {ResilientSelectorTarget} from './ResilientSelectorDrawing.tsx';
 import {getResilientCanvasTopFace} from './resilient-selector-perspective.ts';
-import './ResilientHouseSetup.css';
+import {HouseSetupModal} from './HouseSetupModal.tsx';
+import {HouseSetupSteps} from './HouseSetupSteps.tsx';
 
 const STEPS = [
-  ['door', 'Definir Posição Porta'],
-  ['windows', 'Ajustar Janelas'],
-  ['adjustment', 'Posicionar Painel de Ajuste'],
-  ['bathroom', 'Definir Banheiro'],
-  ['slope', 'Definir Caimento'],
-  ['review', 'Revisão Geral'],
+  {id: 'door', label: 'Definir Posição Porta'},
+  {id: 'windows', label: 'Ajustar Janelas'},
+  {id: 'adjustment', label: 'Posicionar Painel de Ajuste'},
+  {id: 'bathroom', label: 'Definir Banheiro'},
+  {id: 'slope', label: 'Definir Caimento'},
+  {id: 'review', label: 'Revisão Geral'},
 ] as const;
 
-export type ResilientSelectorStep = typeof STEPS[number][0];
+export type ResilientSelectorStep = typeof STEPS[number]['id'];
 
 export const RESILIENT_FACE_LABELS = {
   front: 'Frente',
@@ -72,42 +66,7 @@ function initialLayout(definition?: ResilientDefinition): ResilientLayoutDefinit
   return DEFAULT_RESILIENT_LAYOUT;
 }
 
-function SelectorModal({isMobile, onClose, children}: {isMobile: boolean; onClose: () => void; children: ReactNode}) {
-  const Header = isMobile ? DrawerHeader : DialogHeader;
-  const Title = isMobile ? DrawerTitle : DialogTitle;
-  const Description = isMobile ? DrawerDescription : DialogDescription;
-  const frame = (
-    <ModalFrame
-      header={
-        <Header className='resilient-setup__header'>
-          <div>
-            <Title>Configurar Resiliente</Title>
-            <Description>Moradia de 18 m²</Description>
-          </div>
-          <Button type='button' size='icon' variant='ghost' aria-label='Cancelar' onClick={onClose}>
-            <X aria-hidden='true'/>
-          </Button>
-        </Header>
-      }>
-      {children}
-    </ModalFrame>
-  );
-
-  if (isMobile) return (
-    <Drawer open onOpenChange={open => {if (!open) onClose();}}>
-      <DrawerContent className='resilient-setup-shell' data-vaul-no-drag>{frame}</DrawerContent>
-    </Drawer>
-  );
-
-  return (
-    <Dialog open onOpenChange={open => {if (!open) onClose();}}>
-      <DialogContent className='resilient-setup-shell sm:max-w-4xl' hideCloseButton>{frame}</DialogContent>
-    </Dialog>
-  );
-}
-
 export function ResilientHouseSetup({onClose, onConfirm, initialDefinition, initialFrontSide, stairDepth}: ResilientHouseSetupProps) {
-  const isMobile = useIsMobile();
   const drawingId = useId();
   const [definition, setDefinition] = useState(() => initialLayout(initialDefinition));
   const [freeSlope, setFreeSlope] = useState<ResilientRoofSlope>(definition.roofSlope);
@@ -118,6 +77,11 @@ export function ResilientHouseSetup({onClose, onConfirm, initialDefinition, init
   const door = definition.doorPanel ?? DEFAULT_RESILIENT_DOOR_PANEL;
   const issue = getResilientLayoutIssue(definition, {stairDepth});
   const canReview = !issue;
+  const steps = STEPS.map(({id, label}) => ({
+    id,
+    label: id === 'windows' ? `${label} ${definition.windows.length}/3` : label,
+    disabled: id === 'review' && !canReview,
+  }));
 
   function apply(next: ResilientLayoutDefinition, reason: string | null) {
     if (reason) {
@@ -209,42 +173,19 @@ export function ResilientHouseSetup({onClose, onConfirm, initialDefinition, init
   };
 
   return (
-    <SelectorModal isMobile={isMobile} onClose={onClose}>
-      <nav className='resilient-setup__steps' aria-label='Etapas da configuração'>
-        <ol>
-          {STEPS.map(([key, label], index) => {
-            const active = step === key;
-            const visibleLabel = key === 'windows' ? label + ' ' + definition.windows.length + '/3' : label;
-            return (
-              <li key={key}>
-                <button
-                  type='button'
-                  aria-label={'Etapa ' + (index + 1) + ' de 6, ' + visibleLabel}
-                  aria-current={active ? 'step' : undefined}
-                  aria-controls={drawingId}
-                  disabled={key === 'review' && !canReview}
-                  onClick={() => {setStep(key); setConflict('');}}>
-                  <span aria-hidden='true'>{index + 1}</span>
-                  <span className='resilient-setup__step-label' aria-hidden='true'>{visibleLabel}</span>
-                </button>
-              </li>
-            );
-          })}
-        </ol>
-        <Button type='button' className='resilient-setup__review' disabled={!canReview || step !== 'review'}
-          onClick={() => {if (canReview && step === 'review') onConfirm(definition, getResilientCanvasTopFace(view));}}>
-          Confirmar
-        </Button>
-        <p className='resilient-setup__step-caption' aria-hidden='true'>
-          {STEPS.find(([key]) => key === step)?.[1]}{step === 'windows' ? ' ' + definition.windows.length + '/3' : ''}
-        </p>
-      </nav>
+    <HouseSetupModal title='Configurar Resiliente' description='Moradia de 18 m²' onClose={onClose}>
+      <HouseSetupSteps
+        steps={steps} activeStep={step} drawingId={drawingId}
+        onStepChange={key => {setStep(key); setConflict('');}}
+        canConfirm={canReview && step === 'review'}
+        onConfirm={() => {if (canReview && step === 'review') onConfirm(definition, getResilientCanvasTopFace(view));}}
+      />
       <ResilientSelectorDrawing
         id={drawingId} step={step} view={view} setView={setView}
         definition={definition} targets={targets} instruction={instructions[step]}
         conflict={conflict} clearConflict={() => setConflict('')} slopeLocked={slopeLocked} flipSlope={flipSlope}
         stairDepth={stairDepth}
       />
-    </SelectorModal>
+    </HouseSetupModal>
   );
 }
