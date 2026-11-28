@@ -263,6 +263,34 @@ Os screenshots anexados pelo E2E são evidências para inspeção, não compara�
 imagem de referência. O cenário desktop com persistência local não comprova sincronização remota,
 cobertura mobile ou aceite visual humano.
 
+### Reabertura de elevações antigas da Resiliente
+
+Use duas cópias locais de desenhos salvos por uma versão que ainda inseria elevações por parte. Em
+uma cópia, mantenha a casa principal e o banheiro como elevações separadas da mesma direção. Na
+outra, mantenha apenas a elevação do banheiro naquela direção. Use uma elevação deslocada, com
+escala diferente da padrão e rotação diferente de zero, para tornar os desvios detectáveis.
+
+1. Reabra cada cópia na versão antiga e registre, em coordenadas do Canvas, o ponto médio da borda
+   superior do piso de referência. Registre também a escala nos eixos X e Y e o ângulo da elevação.
+   Use o piso da casa principal quando as duas partes estiverem salvas e o piso do banheiro quando
+   só ele estiver presente.
+
+2. Abra a mesma cópia na versão em validação, sem editar a vista. Confira que existe uma única
+   elevação completa na direção original, com casa e banheiro representados conforme a
+   [BUS-003](../business-rules/BUS-003-vistas-por-tipo.md).
+
+3. Compare o ponto do piso de referência, as duas escalas e o ângulo com os valores anotados. No
+   caso de uma vista que antes mostrava só o banheiro, a elevação ampliada pode se afastar
+   horizontalmente se avançar sobre uma planta que estava ao lado. Nesse caso, confira que a altura
+   do piso, a escala e a rotação continuam preservadas. O enquadramento e o zoom do Canvas são
+   independentes da transformação da elevação.
+
+O [teste de reabertura do
+documento](../../client/src/components/rac-editor/@canvas/ui/adapters/house-document-roundtrip.smoke.test.ts)
+cobre as duas variantes com objetos Fabric e verifica o piso de referência, as escalas e o ângulo
+após serializar e carregar o desenho. A conferência no Canvas exercita o fluxo de reabertura com
+arquivos gravados pela versão anterior.
+
 ### Persistência com seleção múltipla
 
 No Fabric, os objetos de uma `ActiveSelection` mantêm coordenadas relativas à seleção temporária. Um
