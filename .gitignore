@@ -31,6 +31,9 @@ playwright-report/
 test-results/
 coverage/
 
+# Cache do Python
+__pycache__/
+
 # Claude AI agent — específico do desenvolvedor
 .agents/changelogs/
 .agents/code-reviews/
