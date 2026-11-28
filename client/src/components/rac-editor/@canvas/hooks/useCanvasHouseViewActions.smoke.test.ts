@@ -10,6 +10,7 @@ import type {CanvasRenderHandle} from '@/components/rac-editor/@canvas/ports/Can
 import type {CanvasScreenProjectionHandle} from '@/components/rac-editor/@canvas/ports/CanvasScreenProjectionHandle.ts';
 import type {HouseReadPort} from '@/components/rac-editor/ports/HouseReadPort.ts';
 import type {HouseWritePort} from '@/components/rac-editor/ports/HouseWritePort.ts';
+import type {HouseSideSelectorMode} from '@/components/rac-editor/@modals/ui/selectors/HouseSideSelector.tsx';
 
 const houseStoreMocks = vi.hoisted(() => ({
   emitHouseStoreChange: vi.fn(),
@@ -105,6 +106,59 @@ function createHouseWritePort(): HouseWritePort {
 }
 
 describe('useCanvasHouseViewActions house insertion events', () => {
+  it.each([
+    {mode: 'position', viewType: 'front', side: 'top'},
+    {mode: 'choose-instance', viewType: 'side1', side: 'left'},
+  ] as const)('mantém a escolha manual $mode para a Emergencial legada', ({mode, viewType, side}) => {
+    const read = createHouseReadPort();
+    const write = createHouseWritePort();
+    const slots = mode === 'choose-instance' ? [
+      {side: 'left', label: 'Esquerdo', onCanvas: false},
+      {side: 'right', label: 'Direito', onCanvas: false},
+    ] as const : [];
+    vi.mocked(read.getPreAssignedSides).mockReturnValue([...slots]);
+    vi.mocked(read.hasPreAssignedSides).mockReturnValue(slots.length > 0);
+    const setSideSelectorOpen = vi.fn();
+    const setNivelDefinitionOpen = vi.fn();
+    const setHouseSideSlots = vi.fn();
+    const group = createGroup({height: 100, bounds: {left: 0, top: 0, width: 300, height: 100}, objects: []});
+    const createHouseViewGroup = vi.fn(() => group);
+    const {result} = renderHook(() => {
+      const [pendingViewType, setPendingViewType] = useState<HouseViewType | null>(null);
+      const [sideSelectorMode, setSideSelectorMode] = useState<HouseSideSelectorMode>('position');
+      const [pendingNivelSide, setPendingNivelSide] = useState<HouseSide | null>(null);
+      return useCanvasHouseViewActions({
+        canvasRef: {current: {
+          createHouseViewGroup, getCanvasPointScreenPosition: (point: {x: number; y: number}) => point,
+        }} as any,
+        getVisibleCenter: () => ({x: 0, y: 0}), closeAllMenus: vi.fn(), addObjectToCanvas: vi.fn(() => true),
+        onHouseDrawingChange: vi.fn(), houseReadPort: read, houseWritePort: write,
+        pendingViewType, setPendingViewType, sideSelectorMode, setSideSelectorMode, setHouseSideSlots,
+        pendingNivelSide, setPendingNivelSide, niveisAppliedRef: useRef(false), transitionToNivelRef: useRef(false),
+        setSideSelectorOpen, setNivelDefinitionOpen,
+        shouldConfigureCornerPilotiNiveisOnHouseInsert: () => true,
+      });
+    });
+
+    act(() => result.current.handleAddHouseView(viewType));
+    expect(setSideSelectorOpen).toHaveBeenCalledWith(true);
+    act(() => {
+      result.current.handleSideSelected(side);
+      result.current.handleSideSelectorClose();
+    });
+    if (mode === 'position') {
+      expect(write.autoAssignAllSides).toHaveBeenCalledExactlyOnceWith(viewType, side);
+      expect(setNivelDefinitionOpen).toHaveBeenCalledWith(true);
+      expect(createHouseViewGroup).not.toHaveBeenCalled();
+    } else {
+      expect(setHouseSideSlots).toHaveBeenCalledWith(slots);
+      expect(createHouseViewGroup).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({viewType, side}));
+      expect(setNivelDefinitionOpen).not.toHaveBeenCalled();
+    }
+    expect(write.setHouseType).not.toHaveBeenCalled();
+    expect(setSideSelectorOpen).toHaveBeenLastCalledWith(false);
+  });
+
   it.each([false, true])('insere a Resiliente em uma transação com níveis opcionais (%s)', async (configureLevels) => {
     const read = createHouseReadPort();
     const write = createHouseWritePort();

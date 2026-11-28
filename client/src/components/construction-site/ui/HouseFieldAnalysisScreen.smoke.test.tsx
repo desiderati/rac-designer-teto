@@ -23,7 +23,7 @@ vi.mock('@/components/rac-editor/@canvas/ui/HouseFieldAnalysisPreview.tsx', () =
 }));
 vi.mock('@/components/ui/sonner.tsx', () => ({toast: {success: vi.fn()}}));
 
-function fixture(prepared: boolean, resumeResilient: boolean) {
+function fixture(prepared: boolean, resumeResilient: boolean, resumeEmergency?: 'tipo3' | 'tipo6') {
   const house = {
     id: 'house_1', familyId: 'family_1', constructionSiteId: 'site_1', houseType: null, terrainType: 1,
     status: 'draft', designSettings: {selectedPilotiHeights: [...DEFAULT_HOUSE_PILOTI_HEIGHTS]},
@@ -44,19 +44,23 @@ function fixture(prepared: boolean, resumeResilient: boolean) {
     draft.house.houseType = 'resiliente18';
     draft.house.houseDefinition = DEFAULT_RESILIENT_DEFINITION;
     draft.house.preAssignedSides = {front: 'right'};
+  } else if (resumeEmergency) {
+    house.houseType = resumeEmergency;
+    draft.house.houseType = resumeEmergency;
   }
   return {house, constructionSite, draft};
 }
 
-function renderScreen({prepared = true, resumeResilient = false, onSave = vi.fn().mockResolvedValue(undefined),
+function renderScreen({prepared = true, resumeResilient = false, resumeEmergency, onSave = vi.fn().mockResolvedValue(undefined),
   onBack = vi.fn().mockResolvedValue(undefined), settings = APP_SETTINGS_DEFAULTS}: {
   prepared?: boolean;
   resumeResilient?: boolean;
+  resumeEmergency?: 'tipo3' | 'tipo6';
   onSave?: (draft: ReturnType<typeof createHouseFieldAnalysisDraft>) => Promise<void>;
   onBack?: () => Promise<void>;
   settings?: AppSettings;
 } = {}) {
-  const {house, constructionSite, draft} = fixture(prepared, resumeResilient);
+  const {house, constructionSite, draft} = fixture(prepared, resumeResilient, resumeEmergency);
   const ports = {settingsPort: {getSettings: () => settings, updateSetting: vi.fn()}} as unknown as EditorPorts;
   const rendered = render(
     <EditorStoreContext.Provider value={createEditorStore()}>
@@ -229,6 +233,22 @@ describe('HouseFieldAnalysisScreen', () => {
     expect(Object.keys(pilotis)).toHaveLength(16);
     expect(Object.entries(pilotis).filter(([, piloti]) => piloti.isMaster).map(([id]) => id)).toEqual(['piloti_0_0']);
     expect(pilotis.bathroom_1).toEqual({nivel: 0.2, height: 1, isMaster: false});
+  });
+
+  it.each([
+    {houseType: 'tipo3', title: 'Lado Porta Casa Tipo 3', option: 'Direito', doorView: 'side2', side: 'right'},
+    {houseType: 'tipo6', title: 'Lado Porta Casa Tipo 6', option: 'Inferior', doorView: 'front', side: 'bottom'},
+  ] as const)('retoma a escolha manual de porta de um rascunho $houseType sem lado', async ({
+    houseType, title, option, doorView, side,
+  }) => {
+    const onSave = vi.fn<(draft: ReturnType<typeof createHouseFieldAnalysisDraft>) => Promise<void>>().mockResolvedValue(undefined);
+    renderScreen({prepared: false, resumeEmergency: houseType, onSave});
+
+    expect(screen.getByText(title)).toBeVisible();
+    fireEvent.click(screen.getByRole('button', {name: option}));
+    expect(await screen.findByTestId('field-analysis-preview')).toBeVisible();
+    expect(onSave).toHaveBeenCalledOnce();
+    expect(onSave.mock.calls[0][0].house.preAssignedSides[doorView]).toBe(side);
   });
 
   it('retoma uma seleção Resiliente incompleta com níveis padrão e permite repetir a gravação', async () => {

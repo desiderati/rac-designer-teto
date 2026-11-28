@@ -400,12 +400,10 @@ export function useCanvasHouseViewActions({
     setup: PendingHouseSetup,
     side: HouseSide,
     niveis: Record<string, NivelDefinition>,
-    onFailure?: () => void,
   ) => {
     if (preparedInsertionPendingRef.current) return;
     if (setup.replacement && !runHouseInsertion) {
       toast.error('Não foi possível iniciar a redefinição da casa.');
-      onFailure?.();
       return;
     }
 
@@ -439,25 +437,12 @@ export function useCanvasHouseViewActions({
     }).catch((error: unknown) => {
       if (!runHouseInsertion) houseWritePort.resetHouse();
       toast.error(error instanceof Error ? error.message : 'Não foi possível salvar a casa. Confira a configuração e tente novamente.');
-      onFailure?.();
     }).finally(() => {
       preparedInsertionPendingRef.current = false;
     });
   };
 
   const handleSideSelected = (side: HouseSide) => {
-    if (pendingHouseSetup) {
-      setPendingNivelSide(side);
-      transitionToNivelRef.current = true;
-      setSideSelectorOpen(false);
-      if (shouldConfigureCornerPilotiNiveisOnHouseInsert()) {
-        setNivelDefinitionOpen(true);
-      } else {
-        applyPendingHouseSetup(pendingHouseSetup, side, DEFAULT_INITIAL_CORNER_NIVEIS, () => setSideSelectorOpen(true));
-      }
-      return;
-    }
-
     if (!pendingViewType) {
       setSideSelectorOpen(false);
       return;
@@ -533,14 +518,6 @@ export function useCanvasHouseViewActions({
       setSideSelectorOpen(false);
       return;
     }
-    if (pendingHouseSetup) {
-      if (preparedInsertionPendingRef.current) return;
-      setPendingHouseSetup(null);
-      setPendingViewType(null);
-      setPendingNivelSide(null);
-      setSideSelectorOpen(false);
-      return;
-    }
     // If this was initial positioning and user cancelled, reset house type
     if (
       shouldResetHouseTypeOnSideSelectorCancel({
@@ -599,39 +576,23 @@ export function useCanvasHouseViewActions({
     addViewToCanvas(getResilientElevationViewType(house, side), side);
   };
 
-  const handleHouseTypeSelected =
-    (type: HouseType, definition?: ResilientDefinition, replacement?: HouseReplacement, initialSide?: HouseSide) => {
-      if (!type) return;
-      if (type === 'resiliente18' && (!definition || (initialSide !== 'left' && initialSide !== 'right'))) return;
-      if (initialSide) {
-        const setup = {type, definition, replacement};
-        if (shouldConfigureCornerPilotiNiveisOnHouseInsert()) {
-          setPendingHouseSetup(setup);
-          setPendingViewType(null);
-          setPendingNivelSide(initialSide);
-          setNivelDefinitionOpen(true);
-        } else {
-          applyPendingHouseSetup(setup, initialSide, DEFAULT_INITIAL_CORNER_NIVEIS);
-        }
-        return;
-      }
-
-      if (replacement) {
-        setPendingHouseSetup({type, definition, replacement});
-      } else {
-        setPendingHouseSetup(null);
-        if (selectedSetupPilotiHeights) houseWritePort.applyPilotisSetup({selectedPilotiHeights: selectedSetupPilotiHeights});
-        houseWritePort.setHouseType(type);
-      }
-
-      // Open HouseSideSelector to position the initial view
-      // tipo6: position the front view (top/bottom)
-      // tipo3: position the open square (left/right)
-      const initialViewType: HouseViewType = type === 'tipo6' ? 'front' : 'side2';
-      setPendingViewType(initialViewType);
-      setSideSelectorMode('position');
-      setSideSelectorOpen(true);
-    };
+  const handleHouseTypeSelected = (
+    type: NonNullable<HouseType>,
+    definition: ResilientDefinition | undefined,
+    replacement: HouseReplacement | undefined,
+    initialSide: HouseSide,
+  ) => {
+    if (type === 'resiliente18' && (!definition || (initialSide !== 'left' && initialSide !== 'right'))) return;
+    const setup = {type, definition, replacement};
+    if (shouldConfigureCornerPilotiNiveisOnHouseInsert()) {
+      setPendingHouseSetup(setup);
+      setPendingViewType(null);
+      setPendingNivelSide(initialSide);
+      setNivelDefinitionOpen(true);
+    } else {
+      applyPendingHouseSetup(setup, initialSide, DEFAULT_INITIAL_CORNER_NIVEIS);
+    }
+  };
 
   return {
     addViewToCanvas,

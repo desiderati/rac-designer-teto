@@ -13,8 +13,8 @@ export interface ResilientSetupSelection {
   frontSide: ResilientFrontSide;
 }
 
-export type SelectHouseType = (type: HouseType, definition?: ResilientDefinition,
-  initialSide?: HouseSide) => void;
+export type SelectHouseType = (type: NonNullable<HouseType>, definition: ResilientDefinition | undefined,
+  initialSide: HouseSide) => void;
 
 interface HouseTypeSelectorProps {
   isOpen: boolean;
