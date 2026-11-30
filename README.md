@@ -9,14 +9,16 @@ interativa.
 
 ## 🧭 Leitura Recomendada
 
-Este README concentra o contexto humano e operacional do repositório. Para qualquer trabalho
-técnico, siga esta ordem:
+Este README concentra o contexto humano e operacional do repositório. Em sessões locais com
+Agents Bootstrap, consulte o `AGENTS.md`. No Manus e em outros ambientes de agentes externos, siga
+as instruções do projeto e da tarefa no ambiente anfitrião.
 
-1. `AGENTS.md`
-2. `docs/README.md`
-3. `docs/business-rules/README.md` quando a mudança afetar comportamento do editor
-4. `docs/engineering-playbook/README.md` e os guias `PLAY-*` relevantes
-5. `docs/product-requirements/README.md` e o PRD específico quando houver iniciativa formal
+Para conhecer as regras e os guias da RAC, siga esta ordem:
+
+1. `docs/README.md`
+2. `docs/business-rules/README.md` quando a mudança afetar comportamento do editor
+3. `docs/engineering-playbook/README.md` e os guias `PLAY-*` relevantes
+4. `docs/product-requirements/README.md` e o PRD específico quando houver iniciativa formal
 
 > `package.json` continua sendo a fonte de verdade para scripts e dependências instaladas.
 
@@ -253,7 +255,8 @@ geral do projeto e os comandos reais de trabalho.
 
 ### Before Starting Work
 
-1. Ler `AGENTS.md`, este `README.md` e o `docs/README.md`
+1. Ler este `README.md` e o `docs/README.md`. Em sessões locais com Agents Bootstrap, consultar também
+   o `AGENTS.md`
 2. Entender a persona do usuário afetada e as regras de negócio aplicáveis
 3. Consultar o `docs/engineering-playbook/` antes de qualquer mudança estrutural ou comportamental
 4. Verificar se há componentes, hooks ou utilitários reutilizáveis antes de criar algo novo
@@ -374,7 +377,7 @@ geral do projeto e os comandos reais de trabalho.
 1. Executar `npm run lint` e corrigir erros
 2. Testar funcionalidade completa
 3. Verificar se não quebrou features existentes
-4. Seguir `CONTRIBUTING.md` para formato de commit, PR e CI
+4. Seguir as convenções de commit e PR do `CONTRIBUTING.md`
 
 ## 🧪 Testes e Validação
 
@@ -418,7 +421,7 @@ checagem estática de tipos e execução dos cenários E2E.
 
 ## 📚 Documentação Canônica e Recursos
 
-- **Guardrails operacionais:** `AGENTS.md`
+- **Regras operacionais para sessões locais com Agents Bootstrap:** `AGENTS.md`
 
 - **Índice documental do projeto:** `docs/README.md`
 
@@ -437,7 +440,7 @@ checagem estática de tipos e execução dos cenários E2E.
 
 - **Heurísticas repo-locais:** `.agents/refactorings/heuristics/`
 
-- **Contribuição, Git e CI:** `CONTRIBUTING.md`
+- **Convenções de contribuição, commit e PR:** `CONTRIBUTING.md`
 
 ---
 

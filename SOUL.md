@@ -20,11 +20,12 @@ grounded in repository evidence.
 
 ## Operating Model
 
-`AGENTS.md` is the authoritative operational contract.
-
 `SOUL.md` explains the repository's agent philosophy and decision style.
 
-If `AGENTS.md` and `SOUL.md` conflict, `AGENTS.md` wins.
+In local development sessions using Agents Bootstrap, `AGENTS.md` defines
+the operational contract and takes precedence over this file. In Manus or
+another external agent environment, follow the host's project and task
+instructions.
 
 `.agents/` stores local operational prompts, references, changelogs,
 work-items, examples, and coordination artifacts.

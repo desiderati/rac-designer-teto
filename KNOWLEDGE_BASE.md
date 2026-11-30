@@ -5,12 +5,14 @@ doc_role: repository-knowledge-contract
 
 # Base de Conhecimento
 
-Este repositório pode usar a base de conhecimento compartilhada da SAT por meio da skill global
-`knowledge-base`.
+Nas sessões locais do Codex com a skill `knowledge-base` instalada, a RAC pode usar a base de
+conhecimento compartilhada da SAT. No Manus e em outros ambientes de agentes externos, siga as
+instruções do ambiente anfitrião e consulte a documentação versionada da RAC indicada neste arquivo.
 
 ## Ativação
 
-No início de uma sessão de desenvolvimento não trivial, carregue o contexto ativo manualmente:
+Com a integração habilitada, carregue o contexto ativo manualmente no início de uma sessão de
+desenvolvimento não trivial.
 
 ```powershell
 python ~/.codex/skills/knowledge-base/scripts/knowledge_base.py context --project .

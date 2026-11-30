@@ -7,9 +7,14 @@ prevalecem sobre este documento.
 
 ## Escopo e precedência
 
+As convenções de contribuição, commits e pull requests aplicam-se ao repositório. As instruções que
+dependem do `agents-bootstrap`, incluindo a validação pela skill `git-repository-governance`, aplicam-se
+às sessões locais configuradas com esse pacote. No Manus e em outros ambientes de agentes externos,
+siga as instruções do projeto e da tarefa no ambiente anfitrião.
+
 - use este arquivo como baseline quando o repositório ainda não tiver um contrato equivalente
-- se `README.md`, `docs/`, `AGENTS.md` ou outra documentação canônica trouxerem regras mais específicas, siga a fonte
-  local
+- siga as regras mais específicas de `README.md`, `docs/`, `AGENTS.md` ou outra documentação canônica,
+  conforme o escopo de cada fonte
 - este arquivo não fixa estratégia de branches, plataforma de hospedagem, política de merge ou stack de CI/CD
 
 ## Versionamento
@@ -20,8 +25,8 @@ específicas continuam prevalecendo.
 
 ## Metadados gerenciados de agentes
 
-A política de publicação pertence ao perfil explícito do GRG. Consulte o bloco gerenciado
-Governança Git do Repositório; não aplique exceções ou restrições de outro perfil.
+Nas sessões locais com `agents-bootstrap`, o perfil explícito do GRG define a política de publicação.
+Consulte o bloco gerenciado **Governança Git do Repositório** e aplique as regras do perfil declarado.
 
 ## Mensagens de commit
 
