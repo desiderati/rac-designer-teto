@@ -11,7 +11,7 @@ import {refreshTopDoorMarkersInViews} from '../lib/house-top-view-door-marker.ts
 import {getPilotiName} from '@/shared/types/piloti.ts';
 import {getBathroomPilotiPlanLabel, getResilientBathroomPlanLabels, getSavedResilientFrontSide} from '@/shared/lib/resilient-plan.ts';
 import {createResizeObserverScheduler} from '@/shared/lib/resize-observer-scheduler.ts';
-import {PLAN_PILOTI_RADIUS_FACTOR} from '../lib/piloti-plan-label.ts';
+import {PLAN_PILOTI_RADIUS_FACTOR} from '@/shared/lib/piloti-plan-layout.ts';
 
 interface Target {
   id: string;

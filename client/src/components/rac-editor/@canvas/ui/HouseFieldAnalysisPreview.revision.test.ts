@@ -16,7 +16,7 @@ import {createResilientHouseView} from '../lib/factory/house/resilient-house.str
 import {DEFAULT_RESILIENT_DEFINITION, getResilientGeometry} from '@/shared/types/resilient-house.ts';
 import {applyFieldAnalysisContraventamentos} from '../lib/field-analysis-contraventamentos.ts';
 import {layoutFieldAnalysisLabels, styleFieldAnalysisPilotis} from '../lib/field-analysis-preview-style.ts';
-import {getPlanPilotiValueLayout, PLAN_PILOTI_RADIUS_FACTOR} from '../lib/piloti-plan-label.ts';
+import {getPlanPilotiValueLayout, PLAN_PILOTI_RADIUS_FACTOR} from '@/shared/lib/piloti-plan-layout.ts';
 import {HouseFieldAnalysisPreview} from './HouseFieldAnalysisPreview.tsx';
 
 describe('A-008 projeção isolada da Análise de Campo', () => {

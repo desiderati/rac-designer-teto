@@ -8,7 +8,7 @@ import {
 import {getBathroomPilotiPlanLabelAbove, getResilientBathroomPlanLabels, getResilientPanelPoint, getResilientPlanSide, isResilientShortFace, orientResilientPlanPoint} from '@/shared/lib/resilient-plan.ts';
 import {formatNivel, formatPilotiHeight, getAllPilotiIds, getPilotiName} from '@/shared/types/piloti.ts';
 import {calculateRenderedDoorGeometryForTopMarker, calculateTopDoorPlacement, offsetTopDoorMarkerFromPilotis, resolveTopDoorMarkerSide} from '@/shared/lib/house-door-geometry.ts';
-import {getPlanPilotiCenter, getPlanPilotiNameBackgroundColor, getPlanPilotiNameLabelPosition, getPlanPilotiValueLayout} from '@/components/rac-editor/@canvas/lib/piloti-plan-label.ts';
+import {getPlanPilotiCenter, getPlanPilotiNameBackgroundColor, getPlanPilotiNameLabelPosition, getPlanPilotiValueLayout} from '@/shared/lib/piloti-plan-layout.ts';
 
 /** Esquema de consulta da configuração salva. */
 export function HousePlanMiniature({pilotis, house}: {

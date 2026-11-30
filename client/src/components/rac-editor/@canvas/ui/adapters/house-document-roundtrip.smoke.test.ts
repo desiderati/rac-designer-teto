@@ -8,7 +8,7 @@ import {EditorHouseVisualRuntime} from '@/components/rac-editor/lib/editor-house
 import {createHouse3DProjectionFromCanvasHouse} from '@/components/rac-editor/@canvas/lib/house-3d-projection.ts';
 import {normalizeHouseDrawingViewer3D, type HouseDrawingCanvasDocument} from '@/shared/types/house-drawing-document.ts';
 import {HOUSE_2D_STYLE, HOUSE_DEFAULTS, PILOTI_CORNER_IDS, PILOTI_MASTER_STYLE, PILOTI_STYLE} from '@/shared/config.ts';
-import {getPlanPilotiValueLayout, PLAN_PILOTI_RADIUS_FACTOR} from '../../lib/piloti-plan-label.ts';
+import {getPlanPilotiValueLayout, PLAN_PILOTI_RADIUS_FACTOR} from '@/shared/lib/piloti-plan-layout.ts';
 import type {HouseSide, HouseState, HouseViewType, ResilientElevationPart} from '@/shared/types/house.ts';
 import {HOUSE_DIMENSIONS} from '@/shared/types/house-dimensions.ts';
 import {BATHROOM_PILOTI_IDS, DEFAULT_RESILIENT_DEFINITION, getResilientGeometry, RESILIENT_WALL_HEIGHT} from '@/shared/types/resilient-house.ts';

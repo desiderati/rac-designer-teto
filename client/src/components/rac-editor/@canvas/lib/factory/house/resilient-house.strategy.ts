@@ -14,7 +14,7 @@ import {
 } from '@/shared/lib/resilient-plan.ts';
 import {type CanvasGroup, type CanvasObject, toCanvasObject} from '../../canvas.ts';
 import {createPilotiRect, createPilotiStripeOverlay} from '../../piloti.ts';
-import {getPlanPilotiCenter, PLAN_PILOTI_RADIUS_FACTOR} from '../../piloti-plan-label.ts';
+import {getPlanPilotiCenter, PLAN_PILOTI_RADIUS_FACTOR} from '@/shared/lib/piloti-plan-layout.ts';
 import {refreshTopDoorMarkerClearance} from '../../house-top-view-door-marker.ts';
 import {setCanvasGroupMyType} from '../elements/shared.ts';
 import {createHouseTopPilotis} from './house-top.strategy.ts';

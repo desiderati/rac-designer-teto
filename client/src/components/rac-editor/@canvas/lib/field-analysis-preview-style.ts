@@ -4,7 +4,7 @@ import {getBathroomPilotiPlanLabel, getBathroomPilotiPlanLabelAbove} from '@/sha
 import type {CanvasObject} from './canvas.ts';
 import type {createConfiguredHouseViewGroup} from './house-view-groups.ts';
 import {refreshTopDoorMarkerClearance} from './house-top-view-door-marker.ts';
-import {getMaxPlanPilotiNameLabelHeight, getPlanPilotiCenter, getPlanPilotiNameLabelPosition, getPlanPilotiValueLayout, PLAN_PILOTI_RADIUS_FACTOR} from './piloti-plan-label.ts';
+import {getMaxPlanPilotiNameLabelHeight, getPlanPilotiCenter, getPlanPilotiNameLabelPosition, getPlanPilotiValueLayout, PLAN_PILOTI_RADIUS_FACTOR} from '@/shared/lib/piloti-plan-layout.ts';
 
 export function layoutFieldAnalysisLabels(
   group: ReturnType<typeof createConfiguredHouseViewGroup>,

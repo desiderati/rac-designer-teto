@@ -30,7 +30,7 @@ const STEPS = [
 
 export type ResilientSelectorStep = typeof STEPS[number]['id'];
 
-export const RESILIENT_FACE_LABELS = {
+const RESILIENT_FACE_LABELS = {
   front: 'Frente',
   rear: 'Traseira',
   left: 'Lateral esquerda',

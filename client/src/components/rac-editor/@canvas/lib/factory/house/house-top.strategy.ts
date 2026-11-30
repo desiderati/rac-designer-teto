@@ -19,8 +19,8 @@ import {
   getPlanPilotiNameLabelPosition,
   getPlanPilotiValueLayout,
   PLAN_PILOTI_RADIUS_FACTOR,
-  setPlanPilotiNivelLabel,
-} from '../../piloti-plan-label.ts';
+} from '@/shared/lib/piloti-plan-layout.ts';
+import {setPlanPilotiNivelLabel} from '../../piloti-plan-label.ts';
 
 export function createHouseTop(canvas: FabricCanvas): CanvasGroup {
 

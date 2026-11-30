@@ -8,7 +8,7 @@ import {
   getPlanPilotiNameLabelPosition,
   getPlanPilotiValueLayout,
   PLAN_PILOTI_RADIUS_FACTOR,
-} from '../../lib/piloti-plan-label.ts';
+} from '@/shared/lib/piloti-plan-layout.ts';
 import {refreshResilientElevationDetails, restoreResilientElevationGroups} from '../../lib/house-view-groups.ts';
 import {applyFieldAnalysisContraventamentos} from '../../lib/field-analysis-contraventamentos.ts';
 import {canonicalizeProtectedImageSource, isProtectedImageSource, resolveProtectedImageSource} from '@/shared/lib/protected-image.ts';
