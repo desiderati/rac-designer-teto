@@ -4,7 +4,7 @@ import type {HouseDrawingElementDocument} from '../client/src/shared/types/house
 import {setupMobileFirstRacEditorPage} from './helpers/construction-site.helpers';
 import {readConstructionSiteDocument} from './helpers/construction-site-storage.helpers';
 import {confirmEmergencyDoor, getHouseSnapshot} from './helpers/rac-editor.helpers';
-import {expectPlantAnnotations} from './helpers/house-lifecycle.helpers';
+import {expectPlantAnnotations, expectViews} from './helpers/house-lifecycle.helpers';
 
 const selectedPilotiHeights = [1, 1.2, 1.5, 1.8, 2, 2.2, 2.5, 3];
 const manualBrace = {
@@ -167,6 +167,7 @@ test.describe('Rascunho da Análise de Campo em 420px', () => {
     await setupMobileFirstRacEditorPage(page, {houseType: null, selectedPilotiHeights}, {
       allowPilotiHeightDefinitionOnHouseInsert: false,
       configureCornerPilotiNiveisOnHouseInsert: true,
+      allowContraventamentoWithinProportion: true,
     });
     await openFieldAnalysis(page);
     await page.getByRole('button', {name: /Resiliente/}).tap();
@@ -239,8 +240,14 @@ test.describe('Rascunho da Análise de Campo em 420px', () => {
       bathroomDock: 'rear', bathroomSlot: 0, doorPanel: 'right-1', windows: ['front-2', 'left-2', 'left-4'],
       adjustments: {front: 0, rear: 0}, roofSlope: 'right',
     };
-    expect((await readHouse(page))?.drawingDocument.house?.houseDefinition).toMatchObject(definition);
-    expect((await readHouse(page))?.drawingDocument.house?.preAssignedSides.front).toBe('right');
+    await page.getByRole('button', {name: 'Selecionar piloti C4', exact: true}).tap();
+    await page.getByRole('button', {name: 'Superior', exact: true}).tap();
+    await page.getByRole('button', {name: 'Selecionar piloti C1', exact: true}).tap();
+    await expect.poll(async () => (await readHouse(page))?.fieldAnalysis?.contraventamentos)
+      .toEqual(expect.arrayContaining([manualBrace]));
+    const prepared = (await readHouse(page))!;
+    expect(prepared.drawingDocument.house?.houseDefinition).toMatchObject(definition);
+    expect(prepared.drawingDocument.house?.preAssignedSides.front).toBe('right');
 
     await page.getByRole('button', {name: 'Abrir Canvas da casa', exact: true}).tap();
     await page.setViewportSize({width: 740, height: 420});
@@ -250,7 +257,15 @@ test.describe('Rascunho da Análise de Campo em 420px', () => {
     await page.getByRole('button', {name: 'Lateral direita', exact: true}).tap();
     await expect.poll(async () => (await readHouse(page))?.fieldAnalysis?.status).toBe('inserted');
     await expectNoSetupModals(page);
+    await expectViews(page, ['top:']);
+    await expectInsertedPreparation(page, prepared);
     expect((await getHouseSnapshot(page))?.houseDefinition).toMatchObject(definition);
+
+    await page.getByRole('button', {name: 'Ferramentas do Canvas', exact: true}).tap();
+    await page.getByRole('button', {name: 'Casa TETO (Opções)', exact: true}).tap();
+    await page.getByRole('button', {name: 'Lateral direita', exact: true}).tap();
+    await expectViews(page, ['front:right', 'top:']);
+    await expectNoSetupModals(page);
   });
 
   test('cancelar os níveis descarta as etapas anteriores e permite recomeçar', async ({page}) => {

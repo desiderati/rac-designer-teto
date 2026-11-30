@@ -568,7 +568,7 @@ export function useCanvasHouseViewActions({
 
   const handleAddResilientElevation = (side: HouseSide) => {
     const house = houseReadPort.getResilientViewState?.();
-    if (!house || preparedInsertionPendingRef.current) return;
+    if (!house || preparedInsertionPendingRef.current || insertPreparedPlant()) return;
     if (hasResilientElevationForSide(house, side)) {
       toast.error(TOAST_MESSAGES.houseViewLimitReached(getResilientElevationLabel(side)));
       return;
