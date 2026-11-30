@@ -86,3 +86,6 @@ rtk/history.db
 /recovery-backups/
 
 .project-config.json
+
+# Placeholder local do WebDev na raiz
+/.gitkeep
